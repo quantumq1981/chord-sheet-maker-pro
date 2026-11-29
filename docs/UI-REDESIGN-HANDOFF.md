@@ -17,6 +17,21 @@
 | 4c · Phone — Tools | Advanced tools grouped by job, searchable |
 | 6 · Visual refinements | Button tiers, paper sheet, stage (dark) theme, icon set, cost budget |
 
+> **Family alignment (2026-11-29) — read before Phase 2.** Tab Translator Pro finished its
+> redesign first (Open · Chart · Listen · Library, Share sheet, chord sheet, toasts). The
+> phases below now follow the shared rules in `docs/FAMILY-DESIGN.md` (same file in all three
+> repos; family canvas https://claude.ai/artifact/V6cspD2hdxLg4nRr7UEy3Q). Changes to this plan:
+> - **Phase 2:** the phone/iPad bottom places become **Open · Chart · Perform · Library**
+>   (not Chart · Edit · Library · Tools). Edit is the Edit ⇄ Chart toggle on the chart; Tools
+>   sits behind ⋯ in the header. Owner decision pending.
+> - **Phase 4:** the sheet is called **Share** (not Export), in the family row order.
+> - **Phase 5:** "⚙ Settings" becomes **Chart settings** (not "Chart style"), the same words
+>   as Tab Translator.
+> - **Phase 6:** the Stage theme reuses Tab Translator's dark tokens exactly; replace the 3
+>   `confirm()` and 1 `prompt()` in `index.html` with toasts / inline fields.
+> - **New Phase 7:** a chord sheet on tap, after re-vendoring `recognitionEngine.mjs`
+>   (`readChord` is newer than the vendored copy).
+
 ---
 
 ## 1. Diagnosis (why this work exists)
