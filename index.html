@@ -41,7 +41,7 @@
 
 <!-- Workflow shell (Capture / Prepare / Perform). Same-origin ('self' in CSP).
      Loads BEFORE the inline <style> below, so the inline rules win any tie. The
-     shell only adds new classes (.stageNav/.stageHead/.advToggle) plus stage
+     shell only adds new classes (.stageNav/.stageHead/.toolsBtn) plus stage
      visibility rules that carry !important, so nothing here is overridden. -->
 <link href="ui.css" rel="stylesheet">
 
@@ -363,7 +363,6 @@
   }
 
   /* Power tools row */
-  .toolbar-row--tools{ padding-top:4px; border-top:1px solid var(--border); }
 
   /* Responsive: tighten on small screens */
   @media screen and (max-width:480px){
@@ -1068,7 +1067,6 @@
     }
 
     /* Mode toggle: compact */
-    .mode-toggle-wrap{ margin-bottom:6px; }
 
     /* Preview card: minimal padding */
     .previewWrap{ padding:8px; }
@@ -1114,7 +1112,6 @@
     }
 
     /* Mode toggle: inline compact */
-    .mode-toggle-wrap{ margin-bottom:4px; }
   }
 
   /* ===== Tablet Responsive ===== */
@@ -1171,7 +1168,7 @@ body.exporting .sectionBlock{
 
 @media print{
     body{ background:white; }
-    .topbar, .card.editorCard, .tips, .status, .btnrow, .toolbar, .settingsPanel, .diagnosticsPanel, #feature-modal, #pin-modal, .mode-toggle-wrap, #btnPrintFloat, #shareSheet, .viewSwitch, .miniPlayer, .songChips { display:none !important; }
+    .topbar, .card.editorCard, .tips, .status, .btnrow, .toolbar, .settingsPanel, .diagnosticsPanel, #feature-modal, .toolsWrap, #btnPrintFloat, #shareSheet, #toolsSheet, .viewSwitch, .miniPlayer, .songChips { display:none !important; }
     .app{ max-width:none; padding:0; }
     .previewWrap{ border:0; padding:0; }
     .sheet{ border-radius:0; padding:24px 36px; box-shadow:none; }
@@ -1350,105 +1347,7 @@ body.exporting .sectionBlock{
   /* Hide diagnostics in export mode */
   body.exporting .diagnosticsPanel,
   body.exporting .diagnosticsToggle,
-  body.exporting #feature-modal,
-  body.exporting #pin-modal{
-    display:none !important;
-  }
-
-  /* ===== Power Mode PIN Modal ===== */
-  #pin-modal{
-    position:fixed;
-    top:0;left:0;right:0;bottom:0;
-    z-index:10000;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    background:rgba(0,0,0,0.45);
-    opacity:0;
-    pointer-events:none;
-    /* Hidden from VoiceOver and the keyboard too, not only from the eye:
-       visibility flips after the fade out and before the fade in. */
-    visibility:hidden;
-    transition:opacity 0.2s, visibility 0s linear 0.2s;
-    -webkit-tap-highlight-color:transparent;
-  }
-  #pin-modal.visible{
-    opacity:1;
-    pointer-events:auto;
-    visibility:visible;
-    transition:opacity 0.2s, visibility 0s;
-  }
-  #pin-modal .pin-content{
-    background:#fff;
-    border-radius:var(--radius);
-    padding:24px 22px 18px 22px;
-    max-width:320px;
-    width:calc(100% - 32px);
-    box-shadow:0 8px 32px rgba(0,0,0,0.2);
-    text-align:center;
-  }
-  #pin-modal .pin-content h3{
-    margin:0 0 8px 0;
-    font-size:17px;
-    font-weight:800;
-    color:var(--ink);
-  }
-  #pin-modal .pin-content p{
-    margin:0 0 14px 0;
-    font-size:13px;
-    color:var(--muted);
-    line-height:1.5;
-  }
-  #pin-input{
-    font-size:22px;
-    letter-spacing:8px;
-    text-align:center;
-    width:100%;
-    border:2px solid var(--border);
-    border-radius:10px;
-    padding:10px 12px;
-    margin-bottom:8px;
-    outline:none;
-    font-family:monospace;
-  }
-  #pin-input:focus{ border-color:var(--accent); }
-  #pin-error{
-    color:#dc2626;
-    font-size:12px;
-    font-weight:700;
-    min-height:18px;
-    margin-bottom:10px;
-  }
-  .pin-btn-row{
-    display:flex;
-    gap:8px;
-    justify-content:center;
-  }
-  .pin-btn-row button{
-    flex:1;
-    padding:9px 0;
-    border-radius:10px;
-    font-size:14px;
-    font-weight:700;
-    cursor:pointer;
-    border:0;
-  }
-  #pin-submit{ background:var(--accent); color:#fff; }
-  #pin-cancel{ background:var(--border); color:var(--ink); }
-
-  /* ===== User / Power Mode Toggle ===== */
-  .mode-toggle-wrap{
-    display:flex;
-    align-items:center;
-    gap:8px;
-    margin-bottom:10px;
-  }
-  /* User-mode: hide power-only elements */
-  body.user-mode .power-only{
-    display:none !important;
-  }
-  /* Power-mode: show everything, hide user-only elements */
-  body.power-mode .user-only{
+  body.exporting #feature-modal{
     display:none !important;
   }
 
@@ -1478,7 +1377,7 @@ body.exporting .sectionBlock{
     .notation-block{ overflow: visible; }
   }
 
-  /* ===== More Formats Row (power-mode) ===== */
+  /* ===== More Formats Row ===== */
   .btnrow-more{
     display:flex;
     flex-wrap:wrap;
@@ -1614,6 +1513,7 @@ body.exporting .sectionBlock{
     .hybridModeChip{ display:none !important; }
     .csmlEditorPanel{ display:none !important; }
     .csmlGuidePanel{ display:none !important; }
+    .csmlTabs{ display:none !important; }
   }
 
   /* ── ChordSlashML Quick Start Guide ──────────────────────────── */
@@ -2190,18 +2090,13 @@ body.exporting .sectionBlock{
 <div id="abc-hidden" style="display:none"></div>
 <div class="app">
   <div class="topbar">
+    <!-- Tools (UI redesign Phase 5): every tool, grouped by job, in one sheet
+         (#toolsSheet). Replaces the Advanced disclosure and the power-mode PIN. -->
+    <div class="topRow">
     <div class="title">Chord Sheet Maker Pro <span style="font-size:12px;font-weight:500;color:var(--muted);letter-spacing:0;">v1.10.0</span></div>
-
-    <!-- Advanced disclosure. Replaces the old User/Power switch: same underlying
-         body.power-mode class (so every existing .power-only rule still works),
-         but presented as a disclosure next to the work rather than a mode switch
-         in the chrome. -->
-    <div class="mode-toggle-wrap">
-      <button class="advToggle" id="btnAdvanced" aria-expanded="false"
-              title="Show this stage's advanced tools — remembered per stage">
-        <span class="advCaret">&#9654;</span><span id="advLabel">Advanced</span>
-      </button>
-      <button class="info-btn" onclick="openFeatureInfo('modeToggle')" title="About Advanced tools">ⓘ</button>
+    <div class="toolsWrap">
+      <button class="outline toolsBtn" id="btnTools" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="All tools (Ctrl/⌘ K)"><svg class="btnIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg> Tools</button>
+    </div>
     </div>
 
     <!-- One heading per destination. Only the active stage's is visible, so this
@@ -2236,18 +2131,18 @@ body.exporting .sectionBlock{
               <button class="import-item" id="btnImportChordPro" role="menuitem">ChordPro</button>
               <button class="import-item" id="btnImportChordMark" role="menuitem">ChordMark</button>
               <button class="import-item" id="btnImportUG" role="menuitem">Ultimate Guitar</button>
-              <hr class="import-divider power-only">
-              <button class="import-item power-only" id="btnImportOnSong" role="menuitem">OnSong</button>
-              <button class="import-item power-only" id="btnImportOpenSong" role="menuitem">OpenSong XML</button>
-              <button class="import-item power-only" id="btnImportOpenLyrics" role="menuitem">OpenLyrics XML</button>
-              <button class="import-item power-only" id="btnImportIRealPro" role="menuitem">iReal Pro</button>
-              <button class="import-item power-only" id="btnImportGuitarPro" role="menuitem">Guitar Pro / Power Tab</button>
-              <button class="import-item power-only" id="btnImportMidi" role="menuitem">MIDI (.mid)</button>
-              <button class="import-item power-only" id="btnImportAudio" role="menuitem">Audio / stem (.mp3, .m4a, .wav)</button>
-              <button class="import-item power-only" id="btnImportCsml" role="menuitem">ChordSlashML (.csml)</button>
-              <hr class="import-divider power-only">
-              <button class="import-item power-only" id="btnDecodeTab" role="menuitem">Decode tab → Tab Translator Pro ↗</button>
-              <button class="import-item power-only" id="btnLinkRecording" role="menuitem" title="Send a Guitar Pro / MusicXML / Power Tab file to Tab Translator Pro and link a recording of the song to it: chords read from the audio with the score as evidence, bars on the recording's tempo">Link a score to a recording → Tab Translator Pro ↗</button>
+              <hr class="import-divider">
+              <button class="import-item" id="btnImportOnSong" role="menuitem">OnSong</button>
+              <button class="import-item" id="btnImportOpenSong" role="menuitem">OpenSong XML</button>
+              <button class="import-item" id="btnImportOpenLyrics" role="menuitem">OpenLyrics XML</button>
+              <button class="import-item" id="btnImportIRealPro" role="menuitem">iReal Pro</button>
+              <button class="import-item" id="btnImportGuitarPro" role="menuitem">Guitar Pro / Power Tab</button>
+              <button class="import-item" id="btnImportMidi" role="menuitem">MIDI (.mid)</button>
+              <button class="import-item" id="btnImportAudio" role="menuitem">Audio / stem (.mp3, .m4a, .wav)</button>
+              <button class="import-item" id="btnImportCsml" role="menuitem">ChordSlashML (.csml)</button>
+              <hr class="import-divider">
+              <button class="import-item" id="btnDecodeTab" role="menuitem">Decode tab → Tab Translator Pro ↗</button>
+              <button class="import-item" id="btnLinkRecording" role="menuitem" title="Send a Guitar Pro / MusicXML / Power Tab file to Tab Translator Pro and link a recording of the song to it: chords read from the audio with the score as evidence, bars on the recording's tempo">Link a score to a recording → Tab Translator Pro ↗</button>
             </div>
           </div>
           <button class="info-btn" onclick="openFeatureInfo('import')" title="About Import">ⓘ</button>
@@ -2279,50 +2174,37 @@ body.exporting .sectionBlock{
           <button class="accent cta" id="btnShare" aria-haspopup="dialog" title="Print, save or send the chart"><svg class="btnIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7"/></svg> Share</button>
         </div>
 
-        <!-- Library: saved songs and setlists. Setlists opens the same panel as
-             the Advanced ☰ Setlist button, so nothing behind Advanced is needed. -->
+        <!-- Library: saved songs and setlists. Setlists opens the setlist panel
+             (it clicks the hidden #btnSetlist). -->
         <div class="toolbar-group" data-stage-item="library">
           <button class="outline" id="btnSave">Save</button>
           <button class="outline" id="btnLoad">Load</button>
           <button class="secondary" id="btnLibrarySetlists" title="Setlists, Stage Sheets, Backup &amp; Restore">&#9776; Setlists</button>
         </div>
 
-        <!-- Settings carries no data-stage-item: it is chrome, reachable from
-             every stage. -->
+        <!-- Chart settings (family name) carries no data-stage-item: it is
+             chrome, reachable from every place. -->
         <div class="toolbar-group">
-          <button class="outline" id="btnSettings" title="Open settings">⚙ Settings</button>
+          <button class="outline" id="btnSettings" title="Chart settings: layout, fonts, chord spellings, rhythm"><svg class="btnIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg> Chart settings</button>
         </div>
 
       </div>
 
-      <!-- Row 2: advanced tools. The row itself is chrome (every stage owns at
-           least one group in it); each group declares the stage whose work it
-           belongs to, so Advanced reveals ~5 buttons in context instead of all
-           eleven at once. -->
-      <div class="toolbar-row toolbar-row--tools power-only">
-
-        <!-- Capture: turning a foreign format into a chart, and seeing how it went. -->
-        <div class="toolbar-group" data-stage-item="capture">
-          <button class="outline power-only" id="btnConvertChordMark">ChordMark → CSMPN</button>
-          <button class="diagnosticsToggle power-only" id="btnDiagnostics" style="display:none;">Import Details <span class="arrow">&#9654;</span></button>
-        </div>
-
-        <!-- Prepare: the authoring and notation surfaces. -->
-        <div class="toolbar-group" data-stage-item="prepare">
-          <button class="outline power-only" id="btnCsmlHelp">♩ ChordSlashML Help</button>
-          <button class="outline power-only" id="btnCsmlEditor">⊞ ChordSlashML Editor</button>
-          <button class="outline power-only" id="btnCsmlGuide">★ CSML Quick Start</button>
-          <button class="outline power-only" id="btnAbcEditor" title="ABC notation: render &amp; play traditional/lead-sheet ABC">𝄞 ABC Notation</button>
-          <button class="outline power-only" id="btnGpNotation" title="View Guitar Pro, Power Tab or MusicXML notation">🎸 Tab View</button>
-        </div>
-
-        <!-- Perform: handing the finished chart to something else. -->
-        <div class="toolbar-group" data-stage-item="perform">
-          <button class="outline power-only" id="btnBrassSection" title="Generate transposed parts for horn / brass / sax section (MusicXML + ABC)">&#127930; Brass Section</button>
-          <button class="outline power-only" id="btnTuner" title="Tune up — live pitch from the microphone"><svg class="btnIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 18a8 8 0 1 1 16 0"/><path d="m12 18 4-6"/></svg> Tuner</button>
-          <button class="outline power-only" id="btnRefAudio" title="Play an audio recording (MP3, M4A, WAV) and follow along — the chart's chords highlight in time">&#127911; Play-Along</button>
-          <button class="outline power-only" id="btnSetlist" title="Setlist / Songbook — save and print multiple charts">&#9776; Setlist<span class="setlist-badge" id="setlistBadge" style="display:none">0</span></button>
-        </div>
+      <!-- The buttons the Tools sheet drives (UI redesign Phase 5). Hidden: a
+           Tools row is their trigger, but their ids and handlers stay exactly as
+           they were. Tuner and Play-Along each draw their own ✕ to stop. -->
+      <div class="toolTargets" hidden>
+        <button class="outline" id="btnConvertChordMark">ChordMark → CSMPN</button>
+        <button class="diagnosticsToggle" id="btnDiagnostics" style="display:none;">Import Details <span class="arrow">&#9654;</span></button>
+        <button class="outline" id="btnCsmlHelp">♩ ChordSlashML Help</button>
+        <button class="outline" id="btnCsmlEditor">⊞ ChordSlashML Editor</button>
+        <button class="outline" id="btnCsmlGuide">★ CSML Quick Start</button>
+        <button class="outline" id="btnAbcEditor">𝄞 ABC Notation</button>
+        <button class="outline" id="btnGpNotation">🎸 Tab View</button>
+        <button class="outline" id="btnBrassSection">&#127930; Brass Section</button>
+        <button class="outline" id="btnTuner">Tuner</button>
+        <button class="outline" id="btnRefAudio">Play-Along</button>
+        <button class="outline" id="btnSetlist">&#9776; Setlist<span class="setlist-badge" id="setlistBadge" style="display:none">0</span></button>
         <input id="fileInputRefAudio" type="file" style="display:none" />
       </div>
 
@@ -2349,6 +2231,15 @@ body.exporting .sectionBlock{
       <span class="importPartHint">Multiple parts carry chords — pick the one you want.</span>
     </div>
 
+    <!-- Library place: the saved songs (UI redesign Phase 5; replaced the Load
+         prompt). Rows come from libraryList.js; a tap loads the song and opens
+         it in the Chart place. -->
+    <section class="songList" id="songList" data-stage-item="library" aria-labelledby="songListTitle">
+      <h3 id="songListTitle">Songs</h3>
+      <input class="toolsSearch songListFind" id="songListFind" type="search" placeholder="Find a song" aria-label="Find a song" autocomplete="off" hidden>
+      <div class="songListRows" id="songListRows"></div>
+    </section>
+
     <div class="tips">
       <details class="guide">
         <summary><strong>📖 Getting Started &amp; Syntax Guide</strong> — tap to open</summary>
@@ -2358,10 +2249,10 @@ body.exporting .sectionBlock{
             <summary>Quick start (3 steps)</summary>
             <ol>
               <li><strong>Open — get a chart in:</strong> tap <strong>Import</strong>, or type chords in the chart text (on a phone: <strong>Edit</strong>) to load a <em>Guitar Pro</em>, <em>MusicXML</em>, <em>PDF</em>, <em>ChordPro</em>, or <em>Ultimate&nbsp;Guitar</em> file.</li>
-              <li><strong>Chart — shape it:</strong> <strong>−1 / +1</strong> transposes (↺ resets), <strong>▶ Play</strong> lets you hear it, <strong>⚙ Settings</strong> sets bars-per-row, fonts, chord spellings and the Real Book look.</li>
+              <li><strong>Chart — shape it:</strong> <strong>−1 / +1</strong> transposes (↺ resets), <strong>▶ Play</strong> lets you hear it, <strong>Chart settings</strong> sets bars-per-row, fonts, chord spellings and the Real Book look.</li>
               <li><strong>Perform — get it out:</strong> <strong>Share</strong> opens one sheet: print or save as PDF, a PDF file, an image, the text, a setlist, MusicXML, fake book and ChordPro. <strong>Perform Lyrics</strong> is here too.</li>
-              <li><strong>Library — keep it:</strong> <strong>Save</strong>, <strong>Load</strong> and <strong>Setlists</strong> (Stage Sheets, Backup &amp; Restore).</li>
-              <li>Each place has more tools under <strong>Advanced</strong> (top of the page).</li>
+              <li><strong>Library — keep it:</strong> <strong>Save</strong> adds the chart to your songs; tap a song in the list to open it. <strong>Setlists</strong> holds Stage Sheets and Backup &amp; Restore.</li>
+              <li><strong>Tools</strong> (top right, or Ctrl/⌘&nbsp;K) has everything else, grouped by job: <em>Practice</em> (Perform Lyrics, Play-Along, Tuner, Tune Trainer), <em>Notation editors</em> (ChordSlashML, ABC, Tab View), <em>Arrange &amp; convert</em> (Brass Section, Real Book layout, Scaffold rhythm, Tab Translator Pro) and <em>Last import</em> (Import Details).</li>
             </ol>
           </details>
 
@@ -2388,14 +2279,14 @@ body.exporting .sectionBlock{
               <li><strong>MusicXML</strong> (<code>.xml .musicxml .mxl</code>) — extracts chord symbols and structure from an engraved score.</li>
               <li><strong>Ultimate Guitar</strong> — paste UG text, or import a UG&nbsp;Pro <strong>PDF</strong> (the standard-notation + tab hybrid layout).</li>
               <li><strong>ChordPro, ABC, OnSong, OpenSong, OpenLyrics, iReal&nbsp;Pro, ChordMark</strong> — all available from the Import menu.</li>
-              <li>After any import, open <strong>Import Details</strong> (Open → Advanced) to see what was detected.</li>
+              <li>After any import, open <strong>Tools → Import Details</strong> to see what was detected.</li>
             </ul>
           </details>
 
           <details>
             <summary>ChordSlashML — beat-level rhythm editor (advanced)</summary>
             <ul>
-              <li>Open the <strong>ChordSlashML</strong> editor for a live two-pane view: type on the left, see slash notation on the right.</li>
+              <li>Open <strong>Tools → ChordSlashML</strong> for a live two-pane view: type on the left, see slash notation on the right. Its <strong>Help</strong> and <strong>Quick Start</strong> tabs hold the syntax reference and a step-by-step guide.</li>
               <li>Uses <code>[Section]</code> labels and beat-slotted measures (<code>C _ _ _</code>, <code>Am _ G _</code>) with <code>|: :|</code> repeats.</li>
               <li><strong>Load into Chart</strong> converts it to a CSMPN fake-book chart (or a notated rhythm chart when Slash-Rhythm View is on). <strong>⬆ From Source</strong> goes the other way.</li>
             </ul>
@@ -2405,7 +2296,7 @@ body.exporting .sectionBlock{
             <summary>Exporting</summary>
             <ul>
               <li><strong>Share</strong> (Chart or Perform): <strong>Print or save as PDF</strong> (with <em>Fit on one page</em>), then <strong>PDF file</strong>, <strong>Image (PNG)</strong>, <strong>Copy text</strong>, <strong>Add to a setlist</strong>; for notation apps <strong>MusicXML</strong> (<code>.xml</code>) and <strong>Fake book</strong> (<code>.csmpn</code>); as text <strong>ChordPro</strong>; under Advanced <strong>SVG</strong> (needs Slash-Rhythm View on).</li>
-              <li><strong>Perform → Advanced:</strong> <strong>Brass Section</strong> parts.</li>
+              <li><strong>Tools → Brass Section:</strong> transposed horn and sax parts.</li>
               <li>The <strong>ChordSlashML</strong> editor adds <strong>↓ SVG</strong>, <strong>↓ MusicXML</strong> and <strong>↓ LilyPond</strong>.</li>
               <li><strong>Setlists</strong> (Library) prints several saved charts to one PDF.</li>
             </ul>
@@ -2413,7 +2304,7 @@ body.exporting .sectionBlock{
 
           <details>
             <summary>Keyboard shortcuts (external keyboard)</summary>
-            <ul><li>Ctrl/⌘ + S = Save · Ctrl/⌘ + P = Print · Ctrl/⌘ + ↑/↓ = Transpose.</li></ul>
+            <ul><li>Ctrl/⌘ + S = Save · Ctrl/⌘ + P = Print · Ctrl/⌘ + ↑/↓ = Transpose · Ctrl/⌘ + K = Tools.</li></ul>
           </details>
 
         </div>
@@ -2422,96 +2313,10 @@ body.exporting .sectionBlock{
 
     <div id="status" class="status" role="status" aria-live="polite">Ready.</div>
 
-    <!-- Slash Notation Panel (power-mode only) -->
+    <!-- Slash Notation Panel -->
 
-    <!-- ChordSlashML Syntax Reference Panel (power-mode only) -->
-    <div id="csmlHelpPanel" class="csmlHelpPanel power-only">
-      <div class="csml-help-header">
-        <h3>♩ ChordSlashML Syntax Reference</h3>
-        <button id="btnCsmlHelpClose" title="Close syntax reference">&#x2715;</button>
-      </div>
-      <div class="csml-help-body">
-        <p class="csml-section-hd">Header Fields</p>
-        <table class="csml-ref-table">
-          <thead><tr><th>Field</th><th>Example</th><th>Notes</th></tr></thead>
-          <tbody>
-            <tr><td><code>Title:</code></td><td><code>Title: Autumn Leaves</code></td><td>Song title displayed above the staff</td></tr>
-            <tr><td><code>Composer:</code></td><td><code>Composer: J. Kosma</code></td><td>Composer / arranger name</td></tr>
-            <tr><td><code>Key:</code></td><td><code>Key: Bb</code> &nbsp; <code>Key: Gm</code></td><td>Tonic note; append <code>m</code> for minor</td></tr>
-            <tr><td><code>Time:</code></td><td><code>Time: 4/4</code> &nbsp; <code>Time: 6/8</code></td><td>Time signature</td></tr>
-            <tr><td><code>Tempo:</code></td><td><code>Tempo: 120</code></td><td>BPM (integer)</td></tr>
-          </tbody>
-        </table>
-
-        <p class="csml-section-hd">Beat Tokens (inside a measure)</p>
-        <table class="csml-ref-table">
-          <thead><tr><th>Token</th><th>Meaning</th><th>Example measure</th></tr></thead>
-          <tbody>
-            <tr><td><code>C</code>, <code>Am7</code>, <code>Bbmaj7</code>&hellip;</td><td>Chord name — occupies one beat slot</td><td><code>| Dm7 _ G7 _ |</code></td></tr>
-            <tr><td><code>_</code></td><td>Slash / continue — holds the previous chord</td><td><code>| C _ _ _ |</code></td></tr>
-            <tr><td><code>.</code></td><td>Rest — silence for one beat</td><td><code>| C . Am . |</code></td></tr>
-            <tr><td><code>A_B</code></td><td>Compound beat — two chords share one beat</td><td><code>| G_D C _ _ _ |</code></td></tr>
-            <tr><td><code>(A B C)</code></td><td>Tuplet — 3 beats squeezed into 2 beat slots</td><td><code>| (C Am F) G |</code></td></tr>
-          </tbody>
-        </table>
-
-        <p class="csml-section-hd">Barlines</p>
-        <table class="csml-ref-table">
-          <thead><tr><th>Barline</th><th>Meaning</th></tr></thead>
-          <tbody>
-            <tr><td><code>|</code></td><td>Normal barline</td></tr>
-            <tr><td><code>||</code> &nbsp; <code>|.</code></td><td>Double / final barline (end of piece)</td></tr>
-            <tr><td><code>|:</code></td><td>Repeat start</td></tr>
-            <tr><td><code>:|</code></td><td>Repeat end</td></tr>
-          </tbody>
-        </table>
-
-        <p class="csml-section-hd">Section Labels &amp; Comments</p>
-        <table class="csml-ref-table">
-          <thead><tr><th>Syntax</th><th>Meaning</th></tr></thead>
-          <tbody>
-            <tr><td><code>[Verse]</code>, <code>[Chorus]</code>&hellip;</td><td>Section label — renders in a box above the staff row</td></tr>
-            <tr><td><code>// comment</code></td><td>Line comment — ignored by the parser</td></tr>
-          </tbody>
-        </table>
-
-        <p class="csml-section-hd">Example</p>
-        <div class="csml-example">Title: My Song
-Composer: Me
-Key: F
-Time: 4/4
-Tempo: 100
-
-[Verse]
-| Dm7 _ G7 _ | Cmaj7 _ _ _ | Am7 _ D7 _ | Gm7 _ C7 _ |
-
-[Chorus]
-|: F _ _ _ | Bb _ _ _ | C7 _ _ _ | F _ _ _ :|
-
-[Tag]
-| F _ Gm7 _ | F_C Bb _ _ _ ||</div>
-
-        <p class="csml-section-hd">Supported Chord Qualities</p>
-        <p style="font-size:12px;color:var(--muted);line-height:1.9;margin:0">
-          Major: <code>C</code> <code>CM</code> <code>Cmaj</code> &nbsp;&middot;&nbsp;
-          Minor: <code>Cm</code> <code>Cmin</code> &nbsp;&middot;&nbsp;
-          Dom 7th: <code>C7</code> <code>C9</code> <code>C11</code> <code>C13</code> &nbsp;&middot;&nbsp;
-          Maj 7th: <code>Cmaj7</code> <code>Cmaj9</code> &nbsp;&middot;&nbsp;
-          Min 7th: <code>Cm7</code> <code>Cm9</code> <code>Cm11</code> <code>Cm13</code><br>
-          Half-dim: <code>Cm7b5</code> &nbsp;&middot;&nbsp;
-          Dim: <code>Cdim</code> <code>Cdim7</code> &nbsp;&middot;&nbsp;
-          Aug: <code>Caug</code> <code>Caug7</code> &nbsp;&middot;&nbsp;
-          Sus: <code>Csus2</code> <code>Csus4</code> <code>C7sus4</code> &nbsp;&middot;&nbsp;
-          Added: <code>Cadd9</code> <code>C6add9</code><br>
-          Altered dom: <code>C7b5</code> <code>C7#5</code> <code>C7b9</code> <code>C7#9</code> &nbsp;&middot;&nbsp;
-          Minor-major: <code>CmM7</code> &nbsp;&middot;&nbsp;
-          Slash chord: <code>G/B</code> <code>Bb/D</code> <code>D/F#</code>
-        </p>
-      </div>
-    </div>
-
-    <!-- Guitar Pro / Power Tab Notation Panel (power-mode only) -->
-    <div id="gpNotationPanel" class="gpNotationPanel power-only">
+    <!-- Guitar Pro / Power Tab Notation Panel -->
+    <div id="gpNotationPanel" class="gpNotationPanel">
       <div class="gpn-header">
         <h3>🎸 Guitar Tab / Notation View</h3>
         <div class="gpn-controls">
@@ -2559,8 +2364,17 @@ Tempo: 100
       </div>
     </div>
 
-    <!-- ChordSlashML Live Editor Panel (power-mode only) -->
-    <div id="csmlEditorPanel" class="csmlEditorPanel power-only">
+    <!-- ChordSlashML: one editor, three tabs (UI redesign Phase 5). The Help and
+         Quick Start panels sit next to the editor and only one of the three is
+         open at a time; the tab bar shows while any of them is open. -->
+    <div class="csmlTabs" id="csmlTabs" role="tablist" aria-label="ChordSlashML">
+      <button type="button" role="tab" data-csml="csmlEditorPanel" aria-selected="false">Editor</button>
+      <button type="button" role="tab" data-csml="csmlHelpPanel" aria-selected="false">Help</button>
+      <button type="button" role="tab" data-csml="csmlGuidePanel" aria-selected="false">Quick Start</button>
+    </div>
+
+    <!-- ChordSlashML Live Editor Panel -->
+    <div id="csmlEditorPanel" class="csmlEditorPanel">
       <div class="csml-editor-header">
         <h3>⊞ ChordSlashML Live Editor</h3>
         <div class="csml-editor-header-controls">
@@ -2715,10 +2529,10 @@ Tempo: 120
 
       <div class="csml-editor-workflow-hint">
         <strong>Workflow:</strong> Import or paste a chart → <em>⬆ From Source</em> to convert it here → edit beat slots → <em>← Load into Chart</em> to render it.
-        SVG / MusicXML / Print export from the preview above. Slash-Rhythm View (Settings) preserves exact beat positions when loading.
+        SVG / MusicXML / Print export from the preview above. Slash-Rhythm View (Chart settings) preserves exact beat positions when loading.
       </div>
       <div class="csml-editor-actions">
-        <button class="primary" id="btnCsmlLoad" title="Convert this ChordSlashML to CSMPN and render it in the main chart (or to CSMPN+rhythm if Slash-Rhythm View is ON in Settings)">← Load into Chart</button>
+        <button class="primary" id="btnCsmlLoad" title="Convert this ChordSlashML to CSMPN and render it in the main chart (or to CSMPN+rhythm if Slash-Rhythm View is on in Chart settings)">← Load into Chart</button>
         <button id="btnCsmlFromSource" title="Convert the current main chart to ChordSlashML and open it here for editing">⬆ From Source</button>
         <button id="btnCsmlSave" title="Download the ChordSlashML source as a .csml file">↓ Save .csml</button>
         <button id="btnCsmlDownloadSvg" title="Download the live preview as an SVG file">↓ SVG</button>
@@ -2729,71 +2543,94 @@ Tempo: 120
       </div>
     </div>
 
-    <!-- ABC Notation Panel (power-mode only) — render + playback -->
-    <div id="abcPanel" class="abcPanel power-only">
-      <div class="abc-header">
-        <h3>𝄞 ABC Notation — render &amp; play</h3>
-        <button id="btnAbcClose" title="Close ABC panel">&#x2715;</button>
+    <!-- ChordSlashML Syntax Reference Panel -->
+    <div id="csmlHelpPanel" class="csmlHelpPanel">
+      <div class="csml-help-header">
+        <h3>♩ ChordSlashML Syntax Reference</h3>
+        <button id="btnCsmlHelpClose" title="Close syntax reference">&#x2715;</button>
       </div>
-      <div class="abc-controls">
-        <span class="abc-ctl-label">Transpose</span>
-        <button id="btnAbcTrDown" title="Transpose down a semitone">▼ −1</button>
-        <span id="abcTrReadout">0</span>
-        <button id="btnAbcTrUp" title="Transpose up a semitone">▲ +1</button>
-        <span class="abc-ctl-sep"></span>
-        <label title="Playback instrument">Sound <select id="abcInstrument"></select></label>
-        <label title="Soundfont (larger = fuller, more to download)">Font <select id="abcSoundfont"></select></label>
-        <label title="Show guitar tablature below the staff"><input type="checkbox" id="abcGuitarTab"> Guitar tab</label>
-        <label title="⬆ From Source: voice each chord as real staff notes + tab (not just the chord name)"><input type="checkbox" id="abcVoiceChords" checked> Voice chords</label>
-        <span class="abc-ctl-sep"></span>
-        <label title="Paper the ⎙ Print pages are laid out for. The page can't see what you pick in the print dialog, so set it here to fill the sheet.">Paper <select id="abcPaper">
-          <option value="letter" selected>Letter</option>
-          <option value="a4">A4</option>
-          <option value="a3">A3</option>
-          <option value="legal">Legal</option>
-          <option value="tabloid">Tabloid</option>
-        </select></label>
+      <div class="csml-help-body">
+        <p class="csml-section-hd">Header Fields</p>
+        <table class="csml-ref-table">
+          <thead><tr><th>Field</th><th>Example</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>Title:</code></td><td><code>Title: Autumn Leaves</code></td><td>Song title displayed above the staff</td></tr>
+            <tr><td><code>Composer:</code></td><td><code>Composer: J. Kosma</code></td><td>Composer / arranger name</td></tr>
+            <tr><td><code>Key:</code></td><td><code>Key: Bb</code> &nbsp; <code>Key: Gm</code></td><td>Tonic note; append <code>m</code> for minor</td></tr>
+            <tr><td><code>Time:</code></td><td><code>Time: 4/4</code> &nbsp; <code>Time: 6/8</code></td><td>Time signature</td></tr>
+            <tr><td><code>Tempo:</code></td><td><code>Tempo: 120</code></td><td>BPM (integer)</td></tr>
+          </tbody>
+        </table>
+
+        <p class="csml-section-hd">Beat Tokens (inside a measure)</p>
+        <table class="csml-ref-table">
+          <thead><tr><th>Token</th><th>Meaning</th><th>Example measure</th></tr></thead>
+          <tbody>
+            <tr><td><code>C</code>, <code>Am7</code>, <code>Bbmaj7</code>&hellip;</td><td>Chord name — occupies one beat slot</td><td><code>| Dm7 _ G7 _ |</code></td></tr>
+            <tr><td><code>_</code></td><td>Slash / continue — holds the previous chord</td><td><code>| C _ _ _ |</code></td></tr>
+            <tr><td><code>.</code></td><td>Rest — silence for one beat</td><td><code>| C . Am . |</code></td></tr>
+            <tr><td><code>A_B</code></td><td>Compound beat — two chords share one beat</td><td><code>| G_D C _ _ _ |</code></td></tr>
+            <tr><td><code>(A B C)</code></td><td>Tuplet — 3 beats squeezed into 2 beat slots</td><td><code>| (C Am F) G |</code></td></tr>
+          </tbody>
+        </table>
+
+        <p class="csml-section-hd">Barlines</p>
+        <table class="csml-ref-table">
+          <thead><tr><th>Barline</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>|</code></td><td>Normal barline</td></tr>
+            <tr><td><code>||</code> &nbsp; <code>|.</code></td><td>Double / final barline (end of piece)</td></tr>
+            <tr><td><code>|:</code></td><td>Repeat start</td></tr>
+            <tr><td><code>:|</code></td><td>Repeat end</td></tr>
+          </tbody>
+        </table>
+
+        <p class="csml-section-hd">Section Labels &amp; Comments</p>
+        <table class="csml-ref-table">
+          <thead><tr><th>Syntax</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td><code>[Verse]</code>, <code>[Chorus]</code>&hellip;</td><td>Section label — renders in a box above the staff row</td></tr>
+            <tr><td><code>// comment</code></td><td>Line comment — ignored by the parser</td></tr>
+          </tbody>
+        </table>
+
+        <p class="csml-section-hd">Example</p>
+        <div class="csml-example">Title: My Song
+Composer: Me
+Key: F
+Time: 4/4
+Tempo: 100
+
+[Verse]
+| Dm7 _ G7 _ | Cmaj7 _ _ _ | Am7 _ D7 _ | Gm7 _ C7 _ |
+
+[Chorus]
+|: F _ _ _ | Bb _ _ _ | C7 _ _ _ | F _ _ _ :|
+
+[Tag]
+| F _ Gm7 _ | F_C Bb _ _ _ ||</div>
+
+        <p class="csml-section-hd">Supported Chord Qualities</p>
+        <p style="font-size:12px;color:var(--muted);line-height:1.9;margin:0">
+          Major: <code>C</code> <code>CM</code> <code>Cmaj</code> &nbsp;&middot;&nbsp;
+          Minor: <code>Cm</code> <code>Cmin</code> &nbsp;&middot;&nbsp;
+          Dom 7th: <code>C7</code> <code>C9</code> <code>C11</code> <code>C13</code> &nbsp;&middot;&nbsp;
+          Maj 7th: <code>Cmaj7</code> <code>Cmaj9</code> &nbsp;&middot;&nbsp;
+          Min 7th: <code>Cm7</code> <code>Cm9</code> <code>Cm11</code> <code>Cm13</code><br>
+          Half-dim: <code>Cm7b5</code> &nbsp;&middot;&nbsp;
+          Dim: <code>Cdim</code> <code>Cdim7</code> &nbsp;&middot;&nbsp;
+          Aug: <code>Caug</code> <code>Caug7</code> &nbsp;&middot;&nbsp;
+          Sus: <code>Csus2</code> <code>Csus4</code> <code>C7sus4</code> &nbsp;&middot;&nbsp;
+          Added: <code>Cadd9</code> <code>C6add9</code><br>
+          Altered dom: <code>C7b5</code> <code>C7#5</code> <code>C7b9</code> <code>C7#9</code> &nbsp;&middot;&nbsp;
+          Minor-major: <code>CmM7</code> &nbsp;&middot;&nbsp;
+          Slash chord: <code>G/B</code> <code>Bb/D</code> <code>D/F#</code>
+        </p>
       </div>
-      <div class="abc-panes">
-        <div>
-          <div class="abc-pane-label">ABC Source</div>
-          <textarea id="abcInput" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
-        </div>
-        <div>
-          <div class="abc-pane-label">Notation</div>
-          <div class="abc-preview-box" id="abcPreview">
-            <div class="abc-preview-empty">Type or paste ABC to see notation…</div>
-          </div>
-          <div id="abcTransport" class="abc-transport">
-            <button id="btnAbcPlay" type="button" disabled>▶ Play</button>
-            <span id="abcPlayHint"></span>
-          </div>
-          <div id="abcTrainer" class="abc-trainer">
-            <strong>🐌 Tune Trainer</strong>
-            <label>Start <input id="abcTrStart" type="number" min="10" max="400" step="5" value="60">%</label>
-            <label>End <input id="abcTrEnd" type="number" min="10" max="400" step="5" value="100">%</label>
-            <label>Step <input id="abcTrInc" type="number" min="0" max="100" step="5" value="10">%</label>
-            <label>Loops <input id="abcTrLoops" type="number" min="1" max="16" value="2"></label>
-            <button id="btnAbcTrain" type="button" disabled>Start</button>
-            <span id="abcTrProgress"></span>
-          </div>
-        </div>
-      </div>
-      <div class="abc-status" id="abcStatus"></div>
-      <div class="abc-actions">
-        <button class="primary" id="btnAbcLoad" title="Convert this ABC to a chord chart and render it in the main app">← Load into Chart</button>
-        <button id="btnAbcFromSource" title="Convert the current main chart to ABC and open it here">⬆ From Source</button>
-        <button id="btnAbcOpen" title="Open a .abc file into this panel">📂 Open .abc</button>
-        <button id="btnAbcSave" title="Download the ABC source as a .abc file">↓ Save .abc</button>
-        <button id="btnAbcSvg" title="Download the rendered notation as an SVG file">↓ SVG</button>
-        <button id="btnAbcMidi" title="Download a standard MIDI file of the tune">↓ MIDI</button>
-        <button id="btnAbcPrint" title="Open a print-ready popup and print or save as PDF">⎙ Print</button>
-      </div>
-      <input id="abcFileInput" type="file" accept=".abc,.abctxt,text/plain" style="display:none" />
     </div>
 
-    <!-- ChordSlashML Quick Start Guide (power-mode only) -->
-    <div id="csmlGuidePanel" class="csmlGuidePanel power-only">
+    <!-- ChordSlashML Quick Start Guide -->
+    <div id="csmlGuidePanel" class="csmlGuidePanel">
       <div class="guide-hdr">
         <h3>★ ChordSlashML — Stage-Ready Sheet Guide</h3>
         <button id="btnCsmlGuideClose" title="Close guide">&#x2715;</button>
@@ -2901,8 +2738,71 @@ Tempo: 130
       </div>
     </div>
 
+    <!-- ABC Notation Panel — render + playback -->
+    <div id="abcPanel" class="abcPanel">
+      <div class="abc-header">
+        <h3>𝄞 ABC Notation — render &amp; play</h3>
+        <button id="btnAbcClose" title="Close ABC panel">&#x2715;</button>
+      </div>
+      <div class="abc-controls">
+        <span class="abc-ctl-label">Transpose</span>
+        <button id="btnAbcTrDown" title="Transpose down a semitone">▼ −1</button>
+        <span id="abcTrReadout">0</span>
+        <button id="btnAbcTrUp" title="Transpose up a semitone">▲ +1</button>
+        <span class="abc-ctl-sep"></span>
+        <label title="Playback instrument">Sound <select id="abcInstrument"></select></label>
+        <label title="Soundfont (larger = fuller, more to download)">Font <select id="abcSoundfont"></select></label>
+        <label title="Show guitar tablature below the staff"><input type="checkbox" id="abcGuitarTab"> Guitar tab</label>
+        <label title="⬆ From Source: voice each chord as real staff notes + tab (not just the chord name)"><input type="checkbox" id="abcVoiceChords" checked> Voice chords</label>
+        <span class="abc-ctl-sep"></span>
+        <label title="Paper the ⎙ Print pages are laid out for. The page can't see what you pick in the print dialog, so set it here to fill the sheet.">Paper <select id="abcPaper">
+          <option value="letter" selected>Letter</option>
+          <option value="a4">A4</option>
+          <option value="a3">A3</option>
+          <option value="legal">Legal</option>
+          <option value="tabloid">Tabloid</option>
+        </select></label>
+      </div>
+      <div class="abc-panes">
+        <div>
+          <div class="abc-pane-label">ABC Source</div>
+          <textarea id="abcInput" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
+        </div>
+        <div>
+          <div class="abc-pane-label">Notation</div>
+          <div class="abc-preview-box" id="abcPreview">
+            <div class="abc-preview-empty">Type or paste ABC to see notation…</div>
+          </div>
+          <div id="abcTransport" class="abc-transport">
+            <button id="btnAbcPlay" type="button" disabled>▶ Play</button>
+            <span id="abcPlayHint"></span>
+          </div>
+          <div id="abcTrainer" class="abc-trainer">
+            <strong>🐌 Tune Trainer</strong>
+            <label>Start <input id="abcTrStart" type="number" min="10" max="400" step="5" value="60">%</label>
+            <label>End <input id="abcTrEnd" type="number" min="10" max="400" step="5" value="100">%</label>
+            <label>Step <input id="abcTrInc" type="number" min="0" max="100" step="5" value="10">%</label>
+            <label>Loops <input id="abcTrLoops" type="number" min="1" max="16" value="2"></label>
+            <button id="btnAbcTrain" type="button" disabled>Start</button>
+            <span id="abcTrProgress"></span>
+          </div>
+        </div>
+      </div>
+      <div class="abc-status" id="abcStatus"></div>
+      <div class="abc-actions">
+        <button class="primary" id="btnAbcLoad" title="Convert this ABC to a chord chart and render it in the main app">← Load into Chart</button>
+        <button id="btnAbcFromSource" title="Convert the current main chart to ABC and open it here">⬆ From Source</button>
+        <button id="btnAbcOpen" title="Open a .abc file into this panel">📂 Open .abc</button>
+        <button id="btnAbcSave" title="Download the ABC source as a .abc file">↓ Save .abc</button>
+        <button id="btnAbcSvg" title="Download the rendered notation as an SVG file">↓ SVG</button>
+        <button id="btnAbcMidi" title="Download a standard MIDI file of the tune">↓ MIDI</button>
+        <button id="btnAbcPrint" title="Open a print-ready popup and print or save as PDF">⎙ Print</button>
+      </div>
+      <input id="abcFileInput" type="file" accept=".abc,.abctxt,text/plain" style="display:none" />
+    </div>
+
     <!-- Brass / Horn / Sax Section transposer -->
-    <div id="brassPanel" class="brassPanel power-only" style="display:none">
+    <div id="brassPanel" class="brassPanel" style="display:none">
       <div class="brass-header">
         <h3>&#127930; Brass / Horn / Sax Section</h3>
         <button id="btnBrassClose" title="Close">&#x2715;</button>
@@ -2967,8 +2867,8 @@ Tempo: 130
     </div>
     <input id="fileInputBackup" type="file" accept=".json,application/json" style="display:none" />
 
-    <!-- Import Diagnostics Panel (collapsible, power-mode only) -->
-    <div id="diagnosticsPanel" class="diagnosticsPanel power-only">
+    <!-- Import Diagnostics Panel (collapsible) -->
+    <div id="diagnosticsPanel" class="diagnosticsPanel">
       <h4>Import Details</h4>
       <div id="diagnosticsContent">
         <div class="diag-empty">No import data yet. Import a file to see details.</div>
@@ -3000,9 +2900,9 @@ Tempo: 130
     <input id="fileInputAudio" type="file" style="display:none" />
   </div>
 
-  <!-- Fake Book Settings Panel -->
+  <!-- Chart settings panel (family name since UI redesign Phase 5) -->
   <div id="settingsPanel" class="settingsPanel">
-    <h3>Fake Book Settings <button class="info-btn" onclick="openFeatureInfo('fakeBookLayout')" title="About Fake Book Layout">ⓘ</button></h3>
+    <h3>Chart settings <button class="info-btn" onclick="openFeatureInfo('fakeBookLayout')" title="About Fake Book Layout">ⓘ</button></h3>
     <div class="settingsGrid">
       <div class="field" style="grid-column:1/-1">
         <label>Real Book (iGigBook) chart</label>
@@ -3044,7 +2944,7 @@ Tempo: 130
           <option value="8">8</option>
         </select>
       </div>
-      <div class="field power-only">
+      <div class="field">
         <label>Line Spacing</label>
         <select id="setLineSpacing">
           <option value="0">None</option>
@@ -3055,21 +2955,21 @@ Tempo: 130
           <option value="16">Open (16)</option>
         </select>
       </div>
-      <div class="field power-only">
+      <div class="field">
         <label>Bar Lines</label>
         <select id="setBarLines">
           <option value="visible" selected>Visible (default)</option>
           <option value="hidden">Hidden</option>
         </select>
       </div>
-      <div class="field power-only">
+      <div class="field">
         <label>Chord Alignment</label>
         <select id="setChordAlign">
           <option value="left" selected>Left (default)</option>
           <option value="center">Center</option>
         </select>
       </div>
-      <div class="field power-only">
+      <div class="field">
         <label>Music/Chord Font Pack</label>
         <select id="setChordFontPack" title="Default uses your Body Font for chords. The Serif and Sans-serif packs always render (EB Garamond / Helvetica). Pori/Norfolk additionally show angled slash chords (D/F♯) if you install the free SIL-OFL font on your device — otherwise they look like the Serif pack.">
           <option value="default" selected>Default (follows Body Font)</option>
@@ -3151,39 +3051,31 @@ Tempo: 130
           <option value="m7b5">m7&#9837;5</option>
         </select>
       </div>
-      <div class="field power-only">
+      <div class="field">
         <label>Page Orientation</label>
         <select id="setPageOrientation">
           <option value="portrait" selected>Portrait (default)</option>
           <option value="landscape">Landscape</option>
         </select>
       </div>
-      <div class="field power-only">
+      <div class="field">
         <label>Page Footer</label>
         <select id="setFooter">
           <option value="visible" selected>Visible (default)</option>
           <option value="hidden">Hidden</option>
         </select>
       </div>
-      <div class="field power-only">
+      <div class="field">
         <label>Background Color</label>
         <input type="color" id="setBgColor" value="#ffffff" style="height:36px;padding:2px;">
       </div>
-      <div class="field power-only">
+      <div class="field">
         <label>Font Color</label>
         <input type="color" id="setFgColor" value="#111111" style="height:36px;padding:2px;">
       </div>
-      <div class="field power-only">
+      <div class="field">
         <label>Chord Color</label>
         <input type="color" id="setChordColor" value="#20201c" style="height:36px;padding:2px;">
-      </div>
-      <div class="field power-only">
-        <label>Power Mode PIN</label>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <button id="btnSetPin" style="font-size:12px;padding:6px 12px;border-radius:8px;background:var(--accent);color:#fff;border:0;cursor:pointer;font-weight:700;">Set PIN</button>
-          <button id="btnClearPin" style="font-size:12px;padding:6px 12px;border-radius:8px;background:var(--border);color:var(--ink);border:0;cursor:pointer;font-weight:700;">Clear PIN</button>
-          <span id="pinStatus" style="font-size:12px;color:var(--muted);"></span>
-        </div>
       </div>
       <div class="field">
         <label>Headline Font</label>
@@ -3248,20 +3140,6 @@ Tempo: 130
   </div>
 </div>
 
-<!-- Power Mode PIN Modal -->
-<div id="pin-modal">
-  <div class="pin-content">
-    <h3 id="pin-modal-title">Power Mode Locked</h3>
-    <p id="pin-modal-desc">Enter the PIN to unlock Power Mode.</p>
-    <input type="password" id="pin-input" maxlength="16" placeholder="PIN" autocomplete="off" inputmode="numeric" />
-    <div id="pin-error"></div>
-    <div class="pin-btn-row">
-      <button id="pin-submit">Unlock</button>
-      <button id="pin-cancel">Cancel</button>
-    </div>
-  </div>
-</div>
-
 <!-- Share sheet (UI redesign phase 4). Same row order as Tab Translator Pro:
      main output, quick, for notation apps, as text, Advanced (folded). -->
 <dialog class="shareSheet" id="shareSheet" aria-labelledby="shareSheetTitle">
@@ -3292,6 +3170,48 @@ Tempo: 130
       <summary>Advanced</summary>
         <button class="shareRow" data-share="btnExportSvg"><span class="shareRowName">SVG</span><span class="shareRowHint">The Slash-Rhythm View as one picture (turn the view on first).</span></button>
     </details>
+  </div>
+</dialog>
+
+<!-- Tools sheet (UI redesign Phase 5). Every tool, grouped by job, with search
+     (Ctrl/⌘ K). Replaces the Advanced disclosure, its second toolbar row and the
+     power-mode PIN. Each row clicks an original button in .toolTargets (or the
+     toolbar), so every tool keeps its handler. A row with data-panel only
+     scrolls to that panel when it is already open (its button would close it). -->
+<dialog class="shareSheet toolsSheet" id="toolsSheet" aria-labelledby="toolsSheetTitle">
+  <div class="shareBody">
+    <div class="shareHead">
+      <h2 id="toolsSheetTitle">Tools</h2>
+      <button class="shareClose" type="button" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <input class="toolsSearch" id="toolsSearch" type="search" placeholder="Find a tool" aria-label="Find a tool" autocomplete="off" enterkeyhint="search">
+    <section class="shareGroup toolsGroup" aria-labelledby="toolsPractice">
+      <h3 id="toolsPractice">Practice</h3>
+      <button class="shareRow" type="button" data-tool="btnPerfLyrics" data-keywords="lyrics words teleprompter scroll"><span class="shareRowName">Perform Lyrics</span><span class="shareRowHint">An auto-scrolling lyric sheet for the stage.</span></button>
+      <button class="shareRow" type="button" data-tool="btnRefAudio" data-keywords="audio mp3 recording follow along"><span class="shareRowName">Play-Along</span><span class="shareRowHint">Play a recording; the chart’s chords light up in time.</span></button>
+      <button class="shareRow" type="button" data-tool="btnTuner" data-keywords="tune pitch microphone"><span class="shareRowName">Tuner</span><span class="shareRowHint">Live pitch from the microphone.</span></button>
+      <button class="shareRow" type="button" data-tool="btnAbcEditor" data-panel="abcPanel" data-focus="abcTrainer" data-keywords="practice tempo slow loop abc"><span class="shareRowName">Tune Trainer</span><span class="shareRowHint">Loop a tune slow to fast (in the ABC editor).</span></button>
+    </section>
+    <section class="shareGroup toolsGroup" aria-labelledby="toolsNotation">
+      <h3 id="toolsNotation">Notation editors</h3>
+      <button class="shareRow" type="button" data-tool="btnCsmlEditor" data-panel="csmlEditorPanel" data-keywords="csml slash rhythm beat editor"><span class="shareRowName">ChordSlashML</span><span class="shareRowHint">Beat-by-beat slash rhythm editor, with Help and Quick Start.</span></button>
+      <button class="shareRow" type="button" data-tool="btnAbcEditor" data-panel="abcPanel" data-keywords="abc notation melody"><span class="shareRowName">ABC notation</span><span class="shareRowHint">Write, render and play ABC tunes.</span></button>
+      <button class="shareRow" type="button" data-tool="btnGpNotation" data-panel="gpNotationPanel" data-keywords="guitar pro tab tablature musicxml power tab"><span class="shareRowName">Tab View</span><span class="shareRowHint">See a Guitar Pro, Power Tab or MusicXML file as notation and tab.</span></button>
+    </section>
+    <section class="shareGroup toolsGroup" aria-labelledby="toolsArrange">
+      <h3 id="toolsArrange">Arrange &amp; convert</h3>
+      <button class="shareRow" type="button" data-tool="btnBrassSection" data-panel="brassPanel" data-keywords="horn sax trumpet parts transpose"><span class="shareRowName">Brass Section</span><span class="shareRowHint">Transposed parts for horns and saxes.</span></button>
+      <button class="shareRow" type="button" data-tool="btnRealBookLayout" data-keywords="real book fake book jazz"><span class="shareRowName">Real Book layout</span><span class="shareRowHint">Box the sections, fold repeats, four bars a line.</span></button>
+      <button class="shareRow" type="button" data-tool="btnSettings" data-panel="settingsPanel" data-focus="setHybridScaffoldPreset" data-keywords="rhythm strum groove hybrid slash"><span class="shareRowName">Scaffold rhythm</span><span class="shareRowHint">Pick a groove for Slash-Rhythm View, in Chart settings.</span></button>
+      <button class="shareRow" type="button" data-tool="btnConvertChordMark" data-keywords="chordmark convert"><span class="shareRowName">ChordMark to chart</span><span class="shareRowHint">Turn ChordMark text in the editor into a chart.</span></button>
+      <button class="shareRow" type="button" data-tool="btnDecodeTab" data-keywords="decode tab translator guitar pro"><span class="shareRowName">Read a tab with Tab Translator Pro ↗</span><span class="shareRowHint">Send a Guitar Pro, Power Tab, MusicXML or PDF file for decoding.</span></button>
+      <button class="shareRow" type="button" data-tool="btnLinkRecording" data-keywords="link recording audio tab translator"><span class="shareRowName">Link a recording with Tab Translator Pro ↗</span><span class="shareRowHint">Send a score; read the chords from a recording with it.</span></button>
+    </section>
+    <section class="shareGroup toolsGroup" aria-labelledby="toolsImport">
+      <h3 id="toolsImport">Last import</h3>
+      <button class="shareRow" type="button" data-tool="btnDiagnostics" data-panel="diagnosticsPanel" data-needs-import data-hint-on="What was detected in the last file." data-hint-off="Available after you import a file." data-keywords="diagnostics import details detected"><span class="shareRowName">Import Details</span><span class="shareRowHint">Available after you import a file.</span></button>
+    </section>
+    <p class="toolsEmpty" id="toolsEmpty" hidden>No tool matches.</p>
   </div>
 </dialog>
 
@@ -3353,6 +3273,7 @@ Tempo: 130
 <script src="performanceLyrics.js"></script>
 <script src="handoffParts.js"></script>
 <script src="songDetails.js"></script>
+<script src="libraryList.js"></script>
 <script>
 /* =========================================================
    Core constants / helpers
@@ -3478,7 +3399,7 @@ const featureInfo = {
   },
   import: {
     title: "Import",
-    body: "Brings a chart in and rebuilds it as a clean fake book chart. Most-used: Guitar Pro (.gp/.gp3/.gp4/.gp5/.gpx), MusicXML (.xml/.musicxml/.mxl), and Ultimate Guitar (paste text, or a UG Pro PDF with the standard-notation + tab layout). Also supports ChordPro, ABC, OnSong, OpenSong XML, OpenLyrics XML, iReal Pro (irealb://), ChordMark, and plain text. After importing, open Import Details (power mode) to see exactly what was detected."
+    body: "Brings a chart in and rebuilds it as a clean fake book chart. Most-used: Guitar Pro (.gp/.gp3/.gp4/.gp5/.gpx), MusicXML (.xml/.musicxml/.mxl), and Ultimate Guitar (paste text, or a UG Pro PDF with the standard-notation + tab layout). Also supports ChordPro, ABC, OnSong, OpenSong XML, OpenLyrics XML, iReal Pro (irealb://), ChordMark, and plain text. After importing, open Tools → Import Details to see exactly what was detected."
   },
   notation: {
     title: "VexFlow Notation Blocks",
@@ -3487,10 +3408,6 @@ const featureInfo = {
   diagnostics: {
     title: "Import Details",
     body: "Shows how your file was interpreted \u2014 which format was detected, how many sections and bars were found, any lines that were skipped, and how long the import took."
-  },
-  modeToggle: {
-    title: "User / Power Mode",
-    body: "User mode shows a clean, simplified interface with just the essential settings. Power mode reveals advanced settings (line spacing, bar lines, chord alignment, footer), import diagnostics, syntax tips, and ChordPro export. Your choice is saved between sessions."
   }
 };
 
@@ -4564,10 +4481,6 @@ fileInputDecode.addEventListener('change', async () => {
 document.addEventListener('keydown', function(e){
   if (e.key === 'Escape'){
     closeFeatureInfo();
-    if (document.getElementById('pin-modal').classList.contains('visible')){
-      _pendingNewPin = null;
-      closePinModal();
-    }
   }
 });
 
@@ -4579,168 +4492,15 @@ document.getElementById('btnDiagnostics').addEventListener('click', function(){
 });
 
 /* =========================================================
-   Power Mode PIN Access Control
+   Advanced and the power-mode PIN were retired in UI redesign Phase 5: every
+   tool is in the Tools sheet. Clear what they left in storage, once.
 ========================================================= */
-const PIN_STORAGE_KEY = 'csmpn_powerPin';
-let _pinMode = 'verify'; // 'verify' | 'set-new' | 'set-confirm'
-let _pinOnUnlock = null;
-let _pendingNewPin = null;
-
-function loadPowerPin(){
-  try { return localStorage.getItem(PIN_STORAGE_KEY) || null; } catch(_){ return null; }
-}
-function savePowerPin(pin){
-  try { localStorage.setItem(PIN_STORAGE_KEY, pin); } catch(_){}
-}
-function clearPowerPin(){
-  try { localStorage.removeItem(PIN_STORAGE_KEY); } catch(_){}
-}
-
-function updatePinStatusLabel(){
-  const el = document.getElementById('pinStatus');
-  const btnClear = document.getElementById('btnClearPin');
-  if (el) el.textContent = loadPowerPin() ? 'PIN is active' : 'No PIN set';
-  if (btnClear) btnClear.disabled = !loadPowerPin();
-}
-
-function openPinModal(mode, onUnlock){
-  _pinMode = mode;
-  _pinOnUnlock = onUnlock || null;
-  const input = document.getElementById('pin-input');
-  const errorEl = document.getElementById('pin-error');
-  input.value = '';
-  errorEl.textContent = '';
-  if (mode === 'verify'){
-    document.getElementById('pin-modal-title').textContent = 'Power Mode Locked';
-    document.getElementById('pin-modal-desc').textContent = 'Enter the PIN to unlock Power Mode.';
-    document.getElementById('pin-submit').textContent = 'Unlock';
-  } else if (mode === 'set-new'){
-    _pendingNewPin = null;
-    document.getElementById('pin-modal-title').textContent = 'Set Power Mode PIN';
-    document.getElementById('pin-modal-desc').textContent = 'Choose a PIN to protect Power Mode access.';
-    document.getElementById('pin-submit').textContent = 'Next';
-  } else if (mode === 'set-confirm'){
-    document.getElementById('pin-modal-title').textContent = 'Confirm New PIN';
-    document.getElementById('pin-modal-desc').textContent = 'Re-enter the PIN to confirm.';
-    document.getElementById('pin-submit').textContent = 'Save PIN';
-  }
-  document.getElementById('pin-modal').classList.add('visible');
-  setTimeout(function(){ input.focus(); }, 60);
-}
-
-function closePinModal(){
-  document.getElementById('pin-modal').classList.remove('visible');
-  _pinOnUnlock = null;
-  // _pendingNewPin kept intentionally for set-confirm flow
-}
-
-function handlePinSubmit(){
-  const input = document.getElementById('pin-input');
-  const errorEl = document.getElementById('pin-error');
-  const val = input.value;
-  if (!val){ errorEl.textContent = 'Please enter a PIN.'; return; }
-
-  if (_pinMode === 'verify'){
-    if (val === loadPowerPin()){
-      closePinModal();
-      if (_pinOnUnlock) _pinOnUnlock();
-    } else {
-      errorEl.textContent = 'Incorrect PIN. Try again.';
-      input.value = '';
-      input.focus();
-    }
-  } else if (_pinMode === 'set-new'){
-    _pendingNewPin = val;
-    document.getElementById('pin-modal').classList.remove('visible');
-    setTimeout(function(){ openPinModal('set-confirm'); }, 80);
-  } else if (_pinMode === 'set-confirm'){
-    if (val === _pendingNewPin){
-      savePowerPin(val);
-      _pendingNewPin = null;
-      closePinModal();
-      updatePinStatusLabel();
-      setStatus('Power Mode PIN saved.');
-    } else {
-      errorEl.textContent = 'PINs do not match. Try again.';
-      input.value = '';
-      input.focus();
-    }
-  }
-}
-
-document.getElementById('pin-submit').addEventListener('click', handlePinSubmit);
-document.getElementById('pin-cancel').addEventListener('click', function(){
-  _pendingNewPin = null;
-  closePinModal();
-});
-document.getElementById('pin-input').addEventListener('keydown', function(e){
-  if (e.key === 'Enter'){ e.preventDefault(); handlePinSubmit(); }
-  if (e.key === 'Escape'){ _pendingNewPin = null; closePinModal(); }
-});
-document.getElementById('pin-modal').addEventListener('click', function(e){
-  if (e.target === this){ _pendingNewPin = null; closePinModal(); }
-});
-
-document.getElementById('btnSetPin').addEventListener('click', function(){
-  openPinModal('set-new');
-});
-document.getElementById('btnClearPin').addEventListener('click', function(){
-  clearPowerPin();
-  updatePinStatusLabel();
-  setStatus('Power Mode PIN cleared.');
-});
-
-/* =========================================================
-   Advanced disclosure (per stage)
-   ---------------------------------------------------------
-   The old control was one global User/Power switch, so turning it on to reach
-   the CSML editor in Prepare also unpacked every advanced import option in
-   Capture. The mechanism is unchanged — body.power-mode still gates all 41
-   .power-only elements — but the CHOICE is now remembered per stage, so each
-   destination stays as simple as the user left it.
-========================================================= */
-let appMode = 'user'; // 'user' or 'power' — the mode of the ACTIVE stage
-
-const MODE_KEY_LEGACY = 'csmpn_appMode';
-const modeKey = (stage) => MODE_KEY_LEGACY + ':' + stage;
-const currentStage = () => document.body.getAttribute('data-stage') || 'prepare';
-
-function applyAppMode(mode){
-  appMode = mode;
-  // The body class is unchanged — every existing .power-only / .user-only rule
-  // keys off it. Only the control that drives it changed (a switch in the chrome
-  // became an Advanced disclosure).
-  document.body.classList.remove('user-mode', 'power-mode');
-  document.body.classList.add(mode + '-mode');
-  const btn = document.getElementById('btnAdvanced');
-  const lbl = document.getElementById('advLabel');
-  if (btn) btn.setAttribute('aria-expanded', mode === 'power' ? 'true' : 'false');
-  if (lbl) lbl.textContent = mode === 'power' ? 'Advanced on' : 'Advanced';
-  try { localStorage.setItem(modeKey(currentStage()), mode); } catch(_){}
-}
-
-function loadAppMode(){
+(function(){
   try {
-    const saved = localStorage.getItem(modeKey(currentStage()));
-    if (saved === 'power' || saved === 'user') return saved;
-    // Anyone who had Power Mode on before the split keeps it in every stage.
-    const legacy = localStorage.getItem(MODE_KEY_LEGACY);
-    if (legacy === 'power' || legacy === 'user') return legacy;
+    ['csmpn_powerPin', 'csmpn_appMode', 'csmpn_appMode:capture', 'csmpn_appMode:prepare',
+      'csmpn_appMode:perform', 'csmpn_appMode:library'].forEach(function(k){ localStorage.removeItem(k); });
   } catch(_){}
-  return 'user';
-}
-
-function switchToMode(mode){
-  if (mode === 'power' && loadPowerPin() && appMode !== 'power'){
-    openPinModal('verify', function(){ applyAppMode('power'); });
-  } else {
-    applyAppMode(mode);
-  }
-}
-
-document.getElementById('btnAdvanced').addEventListener('click', function(){
-  switchToMode(appMode === 'power' ? 'user' : 'power');
-});
+})();
 
 /* =========================================================
    Workflow shell — Capture / Prepare / Perform
@@ -4748,7 +4508,7 @@ document.getElementById('btnAdvanced').addEventListener('click', function(){
    Stage membership lives on the DOM as data-stage-item, so nothing moves and
    every id/listener/test keeps working; ui.css hides what does not belong to
    the active stage. An element WITHOUT the attribute is chrome and is always
-   visible (the chart itself, Settings, modals).
+   visible (the chart itself, Chart settings, modals).
 ========================================================= */
 // Internal ids; the user sees the family names Open · Chart · Perform · Library.
 const STAGES = ['capture', 'prepare', 'perform', 'library'];
@@ -4760,9 +4520,7 @@ function applyStage(stage){
     b.setAttribute('aria-selected', String(b.dataset.stage === stage));
   });
   try { localStorage.setItem('csmpn_stage', stage); } catch(_){}
-  // Advanced is remembered per stage, so re-read it now that the stage changed.
-  // Must come after data-stage is set — that attribute is what keys the lookup.
-  applyAppMode(loadAppMode());
+  if (stage === 'library' && typeof renderSongList === 'function') renderSongList();
 }
 
 function loadStage(){
@@ -4805,7 +4563,7 @@ document.querySelectorAll('.viewSwitch button').forEach(function(b){
 });
 applyView('chart');
 
-/* Library → Setlists opens the setlist panel (its own button sits behind Advanced). */
+/* Library → Setlists opens the setlist panel (#btnSetlist, kept hidden in .toolTargets). */
 document.getElementById('btnLibrarySetlists').addEventListener('click', function(){
   document.getElementById('btnSetlist').click();
 });
@@ -5832,6 +5590,92 @@ document.getElementById('btnPerfLyrics').addEventListener('click', () => {
   });
 })();
 
+// ── Tools sheet (UI redesign phase 5) ──────────────────────────────────────
+// Every tool, grouped by job: Practice · Notation editors · Arrange & convert ·
+// Last import. Replaces the Advanced disclosure and the power-mode PIN. A row
+// clicks the tool's original button (one code path), after closing the sheet in
+// the same tap (iOS needs that for the microphone and file pickers).
+(function(){
+  const sheet = document.getElementById('toolsSheet');
+  const openBtn = document.getElementById('btnTools');
+  const search = document.getElementById('toolsSearch');
+  const empty = document.getElementById('toolsEmpty');
+  if (!sheet || !openBtn || !search) return;
+  const rows = Array.prototype.slice.call(sheet.querySelectorAll('[data-tool]'));
+
+  // Import Details exists only after an import (its button is shown then).
+  function syncAvailability(){
+    rows.forEach(function(row){
+      if (!row.hasAttribute('data-needs-import')) return;
+      const t = document.getElementById(row.dataset.tool);
+      const ok = !!t && t.style.display !== 'none';
+      row.setAttribute('aria-disabled', String(!ok));
+      const hint = row.querySelector('.shareRowHint');
+      if (hint) hint.textContent = ok ? row.dataset.hintOn : row.dataset.hintOff;
+    });
+  }
+  function filter(){
+    const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    let any = false;
+    rows.forEach(function(row){
+      const hay = (row.textContent + ' ' + (row.dataset.keywords || '')).toLowerCase();
+      const show = words.every(function(w){ return hay.indexOf(w) !== -1; });
+      row.hidden = !show;
+      if (show) any = true;
+    });
+    sheet.querySelectorAll('.toolsGroup').forEach(function(g){
+      g.hidden = !g.querySelector('[data-tool]:not([hidden])');
+    });
+    if (empty) empty.hidden = any;
+  }
+  function openSheet(focusSearch){
+    search.value = '';
+    filter();
+    syncAvailability();
+    if (typeof sheet.showModal === 'function') { if (!sheet.open) sheet.showModal(); }
+    else sheet.setAttribute('open', '');
+    // Only a keyboard user gets the search focused: on a phone it would pop the
+    // keyboard over the list.
+    if (focusSearch) search.focus();
+  }
+  function closeSheet(){
+    if (!sheet.open) return;
+    if (typeof sheet.close === 'function') sheet.close();
+    else sheet.removeAttribute('open');
+  }
+  window.openToolsSheet = openSheet;
+  openBtn.addEventListener('click', function(){ openSheet(false); });
+  sheet.querySelector('.shareClose').addEventListener('click', closeSheet);
+  sheet.addEventListener('click', function(e){ if (e.target === sheet) closeSheet(); });
+  search.addEventListener('input', filter);
+  // Enter in the search runs the first tool that is left.
+  search.addEventListener('keydown', function(e){
+    if (e.key !== 'Enter') return;
+    const first = rows.find(function(r){ return !r.hidden && r.getAttribute('aria-disabled') !== 'true'; });
+    if (first){ e.preventDefault(); first.click(); }
+  });
+  document.addEventListener('keydown', function(e){
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === 'k' || e.key === 'K')){
+      e.preventDefault();
+      if (sheet.open) search.focus();
+      else openSheet(true);
+    }
+  });
+  rows.forEach(function(row){
+    row.addEventListener('click', function(){
+      if (row.getAttribute('aria-disabled') === 'true') return;
+      const target = document.getElementById(row.dataset.tool);
+      const panel = row.dataset.panel ? document.getElementById(row.dataset.panel) : null;
+      closeSheet();
+      if (!target) return;
+      // A panel's button toggles it, so an open panel is only brought into view.
+      if (!(panel && panel.classList.contains('open'))) target.click();
+      const spot = row.dataset.focus ? document.getElementById(row.dataset.focus) : panel;
+      if (spot) requestAnimationFrame(function(){ spot.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    });
+  });
+})();
+
 // Floating Share button: long charts put the toolbar's Share far off-screen,
 // so mirror it bottom-right whenever the toolbar Share button isn't visible.
 (function(){
@@ -6322,12 +6166,12 @@ document.getElementById('btnExportSvg').addEventListener('click', () => {
   // the live preview now shows print-sized page cards, so this is built fresh
   // rather than grabbed from the DOM (which would only capture page 1).
   if (!fbSettings.hybridRhythmMode || typeof renderHybridContinuousSvg !== 'function'){
-    setStatus('Turn on Slash-Rhythm View (Fake Book Settings) to render a slash/rhythm chart, then export SVG.', 'warning');
+    setStatus('Turn on Slash-Rhythm View (Chart settings) to render a slash/rhythm chart, then export SVG.', 'warning');
     return;
   }
   const svgStr = renderHybridContinuousSvg(sourceEl.value || '');
   if (!svgStr){
-    setStatus('Turn on Slash-Rhythm View (Fake Book Settings) to render a slash/rhythm chart, then export SVG.', 'warning');
+    setStatus('Turn on Slash-Rhythm View (Chart settings) to render a slash/rhythm chart, then export SVG.', 'warning');
     return;
   }
   try {
@@ -6391,29 +6235,64 @@ document.getElementById('btnSave').addEventListener('click', () => {
     library.push(entry);
   }
   saveSongLibrary(library);
+  renderSongList();
   setStatus(`Saved "${songTitle}" to library (${library.length} song(s)).`);
 });
 
-document.getElementById('btnLoad').addEventListener('click', () => {
+// Library song list (UI redesign Phase 5). Replaces the Load prompt():
+// rows from LibraryList.listSongs, a find field once there are more than six
+// songs, and a tap loads the song and opens it in the Chart place.
+function loadLibrarySong(index){
   const library = getSongLibrary();
-  if (!library.length){
-    setStatus('No saved songs in library.', 'warning');
-    return;
-  }
-
-  // Build a simple song picker
-  const names = library.map((s, i) => `${i + 1}. ${s.title} (${s.savedAt?.slice(0,10) || 'unknown'})`);
-  const choice = prompt('Select a song to load:\\n\\n' + names.join('\\n') + '\\n\\nEnter number:');
-  if (!choice) return;
-  const idx = parseInt(choice, 10) - 1;
-  if (idx < 0 || idx >= library.length){
-    setStatus('Invalid selection.', 'warning');
-    return;
-  }
-  sourceEl.value = library[idx].content;
-  extractHeaderFromText(library[idx].content);
+  const song = library[index];
+  if (!song) { setStatus('That song is no longer in the library.', 'warning'); renderSongList(); return; }
+  sourceEl.value = song.content;
+  extractHeaderFromText(song.content);
   updatePreview();
-  setStatus(`Loaded "${library[idx].title}" from library.`);
+  sourceEl.dispatchEvent(new Event('input', { bubbles: true }));
+  applyStage('prepare');
+  window.scrollTo(0, 0);
+  setStatus(`Loaded "${song.title}" from library.`);
+}
+
+function renderSongList(){
+  const rowsEl = document.getElementById('songListRows');
+  const find = document.getElementById('songListFind');
+  if (!rowsEl || !find || !window.LibraryList) return;
+  const library = getSongLibrary();
+  find.hidden = library.length <= 6;
+  if (find.hidden) find.value = '';
+  const rows = window.LibraryList.listSongs(library, find.value);
+  if (!library.length){
+    rowsEl.innerHTML = '<p class="songListEmpty">No saved songs yet. Open or write a chart, then tap <strong>Save</strong>.</p>';
+    return;
+  }
+  if (!rows.length){
+    rowsEl.innerHTML = '<p class="songListEmpty">No song matches.</p>';
+    return;
+  }
+  rowsEl.innerHTML = rows.map(function(r){
+    return '<button type="button" class="shareRow songRow" data-song="' + r.index + '">' +
+      '<span class="shareRowName">' + escapeHtml(r.title) + '</span>' +
+      (r.meta ? '<span class="shareRowHint">' + escapeHtml(r.meta) + '</span>' : '') +
+      '</button>';
+  }).join('');
+}
+
+document.getElementById('songListRows').addEventListener('click', function(e){
+  const row = e.target.closest('[data-song]');
+  if (row) loadLibrarySong(parseInt(row.dataset.song, 10));
+});
+document.getElementById('songListFind').addEventListener('input', renderSongList);
+
+// Load: the list is in the Library place, so Load brings you to it.
+document.getElementById('btnLoad').addEventListener('click', () => {
+  renderSongList();
+  const list = document.getElementById('songList');
+  if (!getSongLibrary().length){ setStatus('No saved songs in library.', 'warning'); }
+  const first = list && list.querySelector('[data-song]');
+  if (list) list.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (first) first.focus({ preventScroll: true });
 });
 
 /* =========================================================
@@ -6538,8 +6417,6 @@ window.addEventListener('pagehide', saveSourceDraft);
 
 loadFBSettings();
 applyFBSettings();
-applyAppMode(loadAppMode());
-updatePinStatusLabel();
 extractHeaderFromText(sourceEl.value);
 updatePreview();
 setStatus('Ready.');
@@ -7997,6 +7874,43 @@ function csmpnToCsml(csmpnText) {
     renderList();
   });
   if (btnClose) btnClose.addEventListener('click', () => panel && panel.classList.remove('open'));
+})();
+
+// ── ChordSlashML tabs: Editor · Help · Quick Start (UI redesign Phase 5) ──
+// The three panels keep their own open/close code; this only makes them one
+// editor. Whatever opens a panel (a tab, a Tools row, a "Try this →" example,
+// a .csml import) closes the other two, and the tab bar follows.
+(function () {
+  const bar = document.getElementById('csmlTabs');
+  if (!bar) return;
+  const ids = ['csmlEditorPanel', 'csmlHelpPanel', 'csmlGuidePanel'];
+  const panels = ids.map(function (id) { return document.getElementById(id); });
+  if (panels.some(function (p) { return !p; })) return;
+  let syncing = false;
+  function sync(opened) {
+    if (syncing) return;
+    syncing = true;
+    if (opened) panels.forEach(function (p) { if (p !== opened) p.classList.remove('open'); });
+    const active = panels.find(function (p) { return p.classList.contains('open'); }) || null;
+    bar.classList.toggle('show', !!active);
+    bar.querySelectorAll('[data-csml]').forEach(function (t) {
+      t.setAttribute('aria-selected', String(!!active && t.dataset.csml === active.id));
+    });
+    syncing = false;
+  }
+  const mo = new MutationObserver(function (records) {
+    let opened = null;
+    records.forEach(function (r) { if (r.target.classList.contains('open') && !r.oldValue?.split(' ').includes('open')) opened = r.target; });
+    sync(opened);
+  });
+  panels.forEach(function (p) { mo.observe(p, { attributes: true, attributeFilter: ['class'], attributeOldValue: true }); });
+  bar.querySelectorAll('[data-csml]').forEach(function (t) {
+    t.addEventListener('click', function () {
+      document.getElementById(t.dataset.csml).classList.add('open');
+      bar.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  });
+  sync(null);
 })();
 
 // ── ABC Notation Panel (render + playback, Phase A+B) ─────────────────

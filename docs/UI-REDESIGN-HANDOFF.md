@@ -1,6 +1,6 @@
 # UI Redesign — Handoff
 
-> Status as of **2026-11-29 (end of session, Phase 3 built)**. Target devices: **iPad and iPhone first**
+> Status as of **2026-11-29 (end of session, Phase 5 built)**. Target devices: **iPad and iPhone first**
 > (iOS Safari), desktop second. Primary track is `index.html` (see `CLAUDE.md` →
 > Architectural Principles).
 
@@ -8,16 +8,14 @@
 
 **Done and merged to `main`:** quick fixes (PR #387) · **Phase 2** chart-first layout +
 four places Open · Chart · Perform · Library (PR #388) · simulator fixes (PR #389) ·
-**Phase 4** Share sheet (PR #390). **Built on branch `claude/keen-hopper-wwytmq`:** **Phase 3**
-song details as chips (see §3). Details of each are in §3 below.
+**Phase 4** Share sheet (PR #390) · **Phase 3** song details as chips (PR #392). **Built on branch
+`claude/keen-hopper-wwytmq`:** **Phase 5** Tools sheet, Advanced + PIN retired, ChordSlashML tabs,
+Chart settings, Library song list (see §3). Details of each are in §3 below.
 
 **Next, in this order:**
-1. **Phase 5 — Tools menu, retire Advanced + the PIN** (§3). The owner has already decided
-   to drop the PIN and to keep the four places; confirm the Tools grouping with them
-   before deleting the Advanced disclosure.
-2. **Phase 6 — polish** (tiers, paper sheet, Stage theme, toasts instead of
-   `confirm()`/`prompt()`, icon set).
-3. **Phase 7 — chord sheet** (re-vendor `recognitionEngine.mjs` first).
+1. **Phase 6 — polish** (tiers, paper sheet, Stage theme, toasts instead of the 3 remaining
+   `confirm()` calls, icon set; Undo for a chip edit; Delete a song from the Library list with Undo).
+2. **Phase 7 — chord sheet** (re-vendor `recognitionEngine.mjs` first).
 
 **Before any UI change, read `docs/FAMILY-DESIGN.md`** (identical in all three repos) and
 check the change against Tab Translator Pro and Chord Sheet Maker. Family names: Open,
@@ -25,6 +23,8 @@ Chart, Edit, Perform, Library, **Share** (never "Export"), **Chart settings**, c
 toasts with Undo.
 
 **Pending real-device checks (iPhone + iPad Safari) — nobody has done these yet:**
+- Tools sheet: Tuner (microphone) and Play-Along (file picker) opened from a Tools row — both run
+  inside the same tap after the sheet closes; only real Safari can confirm the permission prompts.
 - Song-detail chips: tap a chip, type, tap Done on the iOS keyboard (Enter) or tap away
   (blur) — both must save; the field must not zoom the page (it is 16 px for that reason).
 - Share sheet: print / save as PDF from the sheet (each row clicks its export inside the
@@ -42,7 +42,7 @@ show the print dialog.
 
 **Every PR:** branch from `origin/main`, run all four gates
 (`npm run lint && npm run format:check && npm run build && npm run test:all`, currently
-**1003 + 486**), render at 390×844 / 820×1180 / 1366×900 with Playwright, add guards to
+**1014 + 486**), render at 390×844 / 820×1180 / 1366×900 with Playwright, add guards to
 `tests/uiShell.test.mjs`, update this file + `CLAUDE.md`.
 
 **Patterns to reuse (don't reinvent):**
@@ -53,7 +53,10 @@ show the print dialog.
   needs an id-level `display:none` in print (see `#miniPlayer`, `#shareSheet`).
 - *Phone rules* live in `ui.css` `@media screen and (max-width: 999px)` and must not touch
   `body.exporting` (PDF/PNG capture).
-- *Pop-ups:* native `<dialog>` + `showModal()` (the Share sheet). An old-style overlay must
+- *Tools:* a new tool = its button (hidden in `.toolTargets`, with its handler) + one
+  `data-tool` row in the right `#toolsSheet` group. `data-panel` = the panel its button toggles
+  (an open panel is only scrolled to); `data-focus` = an element to scroll to.
+- *Pop-ups:* native `<dialog>` + `showModal()` (the Share and Tools sheets). An old-style overlay must
   also set `visibility:hidden` when closed, or VoiceOver still reads it.
 
 **Design canvas (audit + mockups):** https://claude.ai/artifact/5rGqwUibb4sHQ81qMrzKJ9
@@ -207,35 +210,42 @@ Artboard 4b. One **Share** button (Chart and Perform places, brand primary) open
 - Guards: `tests/uiShell.test.mjs` (order, groups, every row drives an existing handler,
   close-then-click, float). Checked in Chromium at 390 / 820 / 1366 px.
 
-### Phase 5 — Tools menu replaces stages + Advanced
-Artboard 4c. **This is a structural decision: confirm it with the owner first.**
-The stages and Advanced were added deliberately; the canvas gives the reasoning
-for replacing them.
-- [ ] Replace the Advanced disclosure with one **Tools** menu grouped by job, with
-  search (⌘K on desktop):
+### Phase 5 — Tools sheet; Advanced and the PIN retired ✅ built (2026-11-29, branch `claude/keen-hopper-wwytmq`)
+Artboard 4c. Grouping approved by the owner (2026-11-29).
+- [x] **Tools sheet** (`<dialog id="toolsSheet">`, the Share sheet's classes; bottom sheet < 1000 px):
+  opened by **⋯ Tools** (top right, `#btnTools`) or **Ctrl/⌘ K**; search field (focused only from
+  the keyboard; Enter runs the first match).
 
-  | Group | Tools |
+  | Group | Rows |
   |---|---|
-  | Practice | Perform Lyrics · Play-Along · Tuner · Tune Trainer |
-  | Notation editors | ChordSlashML · ABC · Tab View |
-  | Arrange & convert | Brass Section · Real Book layout · Scaffold rhythm · Decode / Link → Tab Translator Pro |
-  | Last import | Import Details |
+  | Practice | Perform Lyrics · Play-Along · Tuner · Tune Trainer (opens ABC, scrolls to the trainer) |
+  | Notation editors | ChordSlashML · ABC notation · Tab View |
+  | Arrange & convert | Brass Section · Real Book layout · Scaffold rhythm (opens Chart settings at the scaffold) · ChordMark to chart · Read a tab / Link a recording with Tab Translator Pro ↗ |
+  | Last import | Import Details (greyed out until a file is imported) |
 
-- [ ] **Merge the 3 ChordSlashML buttons** (Help / Editor / Quick Start) into one
-  editor with Help and Quick Start as tabs.
-- [x] ~~Library switcher~~ — done differently in Phase 2: the **Library place** holds Save,
-  Load and ☰ Setlists (Setlists panel = setlist, Stage Sheets, Backup & Restore). Left: give
-  the Library place its own song list instead of the `prompt()` in `btnLoad`.
-- [ ] Rename "⚙ Settings" to **Chart settings** (family name, sliders icon) and attach it
-  to the chart. Move app-level preferences into a ⋯ menu.
-- Already out of Advanced: ChordPro, MusicXML and SVG exports (Share sheet, Phase 4).
-- [ ] **Retire the power-mode PIN** (owner, 2026-11-29: "never even useful"). Remove
-  `loadPowerPin`, `#pin-modal` and the PIN's storage key (also from the backup whitelist if
-  listed); the Tools menu needs no PIN.
-- [ ] ⚠ The `body.power-mode` / `.power-only` classes and `data-stage-item`
-  (`ui.css`) drive visibility everywhere. Remove them only after every control has
-  a new home. Grep for `power-only` and `data-stage-item` first.
-- [ ] Update the Getting Started guide again to match.
+  *ChordMark to chart* had no group in the brief; it went into Arrange & convert.
+  Rows click the original buttons, now hidden in `.toolTargets` with their ids and handlers;
+  a row closes the sheet first, in the same tap (mic + file pickers on iOS). A row whose panel
+  is already open only scrolls to it (the button would toggle it shut).
+- [x] **Advanced, `power-only` and the PIN are gone:** `btnAdvanced`, `applyAppMode` & co., the
+  per-stage `csmpn_appMode:*` keys (also out of the backup + offline whitelists), the second
+  toolbar row, `#pin-modal`, `loadPowerPin` & co., the PIN field in settings, the
+  `body.user-mode .power-only` rule and all 28 `power-only` classes. The old keys
+  (`csmpn_powerPin`, `csmpn_appMode*`) are removed from storage once on load. The extra Import
+  items and the former Advanced-only Chart settings fields are now always shown.
+- [x] **ChordSlashML is one editor** with **Editor · Help · Quick Start** tabs (`#csmlTabs`): the
+  three panels sit together, only one is open at a time (a MutationObserver closes the others
+  whatever opened the panel — a tab, a Tools row, a "Try this →" example, a `.csml` import).
+- [x] **Chart settings** (family name, sliders icon) replaces "⚙ Settings" / "Fake Book Settings".
+- [x] **Library song list** (`libraryList.js`, `window.LibraryList`, pure + tested) replaces the
+  Load `prompt()`: newest first, composer · key · saved date, a find field past six songs; a tap
+  loads the song and opens Chart. Load scrolls to the list.
+- [x] Getting Started guide updated (Tools, Chart settings, Library list, ⌘K).
+- Not done: app-level preferences in a ⋯ menu (there are none left once the PIN is gone; About /
+  version goes to Phase 6); deleting a song from the list (needs the Phase 6 Undo toast).
+- Measured (headless Chromium, 390 / 820 / 1366 px): no horizontal overflow, no console errors
+  (the ABC soundfont CDN is blocked in the sandbox); 44 px Tools button under touch.
+  **iOS Safari device check pending.**
 
 ### Phase 6 — Visual refinements (low cost)
 Artboard 6. About 6 KB of CSS + SVG in total, no new web fonts, no extra JavaScript,
@@ -263,8 +273,8 @@ nothing under `@media print`.
 - [ ] **Version chip:** remove the duplicate `v1.10.0` from the title bar and move it
   to an About entry.
 - [ ] **Toasts instead of blocking dialogs:** `grep -n "confirm(\|prompt(" index.html`
-  (2026-11-29: `prompt` in Load, `confirm` in setlist remove / Clear All, plus the Real Book
-  layout confirm). Use a toast with **Undo** for destructive actions (family rule).
+  (after Phase 5: `confirm` in Restore a backup, setlist Clear All and the Real Book layout;
+  the Load `prompt` is gone). Use a toast with **Undo** for destructive actions (family rule).
 - [ ] Small: the setlist panel's ✕ close is below 44 px. (The Edit-view song-details form
   is gone with Phase 3.)
 
@@ -272,8 +282,8 @@ nothing under `@media print`.
 
 ## 4. Known open items / checks
 - **iOS Safari device checks** — see "Start here" above.
-- **`docs/FAMILY-DESIGN.md` §5:** Pro's steps 2, 4 and 3 are ticked ✅ 2026-11-29 in all three
-  repos (same session, files identical). Tick 5–7 the same way.
+- **`docs/FAMILY-DESIGN.md` §5:** Pro's steps 2, 4, 3 and 5 are ticked ✅ 2026-11-29 in all three
+  repos (files identical). Tick 6–7 the same way.
 - **Real Book:** its existing phone scale (×0.66) and tablet scale (×0.85) now match
   the standard chart. Check that Real Book print-fit (`realBook.js`
   `printWithAutoFit`) is unaffected. It writes `--fb-font-scale` on `<html>`, and
