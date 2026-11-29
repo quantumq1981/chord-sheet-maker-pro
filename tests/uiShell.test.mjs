@@ -27,8 +27,6 @@ const css = read('ui.css');
 const ci = read('.github/workflows/ci.yml');
 
 const STAGES = ['capture', 'prepare', 'perform', 'library'];
-// Library has no Advanced tools: Setlists is reachable from it directly.
-const ADVANCED_STAGES = ['capture', 'prepare', 'perform'];
 
 // ── Nav ──────────────────────────────────────────────────────────────────────
 
@@ -116,89 +114,210 @@ test('no reference survives to the removed mode switch', () => {
   }
 });
 
-test('the Advanced control exists and applyAppMode drives it', () => {
-  assert.ok(html.includes('id="btnAdvanced"'), 'Advanced button present');
-  assert.ok(html.includes('id="advLabel"'), 'Advanced label present');
-  const fn = html.slice(
-    html.indexOf('function applyAppMode'),
-    html.indexOf('function loadAppMode')
-  );
-  assert.ok(fn.includes("getElementById('btnAdvanced')"), 'applyAppMode updates the new control');
-  assert.ok(fn.includes('power-mode'), 'still drives the body class the .power-only rules use');
-});
+// ── Phase 5: Advanced and the PIN are retired; everything is in Tools ────────
 
-// ── Per-stage disclosure ─────────────────────────────────────────────────────
-
-test('the Advanced choice is stored per stage, and applyStage re-reads it', () => {
-  const apply = html.slice(
-    html.indexOf('function applyAppMode'),
-    html.indexOf('function loadAppMode')
-  );
-  assert.ok(
-    apply.includes('modeKey(currentStage())'),
-    'applyAppMode must write the stage-scoped key, not one global mode'
-  );
-
+test('Advanced, the power-mode PIN and power-only are gone', () => {
+  for (const dead of [
+    'id="btnAdvanced"',
+    'id="advLabel"',
+    'function applyAppMode',
+    'function loadAppMode',
+    'function switchToMode',
+    'id="pin-modal"',
+    'function loadPowerPin',
+    'function openPinModal',
+    'id="btnSetPin"',
+    'power-only',
+    'body.user-mode',
+    'toolbar-row--tools',
+  ]) {
+    assert.ok(!html.includes(dead), `stale: ${dead}`);
+  }
+  assert.ok(!css.includes('.advToggle'), 'no Advanced styles left in ui.css');
   const stage = html.slice(html.indexOf('function applyStage'), html.indexOf('function loadStage'));
+  assert.ok(!stage.includes('AppMode'), 'changing place no longer re-reads a mode');
+});
+
+test('the leftover PIN and mode keys are cleared once, and no longer backed up', () => {
+  const clear = html.slice(html.indexOf('Advanced and the power-mode PIN were retired'));
+  for (const k of ['csmpn_powerPin', 'csmpn_appMode', 'csmpn_appMode:prepare']) {
+    assert.ok(clear.slice(0, 900).includes(`'${k}'`), `${k} cleared on load`);
+  }
+  for (const f of ['backupRestore.js', 'offlineStore.js']) {
+    assert.ok(!read(f).includes("'csmpn_appMode"), `${f} no longer lists the mode keys`);
+  }
   assert.ok(
-    stage.includes('applyAppMode(loadAppMode())'),
-    'switching stage must re-apply that stage’s Advanced state'
-  );
-  // The lookup keys off data-stage, so the attribute has to be set first.
-  assert.ok(
-    stage.indexOf("setAttribute('data-stage'") < stage.indexOf('applyAppMode'),
-    'data-stage must be set before the mode is re-read'
+    read('backupRestore.js').includes("'csmpn_stage'"),
+    'the active place is still backed up'
   );
 });
 
-test('a pre-split saved mode still applies', () => {
+// The approved grouping (owner, 2026-11-29). Each row: [data-tool, visible name].
+const TOOL_GROUPS = [
+  [
+    'Practice',
+    [
+      ['btnPerfLyrics', 'Perform Lyrics'],
+      ['btnRefAudio', 'Play-Along'],
+      ['btnTuner', 'Tuner'],
+      ['btnAbcEditor', 'Tune Trainer'],
+    ],
+  ],
+  [
+    'Notation editors',
+    [
+      ['btnCsmlEditor', 'ChordSlashML'],
+      ['btnAbcEditor', 'ABC notation'],
+      ['btnGpNotation', 'Tab View'],
+    ],
+  ],
+  [
+    'Arrange &amp; convert',
+    [
+      ['btnBrassSection', 'Brass Section'],
+      ['btnRealBookLayout', 'Real Book layout'],
+      ['btnSettings', 'Scaffold rhythm'],
+      ['btnConvertChordMark', 'ChordMark to chart'],
+      ['btnDecodeTab', 'Read a tab with Tab Translator Pro ↗'],
+      ['btnLinkRecording', 'Link a recording with Tab Translator Pro ↗'],
+    ],
+  ],
+  ['Last import', [['btnDiagnostics', 'Import Details']]],
+];
+
+test('the Tools sheet holds the approved groups, in order', () => {
+  const sheet = html.slice(
+    html.indexOf('id="toolsSheet"'),
+    html.indexOf('</dialog>', html.indexOf('id="toolsSheet"'))
+  );
+  const groups = [
+    ...sheet.matchAll(/<section class="shareGroup toolsGroup"[\s\S]*?<\/section>/g),
+  ].map((m) => m[0]);
+  assert.deepEqual(
+    groups.map((g) => g.match(/<h3[^>]*>([^<]+)<\/h3>/)[1]),
+    TOOL_GROUPS.map((g) => g[0])
+  );
+  groups.forEach((g, i) => {
+    const rows = [
+      ...g.matchAll(/data-tool="([^"]+)"[^>]*><span class="shareRowName">([^<]+)</g),
+    ].map((m) => [m[1], m[2]]);
+    assert.deepEqual(rows, TOOL_GROUPS[i][1], TOOL_GROUPS[i][0]);
+  });
+  assert.match(sheet, /id="toolsSearch"[^>]*type="search"/, 'searchable');
+});
+
+test('every Tools row drives a button that exists and keeps its handler', () => {
+  const ids = new Set(TOOL_GROUPS.flatMap((g) => g[1].map((r) => r[0])));
+  for (const id of ids) {
+    assert.ok(html.includes(`id="${id}"`), `${id} exists`);
+    assert.match(html, new RegExp("getElementById\\('" + id + "'\\)"), `${id} is wired`);
+  }
+  const targets = html.slice(
+    html.indexOf('<div class="toolTargets" hidden>'),
+    html.indexOf('</div>', html.indexOf('<div class="toolTargets" hidden>'))
+  );
+  for (const id of [
+    'btnTuner',
+    'btnRefAudio',
+    'btnCsmlEditor',
+    'btnCsmlHelp',
+    'btnCsmlGuide',
+    'btnAbcEditor',
+    'btnGpNotation',
+    'btnBrassSection',
+    'btnDiagnostics',
+    'btnSetlist',
+    'btnConvertChordMark',
+  ]) {
+    assert.ok(targets.includes(`id="${id}"`), `${id} kept, hidden, in .toolTargets`);
+  }
+});
+
+test('a Tools row closes the sheet, then runs its tool in the same tap', () => {
   const fn = html.slice(
-    html.indexOf('function loadAppMode'),
-    html.indexOf('function switchToMode')
+    html.indexOf('// ── Tools sheet (UI redesign phase 5)'),
+    html.indexOf('// Floating Share button')
   );
-  assert.ok(fn.includes('MODE_KEY_LEGACY'), 'loadAppMode falls back to the legacy global key');
+  assert.match(fn, /closeSheet\(\);\s*if \(!target\) return;/);
+  assert.match(
+    fn,
+    /if \(!\(panel && panel\.classList\.contains\('open'\)\)\) target\.click\(\);/,
+    'an open panel is not toggled shut'
+  );
+  assert.match(fn, /\(e\.metaKey \|\| e\.ctrlKey\)[^\n]*e\.key === 'k'/, 'Ctrl/⌘ K opens it');
+  assert.match(
+    fn,
+    /if \(focusSearch\) search\.focus\(\);/,
+    'search is focused only from the keyboard'
+  );
+  assert.match(html, /id="btnTools"[^>]*aria-haspopup="dialog"/);
+  assert.match(
+    css,
+    /\.toolsSheet \[hidden\]\s*\{\s*display: none !important;/,
+    'filtered rows really hide'
+  );
 });
 
-test('the per-stage mode keys are backed up', () => {
-  const backup = read('backupRestore.js');
-  for (const s of STAGES) {
-    assert.ok(backup.includes(`'csmpn_appMode:${s}'`), `csmpn_appMode:${s} missing from backup`);
-  }
-  assert.ok(backup.includes("'csmpn_stage'"), 'the active stage is backed up too');
+test('ChordSlashML is one editor with Editor · Help · Quick Start tabs', () => {
+  const tabsAt = html.indexOf('id="csmlTabs"');
+  const order = ['csmlEditorPanel', 'csmlHelpPanel', 'csmlGuidePanel'].map((id) =>
+    html.indexOf(`id="${id}"`)
+  );
+  assert.ok(tabsAt > 0 && tabsAt < order[0], 'the tab bar sits above the editor');
+  assert.deepEqual(
+    [...order].sort((x, y) => x - y),
+    order,
+    'the three panels are next to each other'
+  );
+  const tabs = [
+    ...html
+      .slice(tabsAt, html.indexOf('</div>', tabsAt))
+      .matchAll(/data-csml="([^"]+)"[^>]*>([^<]+)</g),
+  ].map((m) => [m[1], m[2]]);
+  assert.deepEqual(tabs, [
+    ['csmlEditorPanel', 'Editor'],
+    ['csmlHelpPanel', 'Help'],
+    ['csmlGuidePanel', 'Quick Start'],
+  ]);
+  const fn = html.slice(
+    html.indexOf('// ── ChordSlashML tabs'),
+    html.indexOf('// ── ABC Notation Panel')
+  );
+  assert.match(
+    fn,
+    /if \(p !== opened\) p\.classList\.remove\('open'\)/,
+    'one panel open at a time'
+  );
+  assert.match(html, /\.csmlTabs\{ display:none !important; \}/, 'tabs never print');
 });
 
-// ── Advanced tools are split across the stages ───────────────────────────────
+test('Settings is called Chart settings, the family name', () => {
+  assert.match(html, /id="btnSettings"[^>]*>(<svg[\s\S]*?<\/svg>)? Chart settings<\/button>/);
+  assert.match(html, /<h3>Chart settings <button/);
+  assert.ok(!html.includes('⚙ Settings'), 'no old label');
+  assert.ok(!html.includes('Fake Book Settings'), 'no old panel name');
+});
 
-test('the advanced tools row is chrome, and each of its groups picks a stage', () => {
-  const row = html.slice(
-    html.indexOf('toolbar-row toolbar-row--tools'),
-    html.indexOf('<div class="tips">')
+test('the guide points to Tools, not Advanced', () => {
+  const guide = html.slice(
+    html.indexOf('Getting Started &amp; Syntax Guide'),
+    html.indexOf('<div id="status"')
   );
-  const rowTag = row.slice(0, row.indexOf('>'));
   assert.ok(
-    !rowTag.includes('data-stage-item'),
-    'the row must not be stage-scoped — its groups are, so every stage keeps a tools row'
+    !/Advanced/.test(guide.replace('under Advanced <strong>SVG', '')),
+    'no route through Advanced'
   );
-
-  const groups = [...row.matchAll(/<div class="toolbar-group"([^>]*)>/g)].map((m) => m[1]);
-  assert.ok(groups.length >= ADVANCED_STAGES.length, 'one advanced group per stage');
-  for (const g of groups) {
-    assert.ok(g.includes('data-stage-item'), 'every advanced group declares its stage');
-  }
-  const owned = groups.join(' ');
-  for (const s of ADVANCED_STAGES) {
-    assert.ok(owned.includes(s), `no advanced tools assigned to "${s}"`);
-  }
+  assert.match(guide, /<strong>Tools<\/strong> \(top right, or Ctrl\/⌘&nbsp;K\)/);
 });
 
 test('pure fake book export is a first-stage output, not an advanced one', () => {
   // Fake book is the app's headline output: it sits in the Share sheet's
   // "For notation apps" group, never behind Advanced or the folded section.
   const row = html.slice(
-    html.indexOf('toolbar-row toolbar-row--tools'),
+    html.indexOf('<div class="toolTargets" hidden>'),
     html.indexOf('<div class="shareTargets"')
   );
-  assert.ok(!row.includes('btnExportFakeBook'), 'fake book export must not sit behind Advanced');
+  assert.ok(!row.includes('btnExportFakeBook'), 'fake book export is not a Tools item');
   const folded = html.slice(
     html.indexOf('<details class="shareGroup shareAdvanced">'),
     html.indexOf('</details>', html.indexOf('<details class="shareGroup shareAdvanced">'))
@@ -215,11 +334,6 @@ test('every stage has a heading, and only its own', () => {
     (m) => m[1]
   );
   assert.deepEqual(heads, STAGES, 'one heading per stage, in workflow order');
-});
-
-test('body.power-mode remains the gate for existing .power-only elements', () => {
-  assert.ok(html.includes('body.user-mode .power-only'), 'the power-only rule is untouched');
-  assert.ok(html.match(/class="[^"]*power-only/), 'power-only elements still exist');
 });
 
 // ── Deploy ───────────────────────────────────────────────────────────────────
@@ -274,7 +388,7 @@ test('rememberScoreBytes is defined before the handlers that call it', () => {
 
 test('Tab View offers itself for MusicXML, not just Guitar Pro and Power Tab', () => {
   assert.match(html, /Import a Guitar Pro, Power Tab or MusicXML file first/);
-  assert.match(html, /title="View Guitar Pro, Power Tab or MusicXML notation"/);
+  assert.match(html, /See a Guitar Pro, Power Tab or MusicXML file as notation and tab\./);
 });
 
 // ── Phase 2: chart first, the family's four places ───────────────────────────
@@ -356,7 +470,7 @@ test('the switch stays under the finger and a new place opens at its top', () =>
 });
 
 test('closed pop-ups are hidden from VoiceOver and the keyboard, not only the eye', () => {
-  for (const id of ['feature-modal', 'pin-modal']) {
+  for (const id of ['feature-modal']) {
     const at = html.indexOf('  #' + id + '{');
     assert.ok(at > 0, id);
     const block = html.slice(at, html.indexOf('}', html.indexOf('.visible{', at)));
@@ -395,7 +509,7 @@ test('the mini player and the switch never print', () => {
   assert.ok(print.includes('#miniPlayer'), 'the id outranks the print revert rule');
   assert.ok(
     html.includes(
-      '#btnPrintFloat, #shareSheet, .viewSwitch, .miniPlayer, .songChips { display:none !important; }'
+      '#btnPrintFloat, #shareSheet, #toolsSheet, .viewSwitch, .miniPlayer, .songChips { display:none !important; }'
     )
   );
 });
@@ -533,7 +647,7 @@ test('song-detail chips sit above the chart and load before the app script', () 
 
 test('song-detail chips are screen-only and shipped', () => {
   const printBlock = css.slice(css.indexOf('@media print'));
-  assert.match(printBlock, /\.songChips\s*\{/, 'hidden in print');
+  assert.match(printBlock, /\.songChips[\s,]/, 'hidden in print');
   assert.match(
     css,
     /body\.exporting \.songChips\s*\{\s*display:\s*none !important/,
@@ -554,4 +668,26 @@ test('chips update in place, so a pressed chip survives the open one saving', ()
     'a press on another chip keeps focus in the open field until the click'
   );
   assert.match(iife, /if \(commitEditing\) commitEditing\(\);\s*start\(b\.dataset\.field\);/);
+});
+
+test('Library lists the saved songs; the Load prompt() is gone', () => {
+  const load = html.slice(html.indexOf("getElementById('btnLoad').addEventListener"));
+  assert.ok(
+    !/prompt\(/.test(load.slice(0, load.indexOf('});'))),
+    'Load no longer asks for a number'
+  );
+  const list = html.slice(html.indexOf('id="songList"') - 40, html.indexOf('id="songList"') + 120);
+  assert.match(list, /data-stage-item="library"/, 'the list belongs to the Library place');
+  assert.match(html, /window\.LibraryList\.listSongs\(library, find\.value\)/);
+  assert.match(html, /<script src="libraryList\.js"><\/script>/);
+  const stage = html.slice(html.indexOf('function applyStage'), html.indexOf('function loadStage'));
+  assert.match(
+    stage,
+    /stage === 'library'[^\n]*renderSongList\(\)/,
+    'the list refreshes when Library opens'
+  );
+  assert.match(read('sw.js'), /'\.\/libraryList\.js'/);
+  assert.match(ci, /libraryList\.js/);
+  const printBlock = css.slice(css.indexOf('@media print'));
+  assert.match(printBlock, /#songList/, 'never printed');
 });

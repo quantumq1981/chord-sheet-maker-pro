@@ -180,47 +180,126 @@ body.has-stage-nav {
   color: var(--muted);
 }
 
-/* ===== Advanced disclosure ================================================ *
- * Replaces the global User/Power switch in the chrome with a control that sits
- * inside the stage it affects.                                               */
-.advToggle {
+/* ===== Top row: title + Tools (UI redesign phase 5) ===================== *
+ * The ⋯ Tools button opens #toolsSheet, which replaced the Advanced
+ * disclosure, the power-mode PIN and the second toolbar row.                 */
+.topRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.topRow .title {
+  margin-bottom: 0;
+}
+
+.toolsBtn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--muted);
-  border-radius: 9px;
-  padding: 7px 11px;
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
   min-height: 36px;
+  flex: none;
 }
 
-.advToggle:hover {
-  color: var(--ink);
-  border-color: var(--accent);
-}
-
-.advToggle:focus-visible {
+.toolsBtn:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 
-.advToggle[aria-expanded='true'] {
+@media (pointer: coarse) {
+  .toolsBtn {
+    min-height: var(--ui-touch);
+  }
+}
+
+/* ===== ChordSlashML tabs (UI redesign phase 5) ============================ *
+ * Editor · Help · Quick Start of one ChordSlashML editor. Shown while any of
+ * the three panels is open (index.html keeps only one open at a time).      */
+.csmlTabs {
+  display: none;
+  gap: 4px;
+  margin: 12px 0 -4px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.csmlTabs.show {
+  display: flex;
+}
+
+.csmlTabs button {
+  flex: 1;
+  min-height: 40px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.csmlTabs button[aria-selected='true'] {
+  background: var(--stamp-tint, rgba(184, 53, 15, 0.1));
   color: var(--accent);
-  border-color: var(--accent);
-  background: var(--stamp-tint, transparent);
 }
 
-.advToggle .advCaret {
-  font-size: 10px;
-  transition: transform 0.12s ease;
+.csmlTabs button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
 }
 
-.advToggle[aria-expanded='true'] .advCaret {
-  transform: rotate(90deg);
+@media (pointer: coarse) {
+  .csmlTabs button {
+    min-height: var(--ui-touch);
+  }
+}
+
+/* ===== Library song list (UI redesign phase 5) ============================ *
+ * The saved songs, in the Library place; replaced the Load prompt(). Rows
+ * reuse the sheet rows (.shareRow).                                          */
+.songList {
+  margin: 8px 0 4px;
+}
+
+.songList h3 {
+  margin: 0 0 4px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.songList [hidden] {
+  display: none !important;
+}
+
+.songListRows {
+  border-bottom: 1px solid var(--border);
+}
+
+.songRow:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+@media (hover: hover) {
+  .songRow:hover {
+    background: var(--stamp-tint);
+  }
+}
+
+.songListEmpty {
+  margin: 6px 12px 10px;
+  color: var(--muted);
+  font-size: 14px;
 }
 
 /* ===== Import part picker ================================================= *
@@ -736,11 +815,49 @@ body.exporting #miniPlayer {
   }
 }
 
+/* ===== Tools sheet (UI redesign phase 5) ================================== *
+ * Same dialog as Share (.shareSheet classes), with a search field. Rows click
+ * the hidden original buttons in .toolTargets.                               */
+.toolsSearch {
+  width: 100%;
+  min-height: var(--ui-touch);
+  margin: 2px 0 4px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px; /* 16px: no iOS zoom on focus */
+  box-sizing: border-box;
+}
+
+.toolsSearch:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 0;
+}
+
+.toolsEmpty {
+  margin: 8px 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* .shareRow sets display:flex, which would beat the hidden attribute. */
+.toolsSheet [hidden] {
+  display: none !important;
+}
+
+.shareRow[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.55;
+}
+
 /* ===== Print: the shell is screen-only ==================================== */
 @media print {
   .stageNav,
   .stageHead,
-  .advToggle,
+  .toolsWrap,
   .importPartRow {
     display: none !important;
   }
@@ -758,16 +875,16 @@ body.exporting #miniPlayer {
   /* …but the mini player is a screen control: the id outranks the rule above. */
   body[data-stage] #miniPlayer,
   .viewSwitch,
-  .songChips {
+  .songChips,
+  #toolsSheet,
+  #songList {
     display: none !important;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .viewSwitch button,
-  .stageNav button,
-  .advToggle,
-  .advToggle .advCaret {
+  .stageNav button {
     transition: none !important;
   }
 }

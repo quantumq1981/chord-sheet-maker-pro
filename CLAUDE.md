@@ -27,13 +27,14 @@ The family is **recognize → normalize → finish**:
 ## ▶ UI redesign — where it stands (read first if you're doing UI work)
 **Full handoff: `docs/UI-REDESIGN-HANDOFF.md` → "Start here".** As of 2026-11-29 (end of session):
 - **Merged:** quick fixes (#387), **Phase 2** chart-first phone/iPad + four places Open · Chart · Perform ·
-  Library (#388), simulator fixes (#389), **Phase 4** one Share sheet (#390).
-- **Built (branch `claude/keen-hopper-wwytmq`):** **Phase 3** song details as chips (`songDetails.js`).
-- **Next:** Phase 5 (Tools menu; retire Advanced and the PIN, both already approved by the owner; confirm
-  the Tools grouping) → Phase 6 (polish, toasts) → Phase 7 (chord sheet).
-- **Pending on a real iPhone/iPad:** print / save as PDF from the Share sheet; chip editing (Done/blur
-  saves, no zoom); 44 px targets.
-- Gates now: **1003 + 486**. Family rules: `docs/FAMILY-DESIGN.md` (same file in all three repos).
+  Library (#388), simulator fixes (#389), **Phase 4** one Share sheet (#390), **Phase 3** song-detail
+  chips (#392).
+- **Built (branch `claude/keen-hopper-wwytmq`):** **Phase 5** — Tools sheet (⋯ Tools / ⌘K), Advanced +
+  `power-only` + the PIN retired, ChordSlashML tabs, Chart settings, Library song list (`libraryList.js`).
+- **Next:** Phase 6 (polish, toasts for the 3 remaining `confirm()`) → Phase 7 (chord sheet).
+- **Pending on a real iPhone/iPad:** print / save as PDF from the Share sheet; Tuner + Play-Along from a
+  Tools row (mic / file picker in the same tap); chip editing (Done/blur saves, no zoom); 44 px targets.
+- Gates now: **1014 + 486**. Family rules: `docs/FAMILY-DESIGN.md` (same file in all three repos).
 
 ---
 
@@ -97,6 +98,7 @@ The family is **recognize → normalize → finish**:
 | `index.html` | Legacy monolith — fake-book shell, event wiring, slash notation IIFE, self-tests |
 | `settings.js` | Fake Book Settings state: `fbSettings`, font maps, `applyFBSettings`, `setStatus`, `filterLyricsLines` |
 | `renderer.js` | CSMPN HTML renderer: `renderDoc`, `updatePreview`, VexFlow notation helpers |
+| `libraryList.js` | The Library place's song list (`window.LibraryList.listSongs`, pure): newest first, header-derived meta, find |
 | `songDetails.js` | Song details (Title/Composer/Key/Time/Tempo/Style) read from + written to the chart text's header lines (`window.SongDetails`, pure) — the chips above the chart |
 | `importPipeline.js` | All format importers: `SongModel`, `extractHeaderFromText`, `importUGText`, `importChordPro`, `importMusicXML`, `importIRealPro`, `importUGProPDF`, etc. |
 | `chordSlashMLRenderer.js` | Browser IIFE bundle: ChordSlashML parser + SVG renderer + LilyPond + MusicXML + CSMPN transpiler; exposes `window.csml` |
@@ -2730,3 +2732,19 @@ Plan + details: `docs/UI-REDESIGN-HANDOFF.md` Phase 3.
 - Guards: `tests/songDetails.test.mjs` (line rules, first-line titles, injection, round trip, parseCSMPN)
   and `tests/uiShell.test.mjs` (no form/readers left, placement, print/export hiding, shipped).
 - Gates: 1003 + 486. Chromium 390 / 820 / 1366 px. **iOS Safari device check pending.**
+
+## UI redesign Phase 5 — Tools sheet; Advanced and the PIN retired (2026-11-29)
+Plan + details: `docs/UI-REDESIGN-HANDOFF.md` Phase 5 (grouping approved by the owner).
+- **⋯ Tools** (`#btnTools`, top right) / **Ctrl/⌘ K** opens `<dialog id="toolsSheet">`: Practice · Notation
+  editors · Arrange & convert · Last import, with search. **A new tool = its button hidden in `.toolTargets`
+  (with its handler) + one `data-tool` row** (`data-panel` = the panel it toggles, `data-focus` = where to scroll).
+- **Gone:** Advanced (`btnAdvanced`, `applyAppMode`, `csmpn_appMode*` keys), every `power-only` class and its
+  CSS, the second toolbar row, the PIN (`#pin-modal`, `loadPowerPin`, `csmpn_powerPin`). Old keys are cleared
+  once on load and are out of the backup/offline whitelists. Don't reintroduce a mode class: a tool that
+  should be out of the way goes into Tools.
+- ChordSlashML = one editor with Editor · Help · Quick Start tabs (`#csmlTabs`, one panel open at a time).
+- "Chart settings" (family name) replaces "⚙ Settings" / "Fake Book Settings".
+- Library place lists the saved songs (`libraryList.js`); the Load `prompt()` is gone.
+- Guards: `tests/uiShell.test.mjs` (groups + order, rows drive real handlers, close-then-run, ⌘K, CSML tabs,
+  no Advanced/PIN left, Library list), `tests/libraryList.test.mjs`, `tests/backupRestore.test.mjs`.
+- Gates: 1014 + 486. Chromium 390 / 820 / 1366 px. **iOS Safari device check pending.**

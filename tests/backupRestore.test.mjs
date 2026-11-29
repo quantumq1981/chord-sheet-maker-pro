@@ -69,7 +69,7 @@ test('round-trip: serialize then restore reproduces the user-data keys', () => {
     csmpn_library: '[{"title":"Song"}]',
     csmp_setlist_v1: '[{"id":7}]',
     csmpn_settings: '{"barsPerRow":4}',
-    csmpn_appMode: 'power',
+    csmpn_stage: 'perform',
   });
   const json = B.serializeBackup(src);
   const parsed = B.parseBackup(json);
@@ -79,7 +79,19 @@ test('round-trip: serialize then restore reproduces the user-data keys', () => {
   assert.equal(n, 4);
   assert.equal(dest.getItem('csmpn_library'), '[{"title":"Song"}]');
   assert.equal(dest.getItem('csmp_setlist_v1'), '[{"id":7}]');
-  assert.equal(dest.getItem('csmpn_appMode'), 'power');
+  assert.equal(dest.getItem('csmpn_stage'), 'perform');
+});
+
+test('the retired Advanced mode keys are no longer backed up', () => {
+  const B = loadBackup();
+  const src = memStorage({
+    csmpn_library: '[]',
+    csmpn_appMode: 'power',
+    'csmpn_appMode:prepare': 'power',
+  });
+  const env = JSON.parse(B.serializeBackup(src));
+  assert.ok(!('csmpn_appMode' in env.data));
+  assert.ok(!('csmpn_appMode:prepare' in env.data));
 });
 
 test('applyBackup never writes keys outside the whitelist (injection guard)', () => {

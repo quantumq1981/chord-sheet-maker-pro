@@ -16,18 +16,13 @@
   var VERSION = 1;
 
   // User-data localStorage keys to back up. Keep in sync with the literals in
-  // index.html / settings.js (each noted). Intentionally EXCLUDES the power-mode
-  // PIN ('csmpn_powerPin') and the transient handoff key ('csm:handoff:v1').
+  // index.html / settings.js (each noted). Intentionally EXCLUDES the retired
+  // power-mode PIN ('csmpn_powerPin', removed in UI redesign Phase 5) and the transient handoff key ('csm:handoff:v1').
   var BACKUP_KEYS = [
     'csmpn_library', // song library (index.html)
     'csmp_setlist_v1', // setlists (SETLIST_KEY)
     'csmpn_settings', // Fake Book settings (settings.js)
     'csml_editor_settings', // ChordSlashML editor style (CSML_STYLE_KEY)
-    'csmpn_appMode', // legacy single UI mode, pre per-stage split
-    'csmpn_appMode:capture', // Advanced disclosure, per stage (index.html modeKey)
-    'csmpn_appMode:prepare',
-    'csmpn_appMode:perform',
-    'csmpn_appMode:library',
     'csmpn_stage', // last workflow stage (index.html)
     'csmpn_draft', // current editor draft (_SOURCE_DRAFT_KEY)
     'csmpn_perfLyrics_v1', // Performance Lyrics last paste + timing settings (performanceLyrics.js)
