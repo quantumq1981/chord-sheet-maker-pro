@@ -3,7 +3,7 @@
    Loaded after settings.js and csmpnParser.js. All symbols are global.
    Depends on: escapeHtml/normalizeAccidentals (utils.js),
                parseCSMPN/isBarlineToken/normalizeBarlineDelimiters (csmpnParser.js + chordProcessing.js),
-               fbSettings (settings.js), hdr/sourceEl (main inline script, refs at call time)
+               fbSettings (settings.js), sourceEl (main inline script, refs at call time)
 */
 
 class SongModel {
@@ -158,22 +158,9 @@ function extractHeaderFromText(text, writeToInputs=true){
     }
   }
 
-  if (writeToInputs){
-    // Reference the outer-scope `hdr` DOM element map (defined at top of script).
-    // The local `hdr` here holds extracted string values; the outer one holds <input> elements.
-    const elMap = {
-      title: document.getElementById('hdrTitle'),
-      composer: document.getElementById('hdrComposer'),
-      style: document.getElementById('hdrStyle'),
-      tempo: document.getElementById('hdrTempo'),
-      time: document.getElementById('hdrTime'),
-      key: document.getElementById('hdrKey'),
-    };
-    for (const k of Object.keys(elMap)){
-      const v = hdr[k] || "";
-      if (elMap[k] && elMap[k].value !== v) elMap[k].value = v;
-    }
-  }
+  // writeToInputs is kept for callers; the song-details form it used to fill
+  // was replaced by chips that read the chart text (UI redesign Phase 3).
+  void writeToInputs;
   return hdr;
 }
 
@@ -3075,10 +3062,9 @@ async function importUGProPDF(file){
     meta.key ? `Key: ${meta.key}` : ""
   ].filter(Boolean).join("\n");
 
-  // This will sanitize and populate form fields.
-  extractHeaderFromText(hdrText, true);
-
-  const hdrVals = readHeaderInputs();
+  // Sanitize the PDF's metadata (no song-details form any more: the chart
+  // text's header lines are the single source of truth).
+  const hdrVals = extractHeaderFromText(hdrText, false);
   const hdrLines = [];
   if (hdrVals.title) hdrLines.push(`Title: ${hdrVals.title}`);
   if (hdrVals.composer) hdrLines.push(`Composer: ${hdrVals.composer}`);
