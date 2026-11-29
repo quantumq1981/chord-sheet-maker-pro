@@ -2636,3 +2636,38 @@ Registered in `sw.js` PRECACHE + CI `node --check` + deploy `cp`. Tests:
 `tests/realBook.test.mjs` (27). Gates: lint · format · build · test:all
 (968 npm + 486 parsers) · verify:deploy. Checked in Chromium (desktop + 390px phone);
 **iOS Safari device check still pending** (print fit relies on `afterprint`).
+
+## UI cleanup — quick fixes from the design review (2026-11-29)
+
+Design review canvas (audit + proposed desktop / iPad / phone layouts + low-cost
+visual refinements): https://claude.ai/artifact/5rGqwUibb4sHQ81qMrzKJ9 (private to
+the owner). **Full handoff + remaining phases: `docs/UI-REDESIGN-HANDOFF.md`.**
+Target devices are **iPad and iPhone first**. These are the low-risk
+fixes from its "looks unfinished / broken" list; the larger IA change (one
+workspace, Import / Export / Tools, chart-first phone layout) is NOT done yet.
+
+- **Orphan toolbar dividers removed.** The 5 `.toolbar-sep` divs (+ CSS) rendered
+  as stray vertical lines because stage filtering hides the groups between them.
+  Groups already space with `gap`.
+- **Status bar.** Stale release-notes text ("Ready. v1.10.0 — iReal Pro…") → "Ready.";
+  off-palette blue box → card/border palette with a state dot (green / amber /
+  accent for err); `role="status" aria-live="polite"`.
+- **Help guide** rewritten where stale: no more Slash Notation panel (removed Sprint
+  16) or "Transpose (▲▼)"; quick start now follows Capture / Prepare / Perform +
+  Advanced; exports listed where they actually live.
+- **Tuner icon** — 🎤 was shared with Perform Lyrics; Tuner now uses an inline stroke
+  SVG (`.btnIcon`), first of the planned emoji → SVG icon set.
+- **"CSMPN Source (ChordSheet-compatible)" → "Chart text"** (`<label for="source">`).
+- **Touch targets** — `@media (pointer:coarse)`: Import ▾ and import-menu items ≥44px,
+  ⓘ buttons get an invisible 44px hit area (`::after`).
+- **iPad-portrait / phone bar-row bug fixed.** Tablet (481–979px) and phone (≤480px)
+  CSS forced a 3- / 2-bar `grid-template-columns … !important` over the renderer's
+  per-row template, but rows still contained N bars + N+1 barlines, so the leftover
+  cells wrapped onto a second grid line as stray barline stubs. Now the chart keeps
+  its bars-per-row and the type scales instead (`--fb-font-scale` = base × 0.85
+  tablet, × 0.66 phone), scoped `body:not(.exporting) .sheet, .sheet.realbook` so
+  PDF/PNG export keeps full-size type (Real Book unchanged). `tests/barGrid.test.mjs`
+  now guards that no `.barlineRow` rule forces columns with `!important`.
+
+Gates: lint · format:check · build · test:all (969 npm + 486 parsers, 0 failures).
+Rendered in Chromium at 390 / 820 / 1366px; **iOS Safari device check pending.**

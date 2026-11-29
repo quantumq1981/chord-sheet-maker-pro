@@ -141,17 +141,15 @@ test('caching keys on the weights, not the bar count', () => {
 // ── The CSS that has to agree with it ────────────────────────────────────────
 
 test('no stylesheet default reintroduces a 0-floor bar track', () => {
-  // Three places set these columns: the default rule, the mobile-portrait
-  // override, and the per-row inline style. A 0 floor in any one of them brings
-  // the collision back on whichever surface it governs.
+  // The default rule and the per-row inline style set these columns. A 0 floor
+  // in either brings the collision back on whichever surface it governs.
   const html = read('index.html');
   // Only .barlineRow rules — other grids (settings panels) legitimately use a
   // 0 floor because their content wraps.
-  // The mobile overrides carry :not(.realbook) / :not(.hasEnding) qualifiers.
   const rules = (html.match(/\.barlineRow(?::not\([^)]*\))*\{[\s\S]*?\}/g) || []).filter((r) =>
     /grid-template-columns/.test(r)
   );
-  assert.ok(rules.length >= 2, `expected the default and mobile grid rules, got ${rules.length}`);
+  assert.ok(rules.length >= 1, `expected the default grid rule, got ${rules.length}`);
   for (const rule of rules) {
     const decl = (rule.match(/grid-template-columns:[^;]*/) || [''])[0];
     assert.ok(!/minmax\(\s*0\s*,/.test(decl), `0-floor bar track: ${decl.trim()}`);
@@ -159,13 +157,27 @@ test('no stylesheet default reintroduces a 0-floor bar track', () => {
   }
 });
 
-test('the mobile override yields to export so the PDF keeps per-row columns', () => {
-  // It needs !important to beat the inline template on a phone; scoping it to
-  // :not(.exporting) is what lets the export still match the preview.
+test('no responsive rule forces fewer bar columns than the row renders', () => {
+  // Rows are rendered with N bars + N+1 barlines. A tablet/phone override that
+  // forced a 2- or 3-bar template (!important over the inline one) wrapped the
+  // leftover cells onto a second grid line as stray barline stubs. Small
+  // screens scale the chart type instead.
   const html = read('index.html');
-  const m = html.match(/body:not\(\.exporting\) [^{]*\.barlineRow[^{]*\{[\s\S]*?\}/);
-  assert.ok(m, 'mobile grid override is not scoped to :not(.exporting)');
-  assert.match(m[0], /grid-template-columns:[^;]*!important/);
+  const forced = (html.match(/[^{}]*\.barlineRow[^{]*\{[^}]*\}/g) || []).filter((r) =>
+    /grid-template-columns:[^;]*!important/.test(r)
+  );
+  assert.deepEqual(forced, [], 'a .barlineRow rule overrides the per-row grid with !important');
+});
+
+test('small-screen chart scaling yields to export so the PDF keeps full-size type', () => {
+  const html = read('index.html');
+  const scaled =
+    html.match(/body:not\(\.exporting\) \.sheet,\s*\.sheet\.realbook\{[^}]*--fb-font-scale/g) || [];
+  assert.equal(
+    scaled.length,
+    2,
+    'expected the tablet and phone scale rules, scoped to :not(.exporting)'
+  );
 });
 
 test('the export rule no longer forces uniform columns', () => {
