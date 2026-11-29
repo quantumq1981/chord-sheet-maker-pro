@@ -1194,7 +1194,7 @@ body.exporting .sectionBlock{
 
 @media print{
     body{ background:white; }
-    .topbar, .card.editorCard, .tips, .status, .btnrow, .toolbar, .settingsPanel, .diagnosticsPanel, #feature-modal, #pin-modal, .mode-toggle-wrap, #btnPrintFloat { display:none !important; }
+    .topbar, .card.editorCard, .tips, .status, .btnrow, .toolbar, .settingsPanel, .diagnosticsPanel, #feature-modal, #pin-modal, .mode-toggle-wrap, #btnPrintFloat, .viewSwitch, .miniPlayer { display:none !important; }
     .app{ max-width:none; padding:0; }
     .previewWrap{ border:0; padding:0; }
     .sheet{ border-radius:0; padding:24px 36px; box-shadow:none; }
@@ -2228,14 +2228,20 @@ body.exporting .sectionBlock{
 
     <!-- One heading per destination. Only the active stage's is visible, so this
          reads as a single line that changes with the stage rather than three. -->
+    <!-- Family places (docs/FAMILY-DESIGN.md): Open · Chart · Perform · Library.
+         The stage ids stay capture / prepare / perform (+ library) so saved
+         settings, backups and every data-stage-item keep working. -->
     <div class="stageHead" data-stage-item="capture">
-      <h2>Capture</h2><p>Bring music in — import a file, paste text, or type chords below.</p>
+      <h2>Open</h2><p>Bring music in — import a file, paste text, or type chords.</p>
     </div>
     <div class="stageHead" data-stage-item="prepare">
-      <h2>Prepare</h2><p>Shape the chart — key, layout, rhythm and lyrics.</p>
+      <h2>Chart</h2><p>Shape the chart — key, layout, rhythm and lyrics.</p>
     </div>
     <div class="stageHead" data-stage-item="perform">
-      <h2>Perform</h2><p>Print, export, and build setlists for the stand.</p>
+      <h2>Perform</h2><p>Print, export, play along and perform lyrics.</p>
+    </div>
+    <div class="stageHead" data-stage-item="library">
+      <h2>Library</h2><p>Your saved songs, setlists and backups.</p>
     </div>
 
     <div class="toolbar">
@@ -2269,8 +2275,8 @@ body.exporting .sectionBlock{
           <button class="info-btn" onclick="openFeatureInfo('import')" title="About Import">ⓘ</button>
         </div>
 
-        <!-- Transpose pill -->
-        <div class="toolbar-group" data-stage-item="prepare">
+        <!-- Transpose pill (on screens under 1000px the mini player carries it) -->
+        <div class="toolbar-group mini-dup" data-stage-item="prepare">
           <div class="btn-pill" title="Transpose">
             <button id="btnTransposeDown" title="Down one semitone">−1</button>
             <button id="btnTransposeUp" title="Up one semitone">+1</button>
@@ -2278,13 +2284,13 @@ body.exporting .sectionBlock{
           </div>
         </div>
 
-        <!-- Playback — hear the chart -->
-        <div class="toolbar-group" data-stage-item="prepare">
+        <!-- Playback — hear the chart (mini player on screens under 1000px) -->
+        <div class="toolbar-group mini-dup" data-stage-item="prepare">
           <button class="secondary" id="btnPlay" title="Play the chart — hear the chords and rhythm">&#9654; Play</button>
         </div>
 
         <!-- Performance Lyrics — chord-free auto-scrolling stage lyric sheet -->
-        <div class="toolbar-group" data-stage-item="prepare">
+        <div class="toolbar-group" data-stage-item="perform">
           <button class="secondary" id="btnPerfLyrics" title="Perform Lyrics — auto-scrolling stage lyric sheet. Load the current chart's lyrics, or paste a lyric page (chords/AZLyrics/Genius); auto-detects sections + BPM/duration timing">&#127908; Perform Lyrics</button>
         </div>
 
@@ -2299,10 +2305,12 @@ body.exporting .sectionBlock{
           <button class="secondary" id="btnExportFakeBook" title="Download a pure fake book chart — chords and bars only, no lyrics, rhythm or tab">&#x2193; Fake Book</button>
         </div>
 
-        <!-- Save / Load / Settings -->
-        <div class="toolbar-group" data-stage-item="perform">
+        <!-- Library: saved songs and setlists. Setlists opens the same panel as
+             the Advanced ☰ Setlist button, so nothing behind Advanced is needed. -->
+        <div class="toolbar-group" data-stage-item="library">
           <button class="outline" id="btnSave">Save</button>
           <button class="outline" id="btnLoad">Load</button>
+          <button class="secondary" id="btnLibrarySetlists" title="Setlists, Stage Sheets, Backup &amp; Restore">&#9776; Setlists</button>
         </div>
 
         <!-- Settings carries no data-stage-item: it is chrome, reachable from
@@ -2365,10 +2373,11 @@ body.exporting .sectionBlock{
           <details open>
             <summary>Quick start (3 steps)</summary>
             <ol>
-              <li><strong>Capture — get a chart in:</strong> type chords in the editor (see syntax below), or tap <strong>Import</strong> to load a <em>Guitar Pro</em>, <em>MusicXML</em>, <em>PDF</em>, <em>ChordPro</em>, or <em>Ultimate&nbsp;Guitar</em> file.</li>
-              <li><strong>Prepare — shape it:</strong> <strong>−1 / +1</strong> transposes (↺ resets), <strong>▶ Play</strong> lets you hear it, <strong>⚙ Settings</strong> sets bars-per-row, fonts, chord spellings and the Real Book look.</li>
-              <li><strong>Perform — get it out:</strong> <strong>Print / PDF</strong> (on iPad/iPhone choose "Save to PDF"), or <strong>↓ PDF</strong>, <strong>PNG</strong>, <strong>Copy</strong>, <strong>↓ Fake Book</strong>.</li>
-              <li>Each stage has more tools under <strong>Advanced</strong> (top of the page).</li>
+              <li><strong>Open — get a chart in:</strong> tap <strong>Import</strong>, or type chords in the chart text (on a phone: <strong>Edit</strong>) to load a <em>Guitar Pro</em>, <em>MusicXML</em>, <em>PDF</em>, <em>ChordPro</em>, or <em>Ultimate&nbsp;Guitar</em> file.</li>
+              <li><strong>Chart — shape it:</strong> <strong>−1 / +1</strong> transposes (↺ resets), <strong>▶ Play</strong> lets you hear it, <strong>⚙ Settings</strong> sets bars-per-row, fonts, chord spellings and the Real Book look.</li>
+              <li><strong>Perform — get it out:</strong> <strong>Print / PDF</strong> (on iPad/iPhone choose "Save to PDF"), or <strong>↓ PDF</strong>, <strong>PNG</strong>, <strong>Copy</strong>, <strong>↓ Fake Book</strong>, and <strong>Perform Lyrics</strong>.</li>
+              <li><strong>Library — keep it:</strong> <strong>Save</strong>, <strong>Load</strong> and <strong>Setlists</strong> (Stage Sheets, Backup &amp; Restore).</li>
+              <li>Each place has more tools under <strong>Advanced</strong> (top of the page).</li>
             </ol>
           </details>
 
@@ -2395,7 +2404,7 @@ body.exporting .sectionBlock{
               <li><strong>MusicXML</strong> (<code>.xml .musicxml .mxl</code>) — extracts chord symbols and structure from an engraved score.</li>
               <li><strong>Ultimate Guitar</strong> — paste UG text, or import a UG&nbsp;Pro <strong>PDF</strong> (the standard-notation + tab hybrid layout).</li>
               <li><strong>ChordPro, ABC, OnSong, OpenSong, OpenLyrics, iReal&nbsp;Pro, ChordMark</strong> — all available from the Import menu.</li>
-              <li>After any import, open <strong>Import Details</strong> (Capture → Advanced) to see what was detected.</li>
+              <li>After any import, open <strong>Import Details</strong> (Open → Advanced) to see what was detected.</li>
             </ul>
           </details>
 
@@ -2414,7 +2423,7 @@ body.exporting .sectionBlock{
               <li><strong>Perform:</strong> <strong>Print / PDF</strong> (iOS → Save to PDF), <strong>↓ PDF</strong>, <strong>PNG</strong>, <strong>Copy</strong>, <strong>↓ Fake Book</strong>.</li>
               <li><strong>Perform → Advanced:</strong> <strong>Export ChordPro</strong>, <strong>↓ MusicXML</strong> (<code>.xml</code>, opens in notation apps), <strong>↓ SVG</strong> (needs Slash-Rhythm View on), <strong>Brass Section</strong> parts.</li>
               <li>The <strong>ChordSlashML</strong> editor adds <strong>↓ SVG</strong>, <strong>↓ MusicXML</strong> and <strong>↓ LilyPond</strong>.</li>
-              <li><strong>Setlist</strong> (Perform → Advanced) prints several saved charts to one PDF.</li>
+              <li><strong>Setlists</strong> (Library) prints several saved charts to one PDF.</li>
             </ul>
           </details>
 
@@ -2957,7 +2966,7 @@ Tempo: 130
     </div>
 
     <!-- Setlist / Songbook Manager Panel -->
-    <div id="setlistPanel" class="setlistPanel power-only">
+    <div id="setlistPanel" class="setlistPanel">
       <div class="setlist-header">
         <h3>&#9776; Setlist</h3>
         <div class="setlist-header-actions">
@@ -3220,6 +3229,13 @@ Tempo: 130
     </div>
   </div>
 
+  <!-- Edit ⇄ Chart (screens under 1000px). The chart opens first; Edit shows the
+       song details and the chart text. Both stay in the DOM — this only hides. -->
+  <div class="viewSwitch" role="tablist" aria-label="Show the chart or its text">
+    <button type="button" role="tab" data-view="chart" aria-selected="true">Chart</button>
+    <button type="button" role="tab" data-view="edit" aria-selected="false">Edit</button>
+  </div>
+
   <div class="grid">
     <div class="card editorCard">
       <label for="source">Chart text</label>
@@ -3259,17 +3275,35 @@ Tempo: 130
   </div>
 </div>
 
-<!-- Workflow shell nav. Must precede the inline <script> below, which wires it
-     during parse. Bottom bar on phone/tablet, left rail from 900px (ui.css). -->
-<nav class="stageNav" role="tablist" aria-label="Workflow">
+<!-- Mini player (Chart place, screens under 1000px): key and play within thumb
+     reach. It drives the toolbar's own buttons, so there is one code path. -->
+<div class="miniPlayer" id="miniPlayer" data-stage-item="prepare" role="toolbar" aria-label="Key and playback">
+  <div class="miniKey">
+    <button type="button" id="miniTransposeDown" aria-label="Transpose down a semitone">&minus;</button>
+    <span id="miniKeyLabel" aria-live="polite">Key</span>
+    <button type="button" id="miniTransposeUp" aria-label="Transpose up a semitone">+</button>
+  </div>
+  <button type="button" class="miniPlay" id="miniPlay" aria-label="Play" aria-pressed="false">
+    <svg class="miniPlayIcon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>
+    <svg class="miniStopIcon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/></svg>
+  </button>
+</div>
+
+<!-- Workflow shell nav — the family's four places (docs/FAMILY-DESIGN.md).
+     Must precede the inline <script> below, which wires it during parse.
+     Bottom bar on phone/tablet, left rail from 1000px (ui.css). -->
+<nav class="stageNav" role="tablist" aria-label="Places">
   <button type="button" role="tab" data-stage="capture" aria-selected="false" title="Bring music in">
-    <span class="stageIcon" aria-hidden="true">&#11015;</span><span class="stageLabel">Capture</span>
+    <svg class="stageIcon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h6l2 2h8v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg><span class="stageLabel">Open</span>
   </button>
-  <button type="button" role="tab" data-stage="prepare" aria-selected="true" title="Edit and arrange the chart">
-    <span class="stageIcon" aria-hidden="true">&#9998;</span><span class="stageLabel">Prepare</span>
+  <button type="button" role="tab" data-stage="prepare" aria-selected="true" title="The chart — edit and arrange it">
+    <svg class="stageIcon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16M9 5v14M15 5v14"/></svg><span class="stageLabel">Chart</span>
   </button>
-  <button type="button" role="tab" data-stage="perform" aria-selected="false" title="Setlist, print and play">
-    <span class="stageIcon" aria-hidden="true">&#9834;</span><span class="stageLabel">Perform</span>
+  <button type="button" role="tab" data-stage="perform" aria-selected="false" title="Print, export, play along">
+    <svg class="stageIcon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 18V6l11-2v12M8 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></svg><span class="stageLabel">Perform</span>
+  </button>
+  <button type="button" role="tab" data-stage="library" aria-selected="false" title="Saved songs and setlists">
+    <svg class="stageIcon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4v16H5zM11 4h4v16h-4zM17 5l3 1-3 14-3-1z"/></svg><span class="stageLabel">Library</span>
   </button>
 </nav>
 
@@ -4697,7 +4731,8 @@ document.getElementById('btnAdvanced').addEventListener('click', function(){
    the active stage. An element WITHOUT the attribute is chrome and is always
    visible (header fields, the chart itself, Settings, modals).
 ========================================================= */
-const STAGES = ['capture', 'prepare', 'perform'];
+// Internal ids; the user sees the family names Open · Chart · Perform · Library.
+const STAGES = ['capture', 'prepare', 'perform', 'library'];
 
 function applyStage(stage){
   if (STAGES.indexOf(stage) === -1) stage = 'prepare';
@@ -4724,6 +4759,25 @@ document.querySelectorAll('.stageNav button').forEach(function(b){
 });
 document.body.classList.add('has-stage-nav');
 applyStage(loadStage());
+
+/* Edit ⇄ Chart (screens under 1000px; ui.css hides the other half). Opens on
+   Chart every time — on a phone the chart is what you came for. Not persisted. */
+function applyView(view){
+  if (view !== 'edit') view = 'chart';
+  document.body.setAttribute('data-view', view);
+  document.querySelectorAll('.viewSwitch button').forEach(function(b){
+    b.setAttribute('aria-selected', String(b.dataset.view === view));
+  });
+}
+document.querySelectorAll('.viewSwitch button').forEach(function(b){
+  b.addEventListener('click', function(){ applyView(b.dataset.view); });
+});
+applyView('chart');
+
+/* Library → Setlists opens the setlist panel (its own button sits behind Advanced). */
+document.getElementById('btnLibrarySetlists').addEventListener('click', function(){
+  document.getElementById('btnSetlist').click();
+});
 
 /* fbSettings, FONT_SCALE_MAP, HEADLINE_FONT_MAP, BODY_FONT_MAP, CHORD_FONT_PACK_MAP,
    getChordFontPackConfig, saveFBSettings, loadFBSettings, applyFBSettings — see settings.js */
@@ -5574,6 +5628,49 @@ function printChart(){
 }
 document.getElementById('btnPrint').addEventListener('click', printChart);
 
+// ── Mini player (Chart place, screens under 1000px) ─────────────────────────
+// Thumb-reach copies of transpose and Play. Each one clicks the toolbar's own
+// button, so playback and transposition keep a single code path.
+(function(){
+  const bar = document.getElementById('miniPlayer');
+  const btnPlay = document.getElementById('btnPlay');
+  if (!bar || !btnPlay) return;
+  const miniPlay = document.getElementById('miniPlay');
+  const keyLabel = document.getElementById('miniKeyLabel');
+  document.getElementById('miniTransposeDown').addEventListener('click', function(){
+    document.getElementById('btnTransposeDown').click();
+  });
+  document.getElementById('miniTransposeUp').addEventListener('click', function(){
+    document.getElementById('btnTransposeUp').click();
+  });
+  miniPlay.addEventListener('click', function(){ btnPlay.click(); });
+
+  function syncPlay(){
+    const playing = /stop/i.test(btnPlay.textContent || '');
+    miniPlay.setAttribute('aria-pressed', String(playing));
+    miniPlay.setAttribute('aria-label', playing ? 'Stop' : 'Play');
+    miniPlay.classList.toggle('playing', playing);
+  }
+  let keyQueued = false;
+  function syncKey(){
+    keyQueued = false;
+    const m = /^\s*Key:\s*(.+?)\s*$/im.exec(sourceEl.value || '');
+    const shift = (typeof currentTranspose === 'number' && currentTranspose)
+      ? ' (' + (currentTranspose > 0 ? '+' : '') + currentTranspose + ')' : '';
+    keyLabel.textContent = (m ? 'Key ' + m[1] : 'Key') + shift;
+  }
+  function queueKey(){
+    if (keyQueued) return;
+    keyQueued = true;
+    requestAnimationFrame(syncKey);
+  }
+  new MutationObserver(syncPlay).observe(btnPlay, { childList: true, characterData: true, subtree: true });
+  new MutationObserver(queueKey).observe(previewEl, { childList: true });
+  sourceEl.addEventListener('input', queueKey);
+  syncPlay();
+  syncKey();
+})();
+
 // Getters that let Perform Lyrics pull the CURRENT chart's lyrics ("⬆ Load
 // current chart"). This is the capability carried over from the retired
 // standalone Lyrics view — Perform Lyrics is now the single stage lyric view.
@@ -6326,6 +6423,9 @@ setStatus('Ready.');
   try {
     var params = new URLSearchParams(window.location.search);
     if (params.get('import') !== 'handoff') return;
+    // A chart handed over from another family app lands on Chart
+    // (docs/FAMILY-DESIGN.md §4), not on whichever place was open last.
+    if (typeof applyStage === 'function') applyStage('prepare');
 
     var raw = localStorage.getItem('csm:handoff:v1');
     localStorage.removeItem('csm:handoff:v1'); // one-shot: clear before use so a refresh can't re-import

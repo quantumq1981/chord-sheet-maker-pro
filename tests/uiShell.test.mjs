@@ -1,5 +1,7 @@
 /*
- * uiShell.test.mjs — contract guards for the Capture / Prepare / Perform shell.
+ * uiShell.test.mjs — contract guards for the workflow shell: the family's four
+ * places Open · Chart · Perform · Library (internal ids capture / prepare /
+ * perform / library — docs/FAMILY-DESIGN.md).
  *
  * The shell is browser-only glue (visibility + a router), so it cannot be
  * behaviourally tested here. What CAN be checked is the contract the glue
@@ -24,11 +26,13 @@ const html = read('index.html');
 const css = read('ui.css');
 const ci = read('.github/workflows/ci.yml');
 
-const STAGES = ['capture', 'prepare', 'perform'];
+const STAGES = ['capture', 'prepare', 'perform', 'library'];
+// Library has no Advanced tools: Setlists is reachable from it directly.
+const ADVANCED_STAGES = ['capture', 'prepare', 'perform'];
 
 // ── Nav ──────────────────────────────────────────────────────────────────────
 
-test('stage nav renders exactly the three known destinations', () => {
+test('stage nav renders exactly the four known places', () => {
   const navStages = [...html.matchAll(/<button[^>]*\bdata-stage="([a-z]+)"/g)].map((m) => m[1]);
   assert.deepEqual(navStages, STAGES);
 });
@@ -177,12 +181,12 @@ test('the advanced tools row is chrome, and each of its groups picks a stage', (
   );
 
   const groups = [...row.matchAll(/<div class="toolbar-group"([^>]*)>/g)].map((m) => m[1]);
-  assert.ok(groups.length >= STAGES.length, 'one advanced group per stage');
+  assert.ok(groups.length >= ADVANCED_STAGES.length, 'one advanced group per stage');
   for (const g of groups) {
     assert.ok(g.includes('data-stage-item'), 'every advanced group declares its stage');
   }
   const owned = groups.join(' ');
-  for (const s of STAGES) {
+  for (const s of ADVANCED_STAGES) {
     assert.ok(owned.includes(s), `no advanced tools assigned to "${s}"`);
   }
 });
@@ -266,4 +270,89 @@ test('rememberScoreBytes is defined before the handlers that call it', () => {
 test('Tab View offers itself for MusicXML, not just Guitar Pro and Power Tab', () => {
   assert.match(html, /Import a Guitar Pro, Power Tab or MusicXML file first/);
   assert.match(html, /title="View Guitar Pro, Power Tab or MusicXML notation"/);
+});
+
+// ── Phase 2: chart first, the family's four places ───────────────────────────
+
+const inlineScriptAt = () => html.search(/<script>\s*\n\/\* =+\s*\n\s*Core constants/);
+const uiCssScreenSmall = () => css.slice(css.indexOf('@media screen and (max-width: 999px)'));
+
+test('the places read Open · Chart · Perform · Library', () => {
+  const nav = html.slice(html.indexOf('class="stageNav"'), html.indexOf('</nav>'));
+  const labels = [...nav.matchAll(/class="stageLabel">([^<]+)</g)].map((m) => m[1]);
+  assert.deepEqual(labels, ['Open', 'Chart', 'Perform', 'Library']);
+  assert.ok(!/&#\d+;<\/span><span class="stageLabel"/.test(nav), 'nav icons are SVG, not glyphs');
+});
+
+test('Library holds Save, Load and a Setlists button that needs no Advanced', () => {
+  const lib = html.slice(html.indexOf('data-stage-item="library">\n          <button'));
+  const group = lib.slice(0, lib.indexOf('</div>'));
+  for (const id of ['btnSave', 'btnLoad', 'btnLibrarySetlists']) {
+    assert.ok(group.includes(`id="${id}"`), `${id} sits in the Library group`);
+  }
+  assert.ok(
+    !/id="setlistPanel"[^>]*power-only/.test(html),
+    'the setlist panel opens without Advanced'
+  );
+  assert.match(
+    html,
+    /btnLibrarySetlists'\)\.addEventListener\('click'[\s\S]{0,120}btnSetlist'\)\.click\(\)/
+  );
+});
+
+test('the Edit ⇄ Chart switch sits above the chart and opens on Chart', () => {
+  const sw = html.indexOf('class="viewSwitch"');
+  assert.ok(sw > 0 && sw < html.indexOf('<div class="grid">'), 'switch precedes the grid');
+  const markup = html.slice(sw, html.indexOf('</div>', sw));
+  assert.match(markup, /data-view="chart" aria-selected="true"/);
+  assert.match(markup, /data-view="edit" aria-selected="false"/);
+  assert.match(html, /applyView\('chart'\);/);
+});
+
+test('the Edit view can never hide the chart from a PDF/PNG capture or print', () => {
+  const small = uiCssScreenSmall();
+  assert.ok(
+    css.includes('@media screen and (max-width: 999px)'),
+    'the switch rules are screen-only'
+  );
+  assert.match(small, /body\[data-view='edit'\]:not\(\.exporting\) \.previewWrap/);
+});
+
+test('the mini player is a Chart-place control wired to the toolbar buttons', () => {
+  const at = html.indexOf('id="miniPlayer"');
+  assert.ok(at > 0 && at < inlineScriptAt(), 'mini player markup is parsed before its wiring');
+  assert.match(html, /class="miniPlayer" id="miniPlayer" data-stage-item="prepare"/);
+  const wiring = html.slice(
+    html.indexOf('// ── Mini player'),
+    html.indexOf('// ── Mini player') + 2200
+  );
+  for (const id of ['btnTransposeDown', 'btnTransposeUp']) {
+    assert.ok(
+      wiring.includes(`getElementById('${id}').click()`),
+      `mini ${id} clicks the toolbar button`
+    );
+  }
+  assert.ok(wiring.includes('btnPlay.click()'), 'mini Play clicks the toolbar Play');
+  assert.ok(wiring.includes('MutationObserver(syncPlay)'), 'mini Play mirrors the toolbar state');
+});
+
+test('the toolbar copies of transpose and Play hide only where the mini player shows', () => {
+  assert.equal((html.match(/class="toolbar-group mini-dup"/g) || []).length, 2);
+  assert.ok(uiCssScreenSmall().includes('.toolbar-group.mini-dup'), 'hidden only under 1000px');
+  const before = css.slice(0, css.indexOf('@media screen and (max-width: 999px)'));
+  assert.ok(!before.includes('mini-dup'), 'no rule hides them on wide screens');
+});
+
+test('the mini player and the switch never print', () => {
+  const print = css.slice(css.indexOf('@media print'));
+  assert.ok(print.includes('#miniPlayer'), 'the id outranks the print revert rule');
+  assert.ok(html.includes('#btnPrintFloat, .viewSwitch, .miniPlayer { display:none !important; }'));
+});
+
+test('a chart handed over from another family app lands on Chart', () => {
+  const fn = html.slice(
+    html.indexOf('(function consumeCsmHandoff'),
+    html.indexOf("localStorage.getItem('csm:handoff:v1')")
+  );
+  assert.ok(fn.includes("applyStage('prepare')"));
 });

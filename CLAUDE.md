@@ -2672,3 +2672,21 @@ workspace, Import / Export / Tools, chart-first phone layout) is NOT done yet.
 
 Gates: lint · format:check · build · test:all (969 npm + 486 parsers, 0 failures).
 Rendered in Chromium at 390 / 820 / 1366px; **iOS Safari device check pending.**
+
+## UI redesign Phase 2 — chart first + the family's four places (2026-11-29, PR #388)
+
+Plan + status: `docs/UI-REDESIGN-HANDOFF.md`; family rules: `docs/FAMILY-DESIGN.md`.
+- **Places:** Open · Chart · Perform · Library (owner decision). Stage ids stay
+  `capture` / `prepare` / `perform` + new `library` — never rename them (saved stage,
+  per-stage Advanced keys and backups key off them). `tests/uiShell.test.mjs` guards it.
+- **Library:** Save, Load, ☰ Setlists (`#btnLibrarySetlists` clicks `#btnSetlist`; the setlist
+  panel is no longer `.power-only`). Perform Lyrics is in Perform.
+- **Under 1000 px:** `.viewSwitch` Edit ⇄ Chart (`body[data-view]`, opens on Chart, not
+  persisted); `#miniPlayer` (Chart place) proxies transpose + Play and mirrors Play's state;
+  `.mini-dup` toolbar groups hide there. All rules in `ui.css` are screen-only and exclude
+  `body.exporting`; print hides `#miniPlayer` by id (the print revert rule for
+  `[data-stage-item]` would otherwise show it).
+- A handed-off chart (`?import=handoff`) lands on Chart.
+- Gates: lint · format · build · test:all (977 + 486). Rendered at 390 / 820 / 1366 px; first
+  chart row on iPhone 345 px (was ~900). **iOS Safari device check pending.**
+

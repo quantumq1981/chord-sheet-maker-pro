@@ -52,6 +52,7 @@
     'csmpn_appMode:capture',
     'csmpn_appMode:prepare',
     'csmpn_appMode:perform',
+    'csmpn_appMode:library',
     'csmpn_stage',
     'csmpn_draft',
     'csmpn_perfLyrics_v1',
