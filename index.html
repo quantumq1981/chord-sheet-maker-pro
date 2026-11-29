@@ -208,13 +208,6 @@
     align-items:center;
     gap:6px;
   }
-  .toolbar-sep{
-    width:1px;
-    height:28px;
-    background:var(--border);
-    flex-shrink:0;
-  }
-  @media screen and (max-width:480px){ .toolbar-sep{ display:none; } }
 
   /* Pill-style transpose buttons */
   .btn-pill{
@@ -331,6 +324,14 @@
     font-weight:900 !important;
     min-width:30px;
   }
+  /* Touch devices (iPhone/iPad): every control reaches the 44px target. The
+     ⓘ stays visually small; an invisible ::after widens what a finger hits. */
+  @media (pointer:coarse){
+    .import-more{ min-width:44px; }
+    .import-menu .import-item{ min-height:44px; }
+    .info-btn{ position:relative; width:26px; height:26px; font-size:14px; }
+    .info-btn::after{ content:""; position:absolute; inset:-9px; }
+  }
   .import-menu{
     position:absolute;
     top:calc(100% + 6px);
@@ -403,21 +404,33 @@
   .guide-body li{ margin:4px 0; }
 
   .status{
+    /* One-line status in the desk palette (was an off-palette blue box). The dot
+       carries state; the text stays ink so it reads on any stage. */
     margin-top:10px;
-    padding:10px 12px;
-    border-radius:12px;
-    background:#eef2ff;
-    border:1px solid #c7d2fe;
-    font-weight:700;
+    padding:8px 12px 8px 28px;
+    border-radius:10px;
+    background:var(--card);
+    border:1px solid var(--border);
+    font-size:14px;
+    font-weight:600;
+    position:relative;
+  }
+  .status::before{
+    content:"";
+    position:absolute; left:12px; top:50%;
+    width:8px; height:8px; margin-top:-4px; border-radius:50%;
+    background:#2f7a45;
   }
   .status.warn{
     background:#fff7ed;
-    border-color:#fdba74;
+    border-color:#e7b98a;
   }
+  .status.warn::before{ background:#b86a0f; }
   .status.err{
-    background:#fef2f2;
-    border-color:#fca5a5;
+    background:var(--stamp-tint);
+    border-color:var(--stamp-tint-border);
   }
+  .status.err::before{ background:var(--accent); }
 
   /* Settings panel */
   .settingsPanel{
@@ -1048,22 +1061,18 @@
       flex-wrap:nowrap;
       padding-bottom:4px;
     }
-    /* Mobile portrait: scale to 2 bars per row. Needs !important to beat the
-       per-row inline template, so it carries the min-content floor too —
-       without it a dense bar's chords overprint the next bar on exactly the
-       narrow screens where bars are tightest. The row scrolls instead.
-       Scoped to :not(.exporting) so a PDF/PNG keeps the full per-row layout. */
-    body:not(.exporting) .sheet:not(.realbook) .barlineRow:not(.hasEnding){
-      grid-template-columns: 14px minmax(min-content, 1fr) 14px minmax(min-content, 1fr) 14px !important;
-    }
-    .measure{
-      flex-shrink:0;
-      min-width:60px;
-    }
-    /* Real Book keeps 4 bars per row on a phone, like iGigBook: the chart type
-       shrinks instead of the rows wrapping. --fb-font-scale-base is the user's
-       Font Size (settings.js); print is unaffected (screen-only query). */
+    /* Phones keep the chart's bars-per-row (4-bar phrases stay on one line,
+       like iGigBook): the chart type shrinks instead. Forcing a 2-column grid
+       here used to break every row: the renderer emits all N bars + N+1
+       barlines per row, so the extra cells wrapped onto a second grid line as
+       stray barline stubs. A bar too dense to fit still scrolls (min-content
+       floor + overflow-x on .barlineRow). --fb-font-scale-base is the user's
+       Font Size (settings.js); print is unaffected (screen-only query) and a
+       PDF/PNG export keeps full-size type (:not(.exporting)); Real Book keeps
+       its own shrink in export, as before. */
+    body:not(.exporting) .sheet,
     .sheet.realbook{ --fb-font-scale:calc(var(--fb-font-scale-base, 1) * 0.66); }
+    body:not(.exporting) .measure,
     .sheet.realbook .measure{ min-width:0; padding:0 3px; }
 
     /* Chord font scaling: 15% smaller in portrait */
@@ -1136,11 +1145,10 @@
     .settingsGrid{
       grid-template-columns: repeat(3, 1fr);
     }
-    /* Tablet: scale to 3 bars per row. Same min-content floor + :not(.exporting)
-       scoping as the portrait rule below — see there for why. */
-    body:not(.exporting) .sheet:not(.realbook) .barlineRow:not(.hasEnding){
-      grid-template-columns: 14px minmax(min-content, 1fr) 14px minmax(min-content, 1fr) 14px minmax(min-content, 1fr) 14px !important;
-    }
+    /* Tablet (iPad portrait): keep the chart's bars-per-row and scale the type,
+       never force fewer grid columns than the row has bars — see the phone
+       rule below for why that broke rows. */
+    body:not(.exporting) .sheet,
     .sheet.realbook{ --fb-font-scale:calc(var(--fb-font-scale-base, 1) * 0.85); }
   }
 
@@ -1325,6 +1333,10 @@ body.exporting .sectionBlock{
     font-weight:700;
     cursor:pointer;
   }
+
+  /* Inline stroke icons inside buttons (replacing emoji, which render
+     differently across iOS versions). */
+  .btnIcon{ vertical-align:-3px; flex-shrink:0; }
 
   /* Info buttons (ⓘ) */
   .info-btn{
@@ -2257,8 +2269,6 @@ body.exporting .sectionBlock{
           <button class="info-btn" onclick="openFeatureInfo('import')" title="About Import">ⓘ</button>
         </div>
 
-        <div class="toolbar-sep"></div>
-
         <!-- Transpose pill -->
         <div class="toolbar-group" data-stage-item="prepare">
           <div class="btn-pill" title="Transpose">
@@ -2268,21 +2278,15 @@ body.exporting .sectionBlock{
           </div>
         </div>
 
-        <div class="toolbar-sep"></div>
-
         <!-- Playback — hear the chart -->
         <div class="toolbar-group" data-stage-item="prepare">
           <button class="secondary" id="btnPlay" title="Play the chart — hear the chords and rhythm">&#9654; Play</button>
         </div>
 
-        <div class="toolbar-sep"></div>
-
         <!-- Performance Lyrics — chord-free auto-scrolling stage lyric sheet -->
         <div class="toolbar-group" data-stage-item="prepare">
           <button class="secondary" id="btnPerfLyrics" title="Perform Lyrics — auto-scrolling stage lyric sheet. Load the current chart's lyrics, or paste a lyric page (chords/AZLyrics/Genius); auto-detects sections + BPM/duration timing">&#127908; Perform Lyrics</button>
         </div>
-
-        <div class="toolbar-sep"></div>
 
         <!-- Print / PDF — primary CTA -->
         <div class="toolbar-group" data-stage-item="perform">
@@ -2294,8 +2298,6 @@ body.exporting .sectionBlock{
                sits with the other everyday exports rather than behind Advanced. -->
           <button class="secondary" id="btnExportFakeBook" title="Download a pure fake book chart — chords and bars only, no lyrics, rhythm or tab">&#x2193; Fake Book</button>
         </div>
-
-        <div class="toolbar-sep"></div>
 
         <!-- Save / Load / Settings -->
         <div class="toolbar-group" data-stage-item="perform">
@@ -2338,7 +2340,7 @@ body.exporting .sectionBlock{
           <button class="outline power-only" id="btnExportMusicXml" title="Download the current chart as MusicXML">&#x2193; MusicXML</button>
           <button class="outline power-only" id="btnBrassSection" title="Generate transposed parts for horn / brass / sax section (MusicXML + ABC)">&#127930; Brass Section</button>
           <button class="outline power-only" id="btnExportSvg" title="Download the slash/rhythm chart as SVG (Slash-Rhythm View)">&#x2193; SVG</button>
-          <button class="outline power-only" id="btnTuner" title="Tune up — live pitch from the microphone">&#127908; Tuner</button>
+          <button class="outline power-only" id="btnTuner" title="Tune up — live pitch from the microphone"><svg class="btnIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 18a8 8 0 1 1 16 0"/><path d="m12 18 4-6"/></svg> Tuner</button>
           <button class="outline power-only" id="btnRefAudio" title="Play an audio recording (MP3, M4A, WAV) and follow along — the chart's chords highlight in time">&#127911; Play-Along</button>
           <button class="outline power-only" id="btnSetlist" title="Setlist / Songbook — save and print multiple charts">&#9776; Setlist<span class="setlist-badge" id="setlistBadge" style="display:none">0</span></button>
         </div>
@@ -2363,9 +2365,10 @@ body.exporting .sectionBlock{
           <details open>
             <summary>Quick start (3 steps)</summary>
             <ol>
-              <li><strong>Get a chart in:</strong> type chords in the editor (see syntax below), or tap <strong>Import</strong> to load a <em>Guitar Pro</em>, <em>MusicXML</em>, <em>PDF</em>, <em>ChordPro</em>, or <em>Ultimate&nbsp;Guitar</em> file.</li>
-              <li><strong>Style it:</strong> use <strong>Settings</strong> for bars-per-row, fonts and chord spellings; use <strong>Transpose</strong> (▲▼) to change key.</li>
-              <li><strong>Get it out:</strong> <strong>Print</strong> (best on iPad/iPhone → "Save to PDF"), or <strong>↓ PDF / ↓ PNG / Copy</strong>.</li>
+              <li><strong>Capture — get a chart in:</strong> type chords in the editor (see syntax below), or tap <strong>Import</strong> to load a <em>Guitar Pro</em>, <em>MusicXML</em>, <em>PDF</em>, <em>ChordPro</em>, or <em>Ultimate&nbsp;Guitar</em> file.</li>
+              <li><strong>Prepare — shape it:</strong> <strong>−1 / +1</strong> transposes (↺ resets), <strong>▶ Play</strong> lets you hear it, <strong>⚙ Settings</strong> sets bars-per-row, fonts, chord spellings and the Real Book look.</li>
+              <li><strong>Perform — get it out:</strong> <strong>Print / PDF</strong> (on iPad/iPhone choose "Save to PDF"), or <strong>↓ PDF</strong>, <strong>PNG</strong>, <strong>Copy</strong>, <strong>↓ Fake Book</strong>.</li>
+              <li>Each stage has more tools under <strong>Advanced</strong> (top of the page).</li>
             </ol>
           </details>
 
@@ -2392,7 +2395,7 @@ body.exporting .sectionBlock{
               <li><strong>MusicXML</strong> (<code>.xml .musicxml .mxl</code>) — extracts chord symbols and structure from an engraved score.</li>
               <li><strong>Ultimate Guitar</strong> — paste UG text, or import a UG&nbsp;Pro <strong>PDF</strong> (the standard-notation + tab hybrid layout).</li>
               <li><strong>ChordPro, ABC, OnSong, OpenSong, OpenLyrics, iReal&nbsp;Pro, ChordMark</strong> — all available from the Import menu.</li>
-              <li>After any import, open <strong>Import Details</strong> (power mode) to see what was detected.</li>
+              <li>After any import, open <strong>Import Details</strong> (Capture → Advanced) to see what was detected.</li>
             </ul>
           </details>
 
@@ -2408,9 +2411,10 @@ body.exporting .sectionBlock{
           <details>
             <summary>Exporting</summary>
             <ul>
-              <li><strong>Editor:</strong> <strong>Print</strong> (iOS → Save to PDF), <strong>↓ PDF</strong>, <strong>↓ PNG</strong>, <strong>Copy</strong>.</li>
-              <li><strong>Slash Notation</strong> &amp; <strong>ChordSlashML</strong> panels add <strong>↓ SVG</strong>, <strong>↓ MusicXML</strong> (<code>.xml</code>, opens in notation apps) and <strong>↓ LilyPond</strong>.</li>
-              <li><strong>Setlist</strong> can print several saved charts to one PDF.</li>
+              <li><strong>Perform:</strong> <strong>Print / PDF</strong> (iOS → Save to PDF), <strong>↓ PDF</strong>, <strong>PNG</strong>, <strong>Copy</strong>, <strong>↓ Fake Book</strong>.</li>
+              <li><strong>Perform → Advanced:</strong> <strong>Export ChordPro</strong>, <strong>↓ MusicXML</strong> (<code>.xml</code>, opens in notation apps), <strong>↓ SVG</strong> (needs Slash-Rhythm View on), <strong>Brass Section</strong> parts.</li>
+              <li>The <strong>ChordSlashML</strong> editor adds <strong>↓ SVG</strong>, <strong>↓ MusicXML</strong> and <strong>↓ LilyPond</strong>.</li>
+              <li><strong>Setlist</strong> (Perform → Advanced) prints several saved charts to one PDF.</li>
             </ul>
           </details>
 
@@ -2423,7 +2427,7 @@ body.exporting .sectionBlock{
       </details>
     </div>
 
-    <div id="status" class="status">Ready. v1.10.0 — Fake Book formatting.</div>
+    <div id="status" class="status" role="status" aria-live="polite">Ready.</div>
 
     <!-- Slash Notation Panel (power-mode only) -->
 
@@ -3218,7 +3222,7 @@ Tempo: 130
 
   <div class="grid">
     <div class="card editorCard">
-      <label>CSMPN Source (ChordSheet-compatible)</label>
+      <label for="source">Chart text</label>
       <textarea id="source" placeholder="Title: Your Song&#10;Key: C&#10;Time: 4/4&#10;&#10;- Verse&#10;C G Am F&#10;&#10;- Chorus&#10;F G C C&#10;&#10;Each chord = one bar  ·  _ splits a bar (Bb7_A7)  ·  % = repeat bar  ·  |: … :| = repeat&#10;…or tap Import to load Guitar Pro, MusicXML, a PDF, ChordPro, ABC and more."></textarea>
     </div>
 
@@ -6302,7 +6306,7 @@ applyAppMode(loadAppMode());
 updatePinStatusLabel();
 extractHeaderFromText(sourceEl.value);
 updatePreview();
-setStatus('Ready. v1.10.0 — iReal Pro (irealb://), MXL, OnSong, OpenSong, OpenLyrics, VexFlow.');
+setStatus('Ready.');
 
 /* =========================================================
    Chord Sheet Maker → Pro handoff receiver
