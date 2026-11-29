@@ -17,6 +17,21 @@
 | 4c · Phone — Tools | Advanced tools grouped by job, searchable |
 | 6 · Visual refinements | Button tiers, paper sheet, stage (dark) theme, icon set, cost budget |
 
+> **Family alignment (2026-11-29) — read before Phase 2.** Tab Translator Pro finished its
+> redesign first (Open · Chart · Listen · Library, Share sheet, chord sheet, toasts). The
+> phases below now follow the shared rules in `docs/FAMILY-DESIGN.md` (same file in all three
+> repos; family canvas https://claude.ai/artifact/V6cspD2hdxLg4nRr7UEy3Q). Changes to this plan:
+> - **Phase 2:** the phone/iPad bottom places become **Open · Chart · Perform · Library**
+>   (not Chart · Edit · Library · Tools). Edit is the Edit ⇄ Chart toggle on the chart; Tools
+>   sits behind ⋯ in the header. **Decided by the owner, 2026-11-29.**
+> - **Phase 4:** the sheet is called **Share** (not Export), in the family row order.
+> - **Phase 5:** "⚙ Settings" becomes **Chart settings** (not "Chart style"), the same words
+>   as Tab Translator.
+> - **Phase 6:** the Stage theme reuses Tab Translator's dark tokens exactly; replace the 3
+>   `confirm()` and 1 `prompt()` in `index.html` with toasts / inline fields.
+> - **New Phase 7:** a chord sheet on tap, after re-vendoring `recognitionEngine.mjs`
+>   (`readChord` is newer than the vendored copy).
+
 ---
 
 ## 1. Diagnosis (why this work exists)
@@ -71,19 +86,27 @@ Each phase ships as its own PR, under the same rules: business logic in `.js`
 modules, not inline in `index.html`; all four gates green before every commit; touch
 targets of at least 44 px.
 
-### Phase 2 — Chart-first phone + iPad portrait layout ⬅ next
-Artboards 3, 4a. This is the biggest gain for on-stage use.
-- [ ] Below 1024 px, add an **Edit ⇄ Chart** segmented toggle in place of the stacked
-  editor and preview. Open on **Chart**.
-- [ ] Add a fixed **bottom action bar**:
-  - iPad: Import · Transpose · ▶ Play · Chart style · Tools.
-  - Phone: 4 tabs (Chart · Edit · Library · Tools) plus a floating mini player
-    (− key + / ▶).
-- [ ] Use `env(safe-area-inset-bottom)`, and make sure the bar does not cover the
-  last chart row.
-- [ ] Reconcile it with the existing bottom `.stageNav` on phones (`ui.css`). Either
-  the stage nav becomes these tabs, or it goes away once Phase 3 lands.
-- [ ] Hide the bar under `@media print` and `body.exporting`.
+### Phase 2 — Chart-first phone + iPad portrait layout ✅ built (2026-11-29, PR #388)
+Artboards 3, 4a; family layout on https://claude.ai/artifact/V6cspD2hdxLg4nRr7UEy3Q (3a).
+- [x] **Four places** Open · Chart · Perform · Library replace Capture / Prepare / Perform
+  (owner decision 2026-11-29). Internal ids stay `capture`/`prepare`/`perform` + new
+  `library`, so `csmpn_stage`, the per-stage Advanced keys and backups keep working
+  (`csmpn_appMode:library` added to `backupRestore.js` + `offlineStore.js`). Nav icons are
+  the family stroke SVGs. The existing `.stageNav` *is* the bar (bottom < 1000 px, rail ≥ 1000 px).
+- [x] **Library** holds Save, Load and **☰ Setlists** (opens the setlist panel, which is no
+  longer `.power-only`; Backup/Restore/Stage Sheets live in it). Perform Lyrics moved to Perform.
+- [x] **Edit ⇄ Chart** switch (`.viewSwitch`, < 1000 px) opens on Chart every load. Chart view
+  hides the chart text and the song-details form; Edit hides the chart. Screen-only, and
+  never during `body.exporting`.
+- [x] **Mini player** (`#miniPlayer`, Chart place, < 1000 px): − Key + and ▶/■ above the bar,
+  `env(safe-area-inset-bottom)`, extra bottom padding so the last row clears it. It clicks the
+  toolbar's own buttons (one code path) and mirrors Play's state; the toolbar copies
+  (`.mini-dup`) hide only where it shows. Hidden in print and `body.exporting`.
+- [x] A `csm:handoff:v1` arrival lands on Chart (FAMILY-DESIGN.md §4).
+- Measured (headless Chromium): first chart row on iPhone 390×844 at **345 px** (was ~900),
+  iPad 820×1180 at 380 px; no horizontal overflow; desktop layout unchanged apart from the nav.
+- Not done here: Tools behind ⋯ (Phase 5), song-detail chips (Phase 3), toast on arrival
+  (Phase 6). **iOS Safari device check pending.**
 
 ### Phase 3 — Remove the duplicate song-details form
 Artboard 2 (chips above the chart).
@@ -100,7 +123,7 @@ Artboard 2 (chips above the chart).
   Replace these with a parsed-header read (`parseCSMPN(sourceEl.value)`), and put
   the chip ↔ header-line sync in a pure, tested module.
 
-### Phase 4 — One Export sheet
+### Phase 4 — One Share sheet (family name; was "Export") ⬅ next
 Artboard 4b.
 - [ ] Merge 8 buttons into one **Export** button that opens a sheet:
   - main action: Print / Save as PDF, with a "Fit on one page" toggle (`printFit`);
@@ -133,8 +156,9 @@ for replacing them.
   Load · Backup & Restore. This takes Setlist out from behind Advanced.
 - [ ] Rename "⚙ Settings" to **Chart style** and attach it to the chart. Move
   app-level preferences into a ⋯ menu.
-- [ ] ⚠ The old User/Power mode can require a **power-mode PIN** (`loadPowerPin`,
-  `#pin-modal`). Decide whether the Tools menu respects it.
+- [ ] **Retire the power-mode PIN** (owner, 2026-11-29: "never even useful"). Remove
+  `loadPowerPin`, `#pin-modal` and the PIN's storage key (also from the backup whitelist if
+  listed); the Tools menu needs no PIN.
 - [ ] ⚠ The `body.power-mode` / `.power-only` classes and `data-stage-item`
   (`ui.css`) drive visibility everywhere. Remove them only after every control has
   a new home. Grep for `power-only` and `data-stage-item` first.
