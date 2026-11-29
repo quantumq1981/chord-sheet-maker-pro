@@ -2641,7 +2641,8 @@ Registered in `sw.js` PRECACHE + CI `node --check` + deploy `cp`. Tests:
 
 Design review canvas (audit + proposed desktop / iPad / phone layouts + low-cost
 visual refinements): https://claude.ai/artifact/5rGqwUibb4sHQ81qMrzKJ9 (private to
-the owner). Target devices are **iPad and iPhone first**. These are the low-risk
+the owner). **Full handoff + remaining phases: `docs/UI-REDESIGN-HANDOFF.md`.**
+Target devices are **iPad and iPhone first**. These are the low-risk
 fixes from its "looks unfinished / broken" list; the larger IA change (one
 workspace, Import / Export / Tools, chart-first phone layout) is NOT done yet.
 

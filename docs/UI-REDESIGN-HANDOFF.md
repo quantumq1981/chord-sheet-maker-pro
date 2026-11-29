@@ -1,0 +1,191 @@
+# UI Redesign — Handoff
+
+> Status as of **2026-11-29**. Target devices: **iPad and iPhone first** (iOS Safari),
+> desktop second. Primary track is `index.html` (see `CLAUDE.md` → Architectural
+> Principles).
+
+**Design canvas (audit + mockups):** https://claude.ai/artifact/5rGqwUibb4sHQ81qMrzKJ9
+(private to the repo owner; share it from the canvas's Share menu if someone else needs it)
+
+| Artboard | What it shows |
+|---|---|
+| 1 · Design review | The audit: redundancies, unfinished items, tablet/phone problems, proposed model |
+| 2 · Desktop / iPad landscape | One workspace: editor left, chart right, chart bar on top |
+| 3 · iPad portrait | Chart first, Edit ⇄ Chart toggle, fixed bottom action bar |
+| 4a · Phone — chart | Chart on open, detail chips, floating Play/transpose, 4-tab bar |
+| 4b · Phone — Export | All export options in one sheet |
+| 4c · Phone — Tools | Advanced tools grouped by job, searchable |
+| 6 · Visual refinements | Button tiers, paper sheet, stage (dark) theme, icon set, cost budget |
+
+---
+
+## 1. Diagnosis (why this work exists)
+
+The feature set is complete. **Navigation is the problem.** To reach a tool, a user
+goes through four layers:
+
+1. Stage tab (Capture / Prepare / Perform)
+2. Stage heading
+3. The per-stage **Advanced** toggle
+4. The button itself
+
+**Examples:**
+- **Setlist:** Perform → Advanced → Setlist.
+- **Song details:** edited in two places, the header form and the `Title:`/`Key:`
+  lines in the chart text.
+- **Export:** 8 buttons spread over two rows.
+- **iPhone:** about 900 px of scrolling before the chart appears.
+
+---
+
+## 2. Done
+
+### PR #387 — quick fixes (`claude/gifted-hamilton-2cl499`)
+CI is green, the Codex review found nothing, and there are no merge conflicts.
+**Waiting on the owner to merge.**
+
+| # | Fix | Where |
+|---|---|---|
+| 1 | **Bar rows on iPad portrait and phone.** The CSS forced a 3- or 2-column grid (`!important`) over the renderer's per-row template. Rows still held N bars + N+1 barlines, so leftover cells wrapped onto a second grid line as stray barline stubs. Now the chart keeps its bars-per-row and the type scales instead (×0.85 tablet, ×0.66 phone). Scoped to `body:not(.exporting) .sheet, .sheet.realbook`, so PDF/PNG exports keep full-size type. | `index.html` tablet + phone media queries |
+| 2 | **Orphan toolbar dividers removed.** Stage filtering hid the groups between the 5 `.toolbar-sep` divs, leaving stray vertical lines. The divs and their CSS are deleted; groups already space with `gap`. | `index.html` toolbar |
+| 3 | **Status bar.** "Ready. v1.10.0 — iReal Pro…" becomes "Ready.". The off-palette blue box now uses the app palette with a state dot. Added `role="status" aria-live="polite"`. | `.status` CSS, `#status`, boot `setStatus` |
+| 4 | **Help guide.** Removed references to the retired Slash Notation panel and to "Transpose (▲▼)". The quick start now follows Capture / Prepare / Perform + Advanced, and exports are listed where they actually live. | Getting Started guide |
+| 5 | **Tuner icon.** The Tuner gets an inline stroke SVG (`.btnIcon`); it used to share 🎤 with Perform Lyrics. This is the first icon of the planned set. | `#btnTuner` |
+| 6 | **Editor label.** "CSMPN Source (ChordSheet-compatible)" becomes "Chart text" (`<label for="source">`). | editor card |
+| 7 | **Touch targets.** On touch screens (`@media (pointer:coarse)`): Import ▾ and the import-menu items are at least 44 px, and the ⓘ buttons get an invisible 44 px hit area (`::after`). | import CSS |
+
+**Tests:** `tests/barGrid.test.mjs` now guards two things:
+- no `.barlineRow` rule forces grid columns with `!important`;
+- the small-screen type scaling does not apply during export.
+
+**Gates:** lint · format:check · build · test:all (969 npm + 486 parsers, 0 failures).
+
+**Not yet checked on an iOS Safari device.** After the merge deploys, open Sin City
+Blues on iPhone and iPad and confirm every row holds 4 bars with no stubs.
+
+---
+
+## 3. Remaining — in recommended order
+
+Each phase ships as its own PR, under the same rules: business logic in `.js`
+modules, not inline in `index.html`; all four gates green before every commit; touch
+targets of at least 44 px.
+
+### Phase 2 — Chart-first phone + iPad portrait layout ⬅ next
+Artboards 3, 4a. This is the biggest gain for on-stage use.
+- [ ] Below 1024 px, add an **Edit ⇄ Chart** segmented toggle in place of the stacked
+  editor and preview. Open on **Chart**.
+- [ ] Add a fixed **bottom action bar**:
+  - iPad: Import · Transpose · ▶ Play · Chart style · Tools.
+  - Phone: 4 tabs (Chart · Edit · Library · Tools) plus a floating mini player
+    (− key + / ▶).
+- [ ] Use `env(safe-area-inset-bottom)`, and make sure the bar does not cover the
+  last chart row.
+- [ ] Reconcile it with the existing bottom `.stageNav` on phones (`ui.css`). Either
+  the stage nav becomes these tabs, or it goes away once Phase 3 lands.
+- [ ] Hide the bar under `@media print` and `body.exporting`.
+
+### Phase 3 — Remove the duplicate song-details form
+Artboard 2 (chips above the chart).
+- [ ] Replace the `#hdrTitle/Composer/Key/Time/Tempo/Style` form with **tappable
+  chips** above the chart. Tapping a chip edits that field, and the edit writes
+  straight to the header line in the chart text. The chart text becomes the single
+  source of truth.
+- [ ] ⚠ **The `hdr` object is used outside the UI.** Check every reader before
+  removing the inputs:
+  - `importPipeline.js:165` (header fill on import);
+  - `applyHeaderToText()` / `readHeaderInputs()` (`index.html` ~4903–4944);
+  - export filenames (e.g. `hdr.title.value` in the PDF download, ~5663).
+
+  Replace these with a parsed-header read (`parseCSMPN(sourceEl.value)`), and put
+  the chip ↔ header-line sync in a pure, tested module.
+
+### Phase 4 — One Export sheet
+Artboard 4b.
+- [ ] Merge 8 buttons into one **Export** button that opens a sheet:
+  - main action: Print / Save as PDF, with a "Fit on one page" toggle (`printFit`);
+  - quick options: PDF file · Image · Copy text;
+  - "For other apps": Fake Book · MusicXML · ChordPro · SVG;
+  - Add to setlist.
+- [ ] Reuse the existing handlers (`btnPrint`, `btnDownloadPdf`, `btnPng`, `btnCopy`,
+  `btnExportFakeBook`, `btnExportMusicXml`, `btnExportChordPro`, `btnExportSvg`).
+  Change the trigger only, not the logic.
+- [ ] Decide what happens to the floating `#btnPrintFloat`. It probably becomes the
+  Export sheet's trigger on phone.
+
+### Phase 5 — Tools menu replaces stages + Advanced
+Artboard 4c. **This is a structural decision: confirm it with the owner first.**
+The stages and Advanced were added deliberately; the canvas gives the reasoning
+for replacing them.
+- [ ] Replace the Advanced disclosure with one **Tools** menu grouped by job, with
+  search (⌘K on desktop):
+
+  | Group | Tools |
+  |---|---|
+  | Practice | Perform Lyrics · Play-Along · Tuner · Tune Trainer |
+  | Notation editors | ChordSlashML · ABC · Tab View |
+  | Arrange & convert | Brass Section · Real Book layout · Scaffold rhythm · Decode / Link → Tab Translator Pro |
+  | Last import | Import Details |
+
+- [ ] **Merge the 3 ChordSlashML buttons** (Help / Editor / Quick Start) into one
+  editor with Help and Quick Start as tabs.
+- [ ] **Library:** make the song title a switcher holding Library · Setlists · Save ·
+  Load · Backup & Restore. This takes Setlist out from behind Advanced.
+- [ ] Rename "⚙ Settings" to **Chart style** and attach it to the chart. Move
+  app-level preferences into a ⋯ menu.
+- [ ] ⚠ The old User/Power mode can require a **power-mode PIN** (`loadPowerPin`,
+  `#pin-modal`). Decide whether the Tools menu respects it.
+- [ ] ⚠ The `body.power-mode` / `.power-only` classes and `data-stage-item`
+  (`ui.css`) drive visibility everywhere. Remove them only after every control has
+  a new home. Grep for `power-only` and `data-stage-item` first.
+- [ ] Update the Getting Started guide again to match.
+
+### Phase 6 — Visual refinements (low cost)
+Artboard 6. About 6 KB of CSS + SVG in total, no new web fonts, no extra JavaScript,
+nothing under `@media print`.
+- [ ] **Button tiers:**
+  - Primary: accent fill, one per screen (Export).
+  - Secondary: ink outline (Import).
+  - Quiet: regular weight (everything else).
+  - Transport: ink pill, playback only.
+- [ ] **Paper sheet:** remove the card-inside-a-card frame around `#preview`. Use
+  one white sheet with a two-layer shadow.
+- [ ] **Stage theme:** a dark, high-contrast theme for dim stages, done as a
+  CSS-variable swap. Print always stays black on white. Highlight the current bar
+  during Play / Play-Along.
+- [ ] **Icon set:** replace the remaining emoji with about 12 inline stroke SVG icons
+  (`.btnIcon`, already added). Emoji still in the UI:
+  - 🎤 (Perform Lyrics, Stage Sheets)
+  - 🎧 (Play-Along)
+  - 🎺 (Brass)
+  - 🎸 (Tab View)
+  - ⊞ ★ ♩ 📖 ⬇ ⎙ ⚙
+- [ ] **Motion:** 120 ms on interface elements only, none on the chart, and off under
+  `prefers-reduced-motion`. No `backdrop-filter` and no animated gradients (both are
+  costly on older iPads).
+- [ ] **Version chip:** remove the duplicate `v1.10.0` from the title bar and move it
+  to an About entry.
+
+---
+
+## 4. Known open items / checks
+- **iOS Safari device check of PR #387.** This includes the 44 px `pointer:coarse`
+  targets, which the desktop Chromium headless run does not exercise.
+- **Real Book:** its existing phone scale (×0.66) and tablet scale (×0.85) now match
+  the standard chart. Check that Real Book print-fit (`realBook.js`
+  `printWithAutoFit`) is unaffected. It writes `--fb-font-scale` on `<html>`, and
+  the screen rules override it on `.sheet`, but only on screen, so print is safe.
+- **Wide bars-per-row on phone:** a user with 6 or 8 bars/row now gets horizontal
+  scroll on a phone, where the old CSS forced 2 columns (and broke rows). Consider
+  capping bars-per-row on phone inside the renderer, as a re-chunk rather than CSS,
+  if this comes up.
+
+## 5. How to verify a phase
+```bash
+npm ci
+npm run lint && npm run format:check && npm run build && npm run test:all
+```
+Render at 390×844 (iPhone), 820×1180 (iPad portrait), 1366×900 (desktop) with
+Chromium/Playwright. Screenshot each of the three stages, with Advanced both open
+and closed. Final sign-off happens on a real iPhone/iPad in Safari, because
+print-to-PDF is the primary export path.
