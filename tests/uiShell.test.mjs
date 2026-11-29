@@ -315,7 +315,49 @@ test('the Edit view can never hide the chart from a PDF/PNG capture or print', (
     css.includes('@media screen and (max-width: 999px)'),
     'the switch rules are screen-only'
   );
-  assert.match(small, /body\[data-view='edit'\]:not\(\.exporting\) \.previewWrap/);
+  assert.match(
+    small,
+    /body\[data-stage='prepare'\]\[data-view='edit'\]:not\(\.exporting\) \.previewWrap/
+  );
+});
+
+test('the switch and its hiding rules apply only in the Chart place', () => {
+  const small = uiCssScreenSmall();
+  assert.match(
+    small,
+    /body:not\(\[data-stage='prepare'\]\) \.viewSwitch \{\s*display: none !important;/
+  );
+  assert.doesNotMatch(
+    small,
+    /(^|[^\]])\s*body\[data-view=/m,
+    'every data-view rule is scoped to the Chart place'
+  );
+  assert.match(
+    small,
+    /\.viewSwitch \{\s*position: sticky;/,
+    'the switch stays reachable while scrolling'
+  );
+});
+
+test('the switch stays under the finger and a new place opens at its top', () => {
+  assert.match(
+    html,
+    /applyView\(b\.dataset\.view\);\s*var shift = sw\.getBoundingClientRect\(\)\.top - before;\s*if \(shift\) window\.scrollBy\(0, shift\);/
+  );
+  assert.match(
+    html,
+    /applyStage\(b\.dataset\.stage\);\s*\/\/[^\n]*\n\s*if \(changed\) window\.scrollTo\(0, 0\);/
+  );
+});
+
+test('closed pop-ups are hidden from VoiceOver and the keyboard, not only the eye', () => {
+  for (const id of ['feature-modal', 'pin-modal']) {
+    const at = html.indexOf('  #' + id + '{');
+    assert.ok(at > 0, id);
+    const block = html.slice(at, html.indexOf('}', html.indexOf('.visible{', at)));
+    assert.match(block, /visibility:hidden;/, id + ' closed');
+    assert.match(block, /\.visible\{[\s\S]*visibility:visible;/, id + ' open');
+  }
 });
 
 test('the mini player is a Chart-place control wired to the toolbar buttons', () => {

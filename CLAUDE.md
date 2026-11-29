@@ -2688,5 +2688,11 @@ Plan + status: `docs/UI-REDESIGN-HANDOFF.md`; family rules: `docs/FAMILY-DESIGN.
   `[data-stage-item]` would otherwise show it).
 - A handed-off chart (`?import=handoff`) lands on Chart.
 - Gates: lint · format · build · test:all (977 + 486). Rendered at 390 / 820 / 1366 px; first
-  chart row on iPhone 345 px (was ~900). **iOS Safari device check pending.**
+  chart row on iPhone 345 px (was ~900). Simulator pass (iPhone, iOS 26 Safari, live site, 2026-11-29): mini player transpose + Play,
+  Edit ⇄ Chart, last row clears the mini player, Library + Setlists all work.
+- **Follow-up fixes from that pass:** the Chart/Edit switch and its hiding rules apply only in the
+  Chart place (`body[data-stage='prepare'][data-view=…]`); the switch is sticky and stays under the
+  finger when Edit adds the song details above it (iOS Safari has no scroll anchoring); a new place
+  opens at its top; closed `#pin-modal` / `#feature-modal` are `visibility:hidden` (they were only
+  `opacity:0`, so VoiceOver read the PIN dialog on every screen). Print-to-PDF still needs a real device.
 

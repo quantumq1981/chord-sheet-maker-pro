@@ -309,13 +309,27 @@ body.has-stage-nav {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  body[data-view='chart'] .card.editorCard,
-  body[data-view='chart'] .topbar .row {
+  /* The switch belongs to the Chart place; Open, Perform and Library keep
+     both halves, as before. */
+  body:not([data-stage='prepare']) .viewSwitch {
+    display: none !important;
+  }
+
+  /* Stays reachable while scrolling a long chart text (iOS Safari has no
+     scroll anchoring, so the song-details form can push it off screen). */
+  .viewSwitch {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 5;
+  }
+
+  body[data-stage='prepare'][data-view='chart'] .card.editorCard,
+  body[data-stage='prepare'][data-view='chart'] .topbar .row {
     display: none !important;
   }
 
   /* Never hide the chart while it is being captured for PDF/PNG. */
-  body[data-view='edit']:not(.exporting) .previewWrap {
+  body[data-stage='prepare'][data-view='edit']:not(.exporting) .previewWrap {
     display: none !important;
   }
 

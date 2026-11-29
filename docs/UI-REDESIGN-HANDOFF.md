@@ -86,7 +86,7 @@ Each phase ships as its own PR, under the same rules: business logic in `.js`
 modules, not inline in `index.html`; all four gates green before every commit; touch
 targets of at least 44 px.
 
-### Phase 2 — Chart-first phone + iPad portrait layout ✅ built (2026-11-29, PR #388)
+### Phase 2 — Chart-first phone + iPad portrait layout ✅ built (2026-11-29, PR #388; simulator fixes in the follow-up PR)
 Artboards 3, 4a; family layout on https://claude.ai/artifact/V6cspD2hdxLg4nRr7UEy3Q (3a).
 - [x] **Four places** Open · Chart · Perform · Library replace Capture / Prepare / Perform
   (owner decision 2026-11-29). Internal ids stay `capture`/`prepare`/`perform` + new
