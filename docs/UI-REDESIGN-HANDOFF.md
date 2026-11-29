@@ -23,7 +23,7 @@
 > repos; family canvas https://claude.ai/artifact/V6cspD2hdxLg4nRr7UEy3Q). Changes to this plan:
 > - **Phase 2:** the phone/iPad bottom places become **Open · Chart · Perform · Library**
 >   (not Chart · Edit · Library · Tools). Edit is the Edit ⇄ Chart toggle on the chart; Tools
->   sits behind ⋯ in the header. Owner decision pending.
+>   sits behind ⋯ in the header. **Decided by the owner, 2026-11-29.**
 > - **Phase 4:** the sheet is called **Share** (not Export), in the family row order.
 > - **Phase 5:** "⚙ Settings" becomes **Chart settings** (not "Chart style"), the same words
 >   as Tab Translator.
@@ -148,8 +148,9 @@ for replacing them.
   Load · Backup & Restore. This takes Setlist out from behind Advanced.
 - [ ] Rename "⚙ Settings" to **Chart style** and attach it to the chart. Move
   app-level preferences into a ⋯ menu.
-- [ ] ⚠ The old User/Power mode can require a **power-mode PIN** (`loadPowerPin`,
-  `#pin-modal`). Decide whether the Tools menu respects it.
+- [ ] **Retire the power-mode PIN** (owner, 2026-11-29: "never even useful"). Remove
+  `loadPowerPin`, `#pin-modal` and the PIN's storage key (also from the backup whitelist if
+  listed); the Tools menu needs no PIN.
 - [ ] ⚠ The `body.power-mode` / `.power-only` classes and `data-stage-item`
   (`ui.css`) drive visibility everywhere. Remove them only after every control has
   a new home. Grep for `power-only` and `data-stage-item` first.
