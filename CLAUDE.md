@@ -2696,3 +2696,14 @@ Plan + status: `docs/UI-REDESIGN-HANDOFF.md`; family rules: `docs/FAMILY-DESIGN.
   opens at its top; closed `#pin-modal` / `#feature-modal` are `visibility:hidden` (they were only
   `opacity:0`, so VoiceOver read the PIN dialog on every screen). Print-to-PDF still needs a real device.
 
+## UI redesign Phase 4 — one Share sheet (2026-11-29)
+Plan + details: `docs/UI-REDESIGN-HANDOFF.md` Phase 4; row order is the family's (`docs/FAMILY-DESIGN.md` §3).
+- **Share** (`#btnShare`, Chart + Perform) opens `<dialog id="shareSheet">`: Print or save as PDF (+ Fit on one
+  page → `fbSettings.printFit`) → Quick (PDF file, Image, Copy text, Add to a setlist) → For notation apps
+  (MusicXML, Fake book) → As text (ChordPro) → Advanced, folded (SVG).
+- The export buttons are kept, hidden, in `.shareTargets` with their old ids and handlers; a row is
+  `data-share="<button id>"` and closes the sheet before clicking it (same tap → iOS print/clipboard work).
+  **A new export = a hidden button with its handler + one `data-share` row in the right group.**
+- `#btnPrintFloat` is the floating Share button. Print CSS hides `#shareSheet`.
+- Gates: 985 + 486. Chromium 390 / 820 / 1366 px. **iOS Safari device check pending** (dialog + print from it).
+

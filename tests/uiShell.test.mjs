@@ -192,14 +192,19 @@ test('the advanced tools row is chrome, and each of its groups picks a stage', (
 });
 
 test('pure fake book export is a first-stage output, not an advanced one', () => {
-  // The advanced row is .power-only, so anything inside it is hidden until
-  // Advanced is switched on. Fake book is the app's headline output — it belongs
-  // with the everyday exports.
+  // Fake book is the app's headline output: it sits in the Share sheet's
+  // "For notation apps" group, never behind Advanced or the folded section.
   const row = html.slice(
     html.indexOf('toolbar-row toolbar-row--tools'),
-    html.indexOf('<div class="tips">')
+    html.indexOf('<div class="shareTargets"')
   );
   assert.ok(!row.includes('btnExportFakeBook'), 'fake book export must not sit behind Advanced');
+  const folded = html.slice(
+    html.indexOf('<details class="shareGroup shareAdvanced">'),
+    html.indexOf('</details>', html.indexOf('<details class="shareGroup shareAdvanced">'))
+  );
+  assert.ok(!folded.includes('btnExportFakeBook'), 'not in the folded Advanced rows either');
+  assert.match(html, /data-share="btnExportFakeBook"/);
   assert.ok(html.includes('id="btnExportFakeBook"'), 'the button still exists');
 });
 
@@ -388,7 +393,11 @@ test('the toolbar copies of transpose and Play hide only where the mini player s
 test('the mini player and the switch never print', () => {
   const print = css.slice(css.indexOf('@media print'));
   assert.ok(print.includes('#miniPlayer'), 'the id outranks the print revert rule');
-  assert.ok(html.includes('#btnPrintFloat, .viewSwitch, .miniPlayer { display:none !important; }'));
+  assert.ok(
+    html.includes(
+      '#btnPrintFloat, #shareSheet, .viewSwitch, .miniPlayer { display:none !important; }'
+    )
+  );
 });
 
 test('a chart handed over from another family app lands on Chart', () => {
@@ -397,4 +406,84 @@ test('a chart handed over from another family app lands on Chart', () => {
     html.indexOf("localStorage.getItem('csm:handoff:v1')")
   );
   assert.ok(fn.includes("applyStage('prepare')"));
+});
+
+// ── Share sheet (phase 4) ────────────────────────────────────────────────────
+
+test('one Share button, in the Chart and Perform places', () => {
+  assert.match(
+    html,
+    /<div class="toolbar-group" data-stage-item="prepare perform">\s*<button class="accent cta" id="btnShare" aria-haspopup="dialog"/
+  );
+  assert.equal((html.match(/id="btnShare"/g) || []).length, 1);
+});
+
+test('the Share sheet keeps the family row order', () => {
+  const sheet = html.slice(html.indexOf('<dialog class="shareSheet"'), html.indexOf('</dialog>'));
+  const order = [...sheet.matchAll(/data-share="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(order, [
+    'btnPrint',
+    'btnDownloadPdf',
+    'btnPng',
+    'btnCopy',
+    'btnSetlistAdd',
+    'btnExportMusicXml',
+    'btnExportFakeBook',
+    'btnExportChordPro',
+    'btnExportSvg',
+  ]);
+  const heads = [...sheet.matchAll(/<h3[^>]*>([^<]+)<\/h3>|<summary>([^<]+)<\/summary>/g)].map(
+    (m) => m[1] || m[2]
+  );
+  assert.deepEqual(heads, ['Quick', 'For notation apps', 'As text', 'Advanced']);
+  assert.match(sheet, /class="shareRow shareMain" data-share="btnPrint"/);
+  assert.match(sheet, /id="shareFitPage"/);
+});
+
+test('every Share row drives an existing export button, unchanged', () => {
+  const sheet = html.slice(html.indexOf('<dialog class="shareSheet"'), html.indexOf('</dialog>'));
+  const targets = html.slice(html.indexOf('<div class="shareTargets" hidden>'));
+  for (const [, id] of sheet.matchAll(/data-share="([^"]+)"/g)) {
+    assert.ok(html.includes('id="' + id + '"'), id + ' exists');
+    if (id !== 'btnSetlistAdd')
+      assert.ok(
+        targets.slice(0, targets.indexOf('</div>')).includes('id="' + id + '"'),
+        id + ' kept in .shareTargets'
+      );
+  }
+  for (const id of [
+    'btnPrint',
+    'btnDownloadPdf',
+    'btnPng',
+    'btnCopy',
+    'btnExportFakeBook',
+    'btnExportChordPro',
+    'btnExportMusicXml',
+    'btnExportSvg',
+  ])
+    assert.match(html, new RegExp("getElementById\\('" + id + "'\\)\\.addEventListener\\('click'"));
+});
+
+test('a Share row closes the sheet, then fires its export in the same tap', () => {
+  assert.match(
+    html,
+    /const target = document\.getElementById\(row\.dataset\.share\);\s*closeSheet\(\);\s*if \(target\) target\.click\(\);/
+  );
+  assert.match(
+    html,
+    /fbSettings\.printFit = fit\.checked \? 'onepage' : 'off';\s*saveFBSettings\(\);/
+  );
+});
+
+test('the floating button opens the Share sheet and follows the Share button', () => {
+  const fn = html.slice(
+    html.indexOf('// Floating Share button'),
+    html.indexOf('// Floating Share button') + 900
+  );
+  assert.match(fn, /getElementById\('btnShare'\)/);
+  assert.match(fn, /window\.openShareSheet\(\)/);
+  assert.match(
+    html,
+    /id="btnPrintFloat" data-stage-item="perform" title="Share" aria-label="Share"/
+  );
 });

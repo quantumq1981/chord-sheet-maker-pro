@@ -1194,7 +1194,7 @@ body.exporting .sectionBlock{
 
 @media print{
     body{ background:white; }
-    .topbar, .card.editorCard, .tips, .status, .btnrow, .toolbar, .settingsPanel, .diagnosticsPanel, #feature-modal, #pin-modal, .mode-toggle-wrap, #btnPrintFloat, .viewSwitch, .miniPlayer { display:none !important; }
+    .topbar, .card.editorCard, .tips, .status, .btnrow, .toolbar, .settingsPanel, .diagnosticsPanel, #feature-modal, #pin-modal, .mode-toggle-wrap, #btnPrintFloat, #shareSheet, .viewSwitch, .miniPlayer { display:none !important; }
     .app{ max-width:none; padding:0; }
     .previewWrap{ border:0; padding:0; }
     .sheet{ border-radius:0; padding:24px 36px; box-shadow:none; }
@@ -2304,15 +2304,11 @@ body.exporting .sectionBlock{
           <button class="secondary" id="btnPerfLyrics" title="Perform Lyrics — auto-scrolling stage lyric sheet. Load the current chart's lyrics, or paste a lyric page (chords/AZLyrics/Genius); auto-detects sections + BPM/duration timing">&#127908; Perform Lyrics</button>
         </div>
 
-        <!-- Print / PDF — primary CTA -->
-        <div class="toolbar-group" data-stage-item="perform">
-          <button class="accent cta" id="btnPrint">⎙ Print / PDF</button>
-          <button class="secondary" id="btnDownloadPdf" title="Download as PDF">↓ PDF</button>
-          <button class="secondary" id="btnPng" title="Export PNG">PNG</button>
-          <button class="secondary" id="btnCopy" title="Copy chart text">Copy</button>
-          <!-- Pure fake book is a first-stage output, not an advanced one, so it
-               sits with the other everyday exports rather than behind Advanced. -->
-          <button class="secondary" id="btnExportFakeBook" title="Download a pure fake book chart — chords and bars only, no lyrics, rhythm or tab">&#x2193; Fake Book</button>
+        <!-- Share — the one way out (family name, docs/FAMILY-DESIGN.md §3).
+             Opens #shareSheet; every row there clicks one of the original
+             export buttons in .shareTargets, so each export keeps its handler. -->
+        <div class="toolbar-group" data-stage-item="prepare perform">
+          <button class="accent cta" id="btnShare" aria-haspopup="dialog" title="Print, save or send the chart"><svg class="btnIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7"/></svg> Share</button>
         </div>
 
         <!-- Library: saved songs and setlists. Setlists opens the same panel as
@@ -2354,15 +2350,25 @@ body.exporting .sectionBlock{
 
         <!-- Perform: handing the finished chart to something else. -->
         <div class="toolbar-group" data-stage-item="perform">
-          <button class="outline power-only" id="btnExportChordPro">Export ChordPro</button>
-          <button class="outline power-only" id="btnExportMusicXml" title="Download the current chart as MusicXML">&#x2193; MusicXML</button>
           <button class="outline power-only" id="btnBrassSection" title="Generate transposed parts for horn / brass / sax section (MusicXML + ABC)">&#127930; Brass Section</button>
-          <button class="outline power-only" id="btnExportSvg" title="Download the slash/rhythm chart as SVG (Slash-Rhythm View)">&#x2193; SVG</button>
           <button class="outline power-only" id="btnTuner" title="Tune up — live pitch from the microphone"><svg class="btnIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 18a8 8 0 1 1 16 0"/><path d="m12 18 4-6"/></svg> Tuner</button>
           <button class="outline power-only" id="btnRefAudio" title="Play an audio recording (MP3, M4A, WAV) and follow along — the chart's chords highlight in time">&#127911; Play-Along</button>
           <button class="outline power-only" id="btnSetlist" title="Setlist / Songbook — save and print multiple charts">&#9776; Setlist<span class="setlist-badge" id="setlistBadge" style="display:none">0</span></button>
         </div>
         <input id="fileInputRefAudio" type="file" style="display:none" />
+      </div>
+
+      <!-- The export buttons the Share sheet drives. Hidden: Share is their only
+           trigger, but their ids and handlers stay exactly as they were. -->
+      <div class="shareTargets" hidden>
+        <button id="btnPrint">Print / PDF</button>
+        <button id="btnDownloadPdf">PDF file</button>
+        <button id="btnPng">Image (PNG)</button>
+        <button id="btnCopy">Copy text</button>
+        <button id="btnExportFakeBook">Fake book</button>
+        <button id="btnExportChordPro">ChordPro</button>
+        <button id="btnExportMusicXml">MusicXML</button>
+        <button id="btnExportSvg">SVG</button>
       </div>
 
     </div>
@@ -2385,7 +2391,7 @@ body.exporting .sectionBlock{
             <ol>
               <li><strong>Open — get a chart in:</strong> tap <strong>Import</strong>, or type chords in the chart text (on a phone: <strong>Edit</strong>) to load a <em>Guitar Pro</em>, <em>MusicXML</em>, <em>PDF</em>, <em>ChordPro</em>, or <em>Ultimate&nbsp;Guitar</em> file.</li>
               <li><strong>Chart — shape it:</strong> <strong>−1 / +1</strong> transposes (↺ resets), <strong>▶ Play</strong> lets you hear it, <strong>⚙ Settings</strong> sets bars-per-row, fonts, chord spellings and the Real Book look.</li>
-              <li><strong>Perform — get it out:</strong> <strong>Print / PDF</strong> (on iPad/iPhone choose "Save to PDF"), or <strong>↓ PDF</strong>, <strong>PNG</strong>, <strong>Copy</strong>, <strong>↓ Fake Book</strong>, and <strong>Perform Lyrics</strong>.</li>
+              <li><strong>Perform — get it out:</strong> <strong>Share</strong> opens one sheet: print or save as PDF, a PDF file, an image, the text, a setlist, MusicXML, fake book and ChordPro. <strong>Perform Lyrics</strong> is here too.</li>
               <li><strong>Library — keep it:</strong> <strong>Save</strong>, <strong>Load</strong> and <strong>Setlists</strong> (Stage Sheets, Backup &amp; Restore).</li>
               <li>Each place has more tools under <strong>Advanced</strong> (top of the page).</li>
             </ol>
@@ -2430,8 +2436,8 @@ body.exporting .sectionBlock{
           <details>
             <summary>Exporting</summary>
             <ul>
-              <li><strong>Perform:</strong> <strong>Print / PDF</strong> (iOS → Save to PDF), <strong>↓ PDF</strong>, <strong>PNG</strong>, <strong>Copy</strong>, <strong>↓ Fake Book</strong>.</li>
-              <li><strong>Perform → Advanced:</strong> <strong>Export ChordPro</strong>, <strong>↓ MusicXML</strong> (<code>.xml</code>, opens in notation apps), <strong>↓ SVG</strong> (needs Slash-Rhythm View on), <strong>Brass Section</strong> parts.</li>
+              <li><strong>Share</strong> (Chart or Perform): <strong>Print or save as PDF</strong> (with <em>Fit on one page</em>), then <strong>PDF file</strong>, <strong>Image (PNG)</strong>, <strong>Copy text</strong>, <strong>Add to a setlist</strong>; for notation apps <strong>MusicXML</strong> (<code>.xml</code>) and <strong>Fake book</strong> (<code>.csmpn</code>); as text <strong>ChordPro</strong>; under Advanced <strong>SVG</strong> (needs Slash-Rhythm View on).</li>
+              <li><strong>Perform → Advanced:</strong> <strong>Brass Section</strong> parts.</li>
               <li>The <strong>ChordSlashML</strong> editor adds <strong>↓ SVG</strong>, <strong>↓ MusicXML</strong> and <strong>↓ LilyPond</strong>.</li>
               <li><strong>Setlists</strong> (Library) prints several saved charts to one PDF.</li>
             </ul>
@@ -3001,7 +3007,7 @@ Tempo: 130
       </div>
     </div>
 
-    <button id="btnPrintFloat" data-stage-item="perform" title="Print / PDF" aria-label="Print / PDF">⎙</button>
+    <button id="btnPrintFloat" data-stage-item="perform" title="Share" aria-label="Share" aria-haspopup="dialog"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7"/></svg></button>
     <input id="fileInput" type="file" accept=".pdf,.txt,.xml,.musicxml,.mxl,.zip,.abc,.mid,.midi,.chordmark,.cmark,.onsong,.opensong,.chopro,.chordpro,.cho,.pro,.irealb,.gp,.gp3,.gp4,.gp5,.gpx,.ptb,.csml,text/plain,application/pdf" style="display:none" />
     <!-- Dedicated hidden file inputs for each format -->
     <input id="fileInputMusicXML" type="file" accept=".musicxml,.xml,.mxl,text/xml,application/xml" style="display:none" />
@@ -3284,6 +3290,39 @@ Tempo: 130
     </div>
   </div>
 </div>
+
+<!-- Share sheet (UI redesign phase 4). Same row order as Tab Translator Pro:
+     main output, quick, for notation apps, as text, Advanced (folded). -->
+<dialog class="shareSheet" id="shareSheet" aria-labelledby="shareSheetTitle">
+  <div class="shareBody">
+    <div class="shareHead">
+      <h2 id="shareSheetTitle">Share</h2>
+      <button class="shareClose" type="button" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <button class="shareRow shareMain" data-share="btnPrint"><span class="shareRowName">Print or save as PDF</span><span class="shareRowHint">On iPhone and iPad, tap the share button in the print options to save the PDF.</span></button>
+    <label class="shareFit"><input type="checkbox" id="shareFitPage"> Fit on one page</label>
+    <section class="shareGroup" aria-labelledby="shareQuick">
+      <h3 id="shareQuick">Quick</h3>
+        <button class="shareRow" data-share="btnDownloadPdf"><span class="shareRowName">PDF file</span><span class="shareRowHint">Download the chart as a PDF.</span></button>
+        <button class="shareRow" data-share="btnPng"><span class="shareRowName">Image (PNG)</span><span class="shareRowHint">A picture of the chart.</span></button>
+        <button class="shareRow" data-share="btnCopy"><span class="shareRowName">Copy text</span><span class="shareRowHint">The chart text, to paste anywhere.</span></button>
+        <button class="shareRow" data-share="btnSetlistAdd"><span class="shareRowName">Add to a setlist</span><span class="shareRowHint">Keep it with the songs in your Library setlist.</span></button>
+    </section>
+    <section class="shareGroup" aria-labelledby="shareNotation">
+      <h3 id="shareNotation">For notation apps</h3>
+        <button class="shareRow" data-share="btnExportMusicXml"><span class="shareRowName">MusicXML</span><span class="shareRowHint">MuseScore, Dorico, Sibelius, Guitar Pro.</span></button>
+        <button class="shareRow" data-share="btnExportFakeBook"><span class="shareRowName">Fake book</span><span class="shareRowHint">Chords and bars only, no lyrics or rhythm (.csmpn).</span></button>
+    </section>
+    <section class="shareGroup" aria-labelledby="shareText">
+      <h3 id="shareText">As text</h3>
+        <button class="shareRow" data-share="btnExportChordPro"><span class="shareRowName">ChordPro</span><span class="shareRowHint">For OnSong, SongbookPro and other ChordPro apps.</span></button>
+    </section>
+    <details class="shareGroup shareAdvanced">
+      <summary>Advanced</summary>
+        <button class="shareRow" data-share="btnExportSvg"><span class="shareRowName">SVG</span><span class="shareRowHint">The Slash-Rhythm View as one picture (turn the view on first).</span></button>
+    </details>
+  </div>
+</dialog>
 
 <!-- Mini player (Chart place, screens under 1000px): key and play within thumb
      reach. It drives the toolbar's own buttons, so there is one code path. -->
@@ -5715,13 +5754,52 @@ document.getElementById('btnPerfLyrics').addEventListener('click', () => {
   window.PerformanceLyrics.openPerformanceLyrics('', '', '', _perfLyricsChartOpts());
 });
 
-// Floating print button: long charts put the toolbar's ⎙ Print far off-screen,
-// so mirror it bottom-right whenever the toolbar Print button isn't visible.
+// ── Share sheet (UI redesign phase 4) ──────────────────────────────────────
+// One sheet for every way out. Each row clicks an original export button
+// (.shareTargets), so the export logic is unchanged. The sheet closes first:
+// the click stays inside the same tap, which iOS needs for print and clipboard.
+(function(){
+  const sheet = document.getElementById('shareSheet');
+  const openBtn = document.getElementById('btnShare');
+  const fit = document.getElementById('shareFitPage');
+  if (!sheet || !openBtn) return;
+  function openSheet(){
+    if (fit) fit.checked = fbSettings.printFit === 'onepage';
+    if (typeof sheet.showModal === 'function') { if (!sheet.open) sheet.showModal(); }
+    else sheet.setAttribute('open', '');
+  }
+  function closeSheet(){
+    if (!sheet.open) return;
+    if (typeof sheet.close === 'function') sheet.close();
+    else sheet.removeAttribute('open');
+  }
+  window.openShareSheet = openSheet;
+  openBtn.addEventListener('click', openSheet);
+  sheet.querySelector('.shareClose').addEventListener('click', closeSheet);
+  // A tap on the dimmed backdrop lands on the <dialog> itself (it has no padding).
+  sheet.addEventListener('click', function(e){ if (e.target === sheet) closeSheet(); });
+  if (fit) fit.addEventListener('change', function(){
+    fbSettings.printFit = fit.checked ? 'onepage' : 'off';
+    saveFBSettings();
+    const sel = document.getElementById('setPrintFit');
+    if (sel) sel.value = fbSettings.printFit;
+  });
+  sheet.querySelectorAll('[data-share]').forEach(function(row){
+    row.addEventListener('click', function(){
+      const target = document.getElementById(row.dataset.share);
+      closeSheet();
+      if (target) target.click();
+    });
+  });
+})();
+
+// Floating Share button: long charts put the toolbar's Share far off-screen,
+// so mirror it bottom-right whenever the toolbar Share button isn't visible.
 (function(){
   const floatBtn = document.getElementById('btnPrintFloat');
-  const anchorBtn = document.getElementById('btnPrint');
+  const anchorBtn = document.getElementById('btnShare');
   if (!floatBtn || !anchorBtn) return;
-  floatBtn.addEventListener('click', printChart);
+  floatBtn.addEventListener('click', function(){ window.openShareSheet(); });
   if (typeof IntersectionObserver === 'function'){
     const io = new IntersectionObserver((entries) => {
       for (const entry of entries){
