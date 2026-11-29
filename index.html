@@ -143,13 +143,6 @@
     margin-bottom:10px;
   }
 
-  .row{
-    display:grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap:10px;
-    margin-bottom:10px;
-  }
-
   .field label{
     display:block;
     font-size:12px;
@@ -1023,12 +1016,6 @@
     .topbar{ padding:10px; }
     .title{ font-size:16px; margin-bottom:6px; }
 
-    /* Header fields: single column on small phones */
-    .row{
-      grid-template-columns:1fr;
-      gap:6px;
-    }
-
     /* Buttons: smaller, wrap tightly */
     .btnrow{ gap:6px; }
     button{
@@ -1100,12 +1087,6 @@
     .topbar{ padding:8px; }
     .title{ font-size:15px; margin-bottom:4px; }
 
-    /* Header fields: 3 columns in landscape */
-    .row{
-      grid-template-columns: repeat(3, 1fr);
-      gap:6px;
-    }
-
     /* Buttons: compact */
     button{
       padding:8px 10px;
@@ -1138,10 +1119,6 @@
 
   /* ===== Tablet Responsive ===== */
   @media screen and (min-width: 481px) and (max-width: 979px){
-    .row{
-      grid-template-columns: repeat(3, 1fr);
-      gap:8px;
-    }
     .settingsGrid{
       grid-template-columns: repeat(3, 1fr);
     }
@@ -1194,7 +1171,7 @@ body.exporting .sectionBlock{
 
 @media print{
     body{ background:white; }
-    .topbar, .card.editorCard, .tips, .status, .btnrow, .toolbar, .settingsPanel, .diagnosticsPanel, #feature-modal, #pin-modal, .mode-toggle-wrap, #btnPrintFloat, #shareSheet, .viewSwitch, .miniPlayer { display:none !important; }
+    .topbar, .card.editorCard, .tips, .status, .btnrow, .toolbar, .settingsPanel, .diagnosticsPanel, #feature-modal, #pin-modal, .mode-toggle-wrap, #btnPrintFloat, #shareSheet, .viewSwitch, .miniPlayer, .songChips { display:none !important; }
     .app{ max-width:none; padding:0; }
     .previewWrap{ border:0; padding:0; }
     .sheet{ border-radius:0; padding:24px 36px; box-shadow:none; }
@@ -2227,15 +2204,6 @@ body.exporting .sectionBlock{
       <button class="info-btn" onclick="openFeatureInfo('modeToggle')" title="About Advanced tools">ⓘ</button>
     </div>
 
-    <div class="row">
-      <div class="field"><label>Title</label><input id="hdrTitle" placeholder="Song title"></div>
-      <div class="field"><label>Composer / Artist</label><input id="hdrComposer" placeholder="Artist / composer"></div>
-      <div class="field"><label>Key</label><input id="hdrKey" placeholder="e.g., Bb"></div>
-      <div class="field"><label>Time</label><input id="hdrTime" placeholder="e.g., 4/4"></div>
-      <div class="field"><label>Tempo</label><input id="hdrTempo" placeholder="e.g., 120"></div>
-      <div class="field"><label>Style</label><input id="hdrStyle" placeholder="e.g., Swing"></div>
-    </div>
-
     <!-- One heading per destination. Only the active stage's is visible, so this
          reads as a single line that changes with the stage rather than three. -->
     <!-- Family places (docs/FAMILY-DESIGN.md): Open · Chart · Perform · Library.
@@ -3246,7 +3214,7 @@ Tempo: 130
   </div>
 
   <!-- Edit ⇄ Chart (screens under 1000px). The chart opens first; Edit shows the
-       song details and the chart text. Both stay in the DOM — this only hides. -->
+       chart text (song details stay as chips above the chart). Both stay in the DOM — this only hides. -->
   <div class="viewSwitch" role="tablist" aria-label="Show the chart or its text">
     <button type="button" role="tab" data-view="chart" aria-selected="true">Chart</button>
     <button type="button" role="tab" data-view="edit" aria-selected="false">Edit</button>
@@ -3259,6 +3227,9 @@ Tempo: 130
     </div>
 
     <div class="previewWrap">
+      <!-- Song details as chips (UI redesign Phase 3). Tap one to edit it; the
+           edit rewrites that header line in the chart text (songDetails.js). -->
+      <div class="songChips" id="songChips" role="group" aria-label="Song details"></div>
       <div id="preview" class="sheet">
         <div style="color:#666; font-size:14px; text-align:center; padding: 40px 10px;">
           Import a file or paste CSMPN to preview.
@@ -3381,6 +3352,7 @@ Tempo: 130
 <script src="realBook.js"></script>
 <script src="performanceLyrics.js"></script>
 <script src="handoffParts.js"></script>
+<script src="songDetails.js"></script>
 <script>
 /* =========================================================
    Core constants / helpers
@@ -3400,14 +3372,12 @@ if (window.pdfjsLib && pdfjsLib.GlobalWorkerOptions) {
   }
 }
 
-const hdr = {
-  title: document.getElementById('hdrTitle'),
-  composer: document.getElementById('hdrComposer'),
-  key: document.getElementById('hdrKey'),
-  time: document.getElementById('hdrTime'),
-  tempo: document.getElementById('hdrTempo'),
-  style: document.getElementById('hdrStyle'),
-};
+// Song details live in the chart text's header lines (single source of truth —
+// UI redesign Phase 3). Read them here; the chips above the chart write them
+// back through SongDetails.setSongDetail (songDetails.js).
+function songDetails(){
+  return window.SongDetails.readSongDetails(sourceEl.value);
+}
 
 let currentTranspose = 0;
 let notationPreference = 'sharp';
@@ -4778,7 +4748,7 @@ document.getElementById('btnAdvanced').addEventListener('click', function(){
    Stage membership lives on the DOM as data-stage-item, so nothing moves and
    every id/listener/test keeps working; ui.css hides what does not belong to
    the active stage. An element WITHOUT the attribute is chrome and is always
-   visible (header fields, the chart itself, Settings, modals).
+   visible (the chart itself, Settings, modals).
 ========================================================= */
 // Internal ids; the user sees the family names Open · Chart · Perform · Library.
 const STAGES = ['capture', 'prepare', 'perform', 'library'];
@@ -4825,8 +4795,8 @@ function applyView(view){
 }
 document.querySelectorAll('.viewSwitch button').forEach(function(b){
   b.addEventListener('click', function(){
-    // Keep the switch under the finger: Edit adds the song details above it,
-    // and iOS Safari has no scroll anchoring to compensate.
+    // Keep the switch under the finger when the content above it changes
+    // height; iOS Safari has no scroll anchoring to compensate.
     var sw = b.parentNode, before = sw.getBoundingClientRect().top;
     applyView(b.dataset.view);
     var shift = sw.getBoundingClientRect().top - before;
@@ -5015,56 +4985,11 @@ _syncStrumPatternVis();
 /* extractHeaderFromText — see importPipeline.js */
 
 
-function applyHeaderToText(){
-  const lines = sourceEl.value.split(/\r?\n/);
-  const meta = {
-    Title: hdr.title.value.trim(),
-    Composer: hdr.composer.value.trim(),
-    Key: hdr.key.value.trim(),
-    Time: hdr.time.value.trim(),
-    Tempo: hdr.tempo.value.trim(),
-    Style: hdr.style.value.trim(),
-  };
-
-  // remove existing meta lines
-  const keep = [];
-  for (const line of lines){
-    if (/^(Title|Composer|Artist|Key|Time|Tempo|Style)\s*:/i.test(line.trim())) continue;
-    keep.push(line);
-  }
-
-  const metaLines = [];
-  if (meta.Title) metaLines.push(`Title: ${meta.Title}`);
-  if (meta.Composer) metaLines.push(`Composer: ${meta.Composer}`);
-  if (meta.Style) metaLines.push(`Style: ${meta.Style}`);
-  if (meta.Tempo) metaLines.push(`Tempo: ${meta.Tempo}`);
-  if (meta.Time) metaLines.push(`Time: ${meta.Time}`);
-  if (meta.Key) metaLines.push(`Key: ${meta.Key}`);
-
-  // ensure a blank line after headers if content exists
-  const body = keep.join('\n').trimStart();
-  const combined = metaLines.join('\n') + (metaLines.length ? '\n\n' : '') + body;
-
-  sourceEl.value = combined.replace(/\n{3,}/g,'\n\n');
-}
-
-// readHeaderInputs: read current values from the header form fields.
+// readHeaderInputs: the song details as read from the chart text (kept for
+// importPipeline.js and any caller written against the old header form).
 function readHeaderInputs(){
-  return {
-    title: hdr.title.value.trim(),
-    composer: hdr.composer.value.trim(),
-    key: hdr.key.value.trim(),
-    time: hdr.time.value.trim(),
-    tempo: hdr.tempo.value.trim(),
-    style: hdr.style.value.trim(),
-  };
-}
-
-for (const k of Object.keys(hdr)){
-  hdr[k].addEventListener('input', () => {
-    applyHeaderToText();
-    updatePreview();
-  });
+  const d = songDetails();
+  return { title: d.title, composer: d.composer, key: d.key, time: d.time, tempo: d.tempo, style: d.style };
 }
 
 const _debouncedPreview = debounce(() => {
@@ -5073,6 +4998,95 @@ const _debouncedPreview = debounce(() => {
 }, 150);
 
 sourceEl.addEventListener('input', _debouncedPreview);
+
+// Song-detail chips (UI redesign Phase 3). The chart text is the single source
+// of truth: the chips render from its header lines, and an edit rewrites one
+// line through SongDetails.setSongDetail, then fires the same 'input' event
+// typing does (preview, draft save, mini player and Play all follow).
+(function(){
+  const box = document.getElementById('songChips');
+  if (!box || !window.SongDetails) return;
+  const SD = window.SongDetails;
+  const WORDS = { title: 1, composer: 1, style: 1 };
+  let editing = null;
+  let queued = false;
+
+  function render(){
+    queued = false;
+    if (editing) return; // never replace the field the user is typing in
+    box.innerHTML = SD.songDetailChips(songDetails()).map(function(c){
+      const cls = 'songChip' + (c.empty ? ' isEmpty' : '') + (c.id === 'title' ? ' isTitle' : '');
+      const label = c.empty ? '+ ' + c.label : c.label;
+      const body = (c.empty || c.id !== 'title' ? '<span class="songChipLabel">' + escapeHtml(label) + '</span>' : '') +
+        (c.empty ? '' : '<span class="songChipValue">' + escapeHtml(c.value) + '</span>');
+      return '<button type="button" class="' + cls + '" data-field="' + c.id + '" aria-label="' + escapeHtml(c.aria) + '">' + body + '</button>';
+    }).join('');
+  }
+  function queue(){
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(render);
+  }
+
+  function start(field){
+    const btn = box.querySelector('button[data-field="' + field + '"]');
+    const f = SD.FIELDS.find(function(x){ return x.id === field; });
+    if (!btn || !f) return;
+    editing = field;
+    const wrap = document.createElement('span');
+    wrap.className = 'songChip isEditing' + (field === 'title' ? ' isTitle' : '');
+    const label = document.createElement('label');
+    label.className = 'songChipLabel';
+    label.htmlFor = 'songChipInput';
+    label.textContent = f.label;
+    const input = document.createElement('input');
+    input.id = 'songChipInput';
+    input.type = 'text';
+    input.value = songDetails()[field] || '';
+    input.placeholder = f.placeholder;
+    input.setAttribute('enterkeyhint', 'done');
+    input.setAttribute('autocomplete', 'off');
+    input.setAttribute('autocapitalize', WORDS[field] ? 'words' : 'off');
+    input.spellcheck = !!WORDS[field];
+    if (field === 'tempo') input.inputMode = 'numeric';
+    wrap.append(label, input);
+    btn.replaceWith(wrap);
+    input.focus();
+    input.select();
+
+    let done = false;
+    function finish(save, refocus){
+      if (done) return;
+      done = true;
+      editing = null;
+      if (save){
+        const next = SD.setSongDetail(sourceEl.value, field, input.value);
+        if (next !== sourceEl.value){
+          sourceEl.value = next;
+          sourceEl.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+      }
+      render();
+      if (refocus){
+        const again = box.querySelector('button[data-field="' + field + '"]');
+        if (again) again.focus();
+      }
+    }
+    input.addEventListener('keydown', function(e){
+      if (e.key === 'Enter'){ e.preventDefault(); finish(true, true); }
+      else if (e.key === 'Escape'){ e.preventDefault(); finish(false, true); }
+    });
+    input.addEventListener('blur', function(){ finish(true, false); });
+  }
+
+  box.addEventListener('click', function(e){
+    const b = e.target.closest('button[data-field]');
+    if (b) start(b.dataset.field);
+  });
+  new MutationObserver(queue).observe(previewEl, { childList: true });
+  sourceEl.addEventListener('input', queue);
+  render();
+})();
 
 /* =========================================================
    CSMPN parsing
@@ -5857,7 +5871,7 @@ document.getElementById('btnDownloadPdf').addEventListener('click', async () => 
         if (i > 0) pdf.addPage([paginated.width, paginated.height], 'portrait');
         pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, paginated.width, paginated.height);
       }
-      const filename = safeFilename(hdr.title.value?.trim() || 'chart') + '.pdf';
+      const filename = safeFilename(songDetails().title || 'chart') + '.pdf';
       const blob = pdf.output('blob');
       const file = new File([blob], filename, { type: 'application/pdf' });
       const shared = await tryShareFile(file);
@@ -5932,7 +5946,7 @@ document.getElementById('btnDownloadPdf').addEventListener('click', async () => 
       }
     }
 
-    const filename = safeFilename(hdr.title.value?.trim() || 'chart') + '.pdf';
+    const filename = safeFilename(songDetails().title || 'chart') + '.pdf';
     const blob = pdf.output('blob');
     const file = new File([blob], filename, { type: 'application/pdf' });
     const shared = await tryShareFile(file);
@@ -5950,7 +5964,7 @@ document.getElementById('btnPng').addEventListener('click', async () => {
   try{
     document.body.classList.add('exporting');
     setStatus('Rendering PNG...');
-    const filename = safeFilename(hdr.title.value?.trim() || 'chordsheet') + '.png';
+    const filename = safeFilename(songDetails().title || 'chordsheet') + '.png';
 
     // Slash-Rhythm View: rasterize the continuous (unpaginated) SVG directly —
     // byte-identical geometry to the pre-pagination export, independent of how
@@ -6050,7 +6064,7 @@ function exportToChordPro(text){
 document.getElementById('btnExportChordPro').addEventListener('click', () => {
   try {
     const chordPro = exportToChordPro(sourceEl.value);
-    const filename = safeFilename(hdr.title.value?.trim() || 'chart') + '.chopro';
+    const filename = safeFilename(songDetails().title || 'chart') + '.chopro';
     const blob = new Blob([chordPro], { type: 'text/plain;charset=utf-8' });
     downloadBlob(blob, filename);
     setStatus('Exported as ChordPro (.chopro).');
@@ -6067,7 +6081,7 @@ document.getElementById('btnExportFakeBook').addEventListener('click', () => {
     }
     const pure = toPureFakeBook(sourceEl.value || '');
     if (!pure.trim()) { setStatus('Nothing to export — the chart is empty.', 'warning'); return; }
-    const filename = safeFilename(hdr.title.value?.trim() || 'chart') + '.csmpn';
+    const filename = safeFilename(songDetails().title || 'chart') + '.csmpn';
     downloadBlob(new Blob([pure], { type: 'text/plain;charset=utf-8' }), filename);
     setStatus('Exported a pure fake book chart (.csmpn) — chords and bars only.');
   } catch(e) {
@@ -6088,7 +6102,7 @@ document.getElementById('btnExportMusicXml').addEventListener('click', () => {
       return;
     }
     // .xml + text/xml so iOS Safari opens it in notation apps (MusicXML is XML).
-    const filename = safeFilename(hdr.title.value?.trim() || 'chart') + '.xml';
+    const filename = safeFilename(songDetails().title || 'chart') + '.xml';
     const blob = new Blob([xml], { type: 'text/xml;charset=utf-8' });
     downloadBlob(blob, filename);
     setStatus('Exported as MusicXML (.xml).');
@@ -6224,7 +6238,7 @@ document.getElementById('btnExportMusicXml').addEventListener('click', () => {
     const source = (document.querySelector('input[name=brassSource]:checked') || {}).value || 'chart';
     const mode = (document.querySelector('input[name=brassMode]:checked') || {}).value || 'parts';
     const fmt = (document.querySelector('input[name=brassFormat]:checked') || {}).value || 'musicxml';
-    const title = (hdr.title.value || '').trim() || 'chart';
+    const title = songDetails().title || 'chart';
 
     // For MusicXML output, we need MusicXML input; ABC output needs ABC input.
     // Convert the chart to the requested format if the source is 'chart'; if the
@@ -6250,7 +6264,7 @@ document.getElementById('btnExportMusicXml').addEventListener('click', () => {
         const out = window.BrassTranspose.buildBrassMusicXml(sourceText, ids, {
           mode: mode,
           title: title,
-          composer: (hdr.composer && hdr.composer.value || '').trim() || '',
+          composer: songDetails().composer || '',
         });
         if (mode === 'score'){
           resultsEl.appendChild(makeCard('Full brass section score', out.filename, 'text/xml', out.score));
@@ -6292,7 +6306,7 @@ document.getElementById('btnExportSvg').addEventListener('click', () => {
     return;
   }
   try {
-    const filename = safeFilename(hdr.title.value?.trim() || 'chart') + '.svg';
+    const filename = safeFilename(songDetails().title || 'chart') + '.svg';
     const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
     downloadBlob(blob, filename);
     setStatus('Exported as SVG (.svg).');

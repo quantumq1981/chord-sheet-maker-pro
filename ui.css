@@ -261,10 +261,106 @@ body.has-stage-nav {
   font-size: 12px;
 }
 
+/* ===== Song-detail chips (UI redesign phase 3) =========================== *
+ * Title · Composer · Key · Time · Tempo · Style above the chart. They read the
+ * chart text's header lines and an edit writes one line back (songDetails.js),
+ * so there is no second copy of these values. Screen-only.                  */
+.songChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.songChip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.songChipLabel {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.songChipValue {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.songChip.isTitle .songChipValue {
+  font-size: 15px;
+}
+
+.songChip.isEmpty {
+  border-style: dashed;
+  background: transparent;
+}
+
+.songChip.isEmpty .songChipLabel {
+  font-weight: 500;
+}
+
+.songChip:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.songChip.isEditing {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--stamp-tint, rgba(184, 53, 15, 0.15));
+  cursor: auto;
+}
+
+/* 16px keeps iOS Safari from zooming the page when the field takes focus. */
+.songChip input {
+  width: 9em;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.songChip.isTitle input {
+  width: 14em;
+}
+
+@media (pointer: coarse) {
+  .songChip {
+    min-height: var(--ui-touch);
+  }
+}
+
+body.exporting .songChips {
+  display: none !important;
+}
+
 /* ===== Chart first on screens under 1000px (UI redesign phase 2) ========== *
  * Below the rail breakpoint the chart text and the chart no longer stack:
  * an Edit ⇄ Chart switch shows one at a time and opens on Chart. Chart view
- * also hides the song-details form (Edit shows it). Transpose and Play move
+ * shows the song-detail chips above the chart. Transpose and Play move
  * into a mini player above the bottom bar. All rules here only hide, except
  * the two new controls, which are hidden by default and shown here.        */
 .viewSwitch,
@@ -318,16 +414,35 @@ body.has-stage-nav {
   }
 
   /* Stays reachable while scrolling a long chart text (iOS Safari has no
-     scroll anchoring, so the song-details form can push it off screen). */
+     scroll anchoring, so a long chart text can push it off screen). */
   .viewSwitch {
     position: sticky;
     top: env(safe-area-inset-top, 0px);
     z-index: 5;
   }
 
-  body[data-stage='prepare'][data-view='chart'] .card.editorCard,
-  body[data-stage='prepare'][data-view='chart'] .topbar .row {
+  body[data-stage='prepare'][data-view='chart'] .card.editorCard {
     display: none !important;
+  }
+
+  /* One row of chips that scrolls sideways, so the chart starts high. */
+  .songChips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    margin-left: -4px;
+    margin-right: -4px;
+    padding: 0 4px 2px;
+  }
+
+  .songChips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .songChip {
+    flex: none;
+    max-width: 80vw;
   }
 
   /* Never hide the chart while it is being captured for PDF/PNG. */
@@ -642,7 +757,8 @@ body.exporting #miniPlayer {
 
   /* …but the mini player is a screen control: the id outranks the rule above. */
   body[data-stage] #miniPlayer,
-  .viewSwitch {
+  .viewSwitch,
+  .songChips {
     display: none !important;
   }
 }

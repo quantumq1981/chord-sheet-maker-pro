@@ -54,6 +54,7 @@ var PRECACHE = [
   './stageSheets.js',
   './performanceLyrics.js',
   './handoffParts.js',
+  './songDetails.js',
   './audioCapture.js',
   './abcSuite.js',
   './midiImport.js',

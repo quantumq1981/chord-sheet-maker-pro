@@ -395,7 +395,7 @@ test('the mini player and the switch never print', () => {
   assert.ok(print.includes('#miniPlayer'), 'the id outranks the print revert rule');
   assert.ok(
     html.includes(
-      '#btnPrintFloat, #shareSheet, .viewSwitch, .miniPlayer { display:none !important; }'
+      '#btnPrintFloat, #shareSheet, .viewSwitch, .miniPlayer, .songChips { display:none !important; }'
     )
   );
 });
@@ -486,4 +486,59 @@ test('the floating button opens the Share sheet and follows the Share button', (
     html,
     /id="btnPrintFloat" data-stage-item="perform" title="Share" aria-label="Share"/
   );
+});
+
+// ── Song details as chips (Phase 3) ─────────────────────────────────────────
+
+test('the song-details form is gone: the chart text is the only copy', () => {
+  assert.doesNotMatch(
+    html,
+    /id="hdr(Title|Composer|Key|Time|Tempo|Style)"/,
+    'no header form inputs'
+  );
+  assert.doesNotMatch(
+    html,
+    /\bhdr\.(title|composer|key|time|tempo|style)\b/,
+    'no reader of the old form'
+  );
+  assert.doesNotMatch(html, /function applyHeaderToText/, 'no form → text mirror');
+  const pipe = read('importPipeline.js');
+  assert.doesNotMatch(pipe, /getElementById\('hdr/, 'importPipeline writes no form fields');
+  assert.doesNotMatch(
+    pipe,
+    /readHeaderInputs\(\)/,
+    'importPipeline must use extractHeaderFromText’s return value: readHeaderInputs reads the previous chart'
+  );
+});
+
+test('song-detail chips sit above the chart and load before the app script', () => {
+  const chipsAt = html.indexOf('id="songChips"');
+  const previewAt = html.indexOf('id="preview"');
+  const wrapAt = html.indexOf('class="previewWrap"');
+  assert.ok(chipsAt > wrapAt && chipsAt < previewAt, 'chips inside .previewWrap, before #preview');
+  const modAt = html.indexOf('<script src="songDetails.js"></script>');
+  const scriptAt = html.search(/<script>\s*\n\/\* =+\s*\n\s*Core constants/);
+  assert.ok(modAt > 0 && modAt < scriptAt, 'songDetails.js loads before the inline script');
+  assert.match(
+    html,
+    /SD\.setSongDetail\(sourceEl\.value, field, input\.value\)/,
+    'an edit writes the chart text'
+  );
+  assert.match(
+    html,
+    /dispatchEvent\(new Event\('input'/,
+    'an edit fires the same input event as typing'
+  );
+});
+
+test('song-detail chips are screen-only and shipped', () => {
+  const printBlock = css.slice(css.indexOf('@media print'));
+  assert.match(printBlock, /\.songChips\s*\{/, 'hidden in print');
+  assert.match(
+    css,
+    /body\.exporting \.songChips\s*\{\s*display:\s*none !important/,
+    'hidden during PDF/PNG capture'
+  );
+  assert.match(read('sw.js'), /'\.\/songDetails\.js'/, 'precached for offline');
+  assert.match(ci, /songDetails\.js/, 'checked + copied by CI');
 });

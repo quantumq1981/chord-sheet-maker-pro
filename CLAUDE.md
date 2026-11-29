@@ -28,11 +28,12 @@ The family is **recognize → normalize → finish**:
 **Full handoff: `docs/UI-REDESIGN-HANDOFF.md` → "Start here".** As of 2026-11-29 (end of session):
 - **Merged:** quick fixes (#387), **Phase 2** chart-first phone/iPad + four places Open · Chart · Perform ·
   Library (#388), simulator fixes (#389), **Phase 4** one Share sheet (#390).
-- **Next:** Phase 3 (song details as chips — ready to start) → Phase 5 (Tools menu; retire Advanced and
-  the PIN, both already approved by the owner; confirm the Tools grouping) → Phase 6 (polish, toasts) →
-  Phase 7 (chord sheet).
-- **Pending on a real iPhone/iPad:** print / save as PDF from the Share sheet; 44 px targets.
-- Gates now: **985 + 486**. Family rules: `docs/FAMILY-DESIGN.md` (same file in all three repos).
+- **Built (branch `claude/keen-hopper-wwytmq`):** **Phase 3** song details as chips (`songDetails.js`).
+- **Next:** Phase 5 (Tools menu; retire Advanced and the PIN, both already approved by the owner; confirm
+  the Tools grouping) → Phase 6 (polish, toasts) → Phase 7 (chord sheet).
+- **Pending on a real iPhone/iPad:** print / save as PDF from the Share sheet; chip editing (Done/blur
+  saves, no zoom); 44 px targets.
+- Gates now: **1003 + 486**. Family rules: `docs/FAMILY-DESIGN.md` (same file in all three repos).
 
 ---
 
@@ -96,6 +97,7 @@ The family is **recognize → normalize → finish**:
 | `index.html` | Legacy monolith — fake-book shell, event wiring, slash notation IIFE, self-tests |
 | `settings.js` | Fake Book Settings state: `fbSettings`, font maps, `applyFBSettings`, `setStatus`, `filterLyricsLines` |
 | `renderer.js` | CSMPN HTML renderer: `renderDoc`, `updatePreview`, VexFlow notation helpers |
+| `songDetails.js` | Song details (Title/Composer/Key/Time/Tempo/Style) read from + written to the chart text's header lines (`window.SongDetails`, pure) — the chips above the chart |
 | `importPipeline.js` | All format importers: `SongModel`, `extractHeaderFromText`, `importUGText`, `importChordPro`, `importMusicXML`, `importIRealPro`, `importUGProPDF`, etc. |
 | `chordSlashMLRenderer.js` | Browser IIFE bundle: ChordSlashML parser + SVG renderer + LilyPond + MusicXML + CSMPN transpiler; exposes `window.csml` |
 | `app.html` + `src/` | React app — importers, OSMD notation, chord chart view |
@@ -2717,3 +2719,14 @@ Plan + details: `docs/UI-REDESIGN-HANDOFF.md` Phase 4; row order is the family's
 - `#btnPrintFloat` is the floating Share button. Print CSS hides `#shareSheet`.
 - Gates: 985 + 486. Chromium 390 / 820 / 1366 px. **iOS Safari device check pending** (dialog + print from it).
 
+## UI redesign Phase 3 — song details as chips (2026-11-29)
+Plan + details: `docs/UI-REDESIGN-HANDOFF.md` Phase 3.
+- The header form (`#hdrTitle` …), the `hdr` map and `applyHeaderToText` are gone: **the chart text is the
+  only copy of the song details.** `#songChips` (above `#preview`) renders from it; a chip edit rewrites
+  one header line via `SongDetails.setSongDetail` and fires the textarea's `input` event.
+- Read song details with `songDetails()` (index.html) / `SongDetails.readSongDetails(text)`, never from a
+  DOM field. `extractHeaderFromText(text, false)` stays the sanitiser for importer metadata (use its return
+  value — `readHeaderInputs()` reads the CURRENT chart text).
+- Guards: `tests/songDetails.test.mjs` (line rules, first-line titles, injection, round trip, parseCSMPN)
+  and `tests/uiShell.test.mjs` (no form/readers left, placement, print/export hiding, shipped).
+- Gates: 1003 + 486. Chromium 390 / 820 / 1366 px. **iOS Safari device check pending.**

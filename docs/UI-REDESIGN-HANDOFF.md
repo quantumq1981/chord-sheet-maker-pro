@@ -1,6 +1,6 @@
 # UI Redesign — Handoff
 
-> Status as of **2026-11-29 (end of session)**. Target devices: **iPad and iPhone first**
+> Status as of **2026-11-29 (end of session, Phase 3 built)**. Target devices: **iPad and iPhone first**
 > (iOS Safari), desktop second. Primary track is `index.html` (see `CLAUDE.md` →
 > Architectural Principles).
 
@@ -8,16 +8,16 @@
 
 **Done and merged to `main`:** quick fixes (PR #387) · **Phase 2** chart-first layout +
 four places Open · Chart · Perform · Library (PR #388) · simulator fixes (PR #389) ·
-**Phase 4** Share sheet (PR #390). Details of each are in §3 below.
+**Phase 4** Share sheet (PR #390). **Built on branch `claude/keen-hopper-wwytmq`:** **Phase 3**
+song details as chips (see §3). Details of each are in §3 below.
 
 **Next, in this order:**
-1. **Phase 3 — song details as chips** (§3). Ready to start; no owner decision needed.
-2. **Phase 5 — Tools menu, retire Advanced + the PIN** (§3). The owner has already decided
+1. **Phase 5 — Tools menu, retire Advanced + the PIN** (§3). The owner has already decided
    to drop the PIN and to keep the four places; confirm the Tools grouping with them
    before deleting the Advanced disclosure.
-3. **Phase 6 — polish** (tiers, paper sheet, Stage theme, toasts instead of
+2. **Phase 6 — polish** (tiers, paper sheet, Stage theme, toasts instead of
    `confirm()`/`prompt()`, icon set).
-4. **Phase 7 — chord sheet** (re-vendor `recognitionEngine.mjs` first).
+3. **Phase 7 — chord sheet** (re-vendor `recognitionEngine.mjs` first).
 
 **Before any UI change, read `docs/FAMILY-DESIGN.md`** (identical in all three repos) and
 check the change against Tab Translator Pro and Chord Sheet Maker. Family names: Open,
@@ -25,6 +25,8 @@ Chart, Edit, Perform, Library, **Share** (never "Export"), **Chart settings**, c
 toasts with Undo.
 
 **Pending real-device checks (iPhone + iPad Safari) — nobody has done these yet:**
+- Song-detail chips: tap a chip, type, tap Done on the iOS keyboard (Enter) or tap away
+  (blur) — both must save; the field must not zoom the page (it is 16 px for that reason).
 - Share sheet: print / save as PDF from the sheet (each row clicks its export inside the
   same tap; only real Safari can confirm print + clipboard still work).
 - Print-to-PDF of a chart in general, and the Real Book "Fit on one page" path.
@@ -40,7 +42,7 @@ show the print dialog.
 
 **Every PR:** branch from `origin/main`, run all four gates
 (`npm run lint && npm run format:check && npm run build && npm run test:all`, currently
-**985 + 486**), render at 390×844 / 820×1180 / 1366×900 with Playwright, add guards to
+**1003 + 486**), render at 390×844 / 820×1180 / 1366×900 with Playwright, add guards to
 `tests/uiShell.test.mjs`, update this file + `CLAUDE.md`.
 
 **Patterns to reuse (don't reinvent):**
@@ -155,24 +157,40 @@ Artboards 3, 4a; family layout on https://claude.ai/artifact/V6cspD2hdxLg4nRr7UE
 - Not done here: Tools behind ⋯ (Phase 5), song-detail chips (Phase 3), toast on arrival
   (Phase 6). **iOS Safari device check pending.**
 
-### Phase 3 — Remove the duplicate song-details form
+### Phase 3 — Song details as chips ✅ built (2026-11-29, branch `claude/keen-hopper-wwytmq`)
 Artboard 2 (chips above the chart).
-- [ ] Replace the `#hdrTitle/Composer/Key/Time/Tempo/Style` form with **tappable
-  chips** above the chart. Tapping a chip edits that field, and the edit writes
-  straight to the header line in the chart text. The chart text becomes the single
-  source of truth.
-- [ ] ⚠ **The `hdr` object is used outside the UI.** Find every reader with
-  `grep -n "hdr\." index.html importPipeline.js renderer.js` (2026-11-29: ~25 uses in
-  `index.html`, 6 in `importPipeline.js`, 3 in `renderer.js`). They include:
-  - the header fill on import (`importPipeline.js`);
-  - `applyHeaderToText()` / `readHeaderInputs()` (`index.html`);
-  - export filenames (`hdr.title.value` in the PDF / ChordPro / Fake book / MusicXML
-    downloads, which the Share sheet now triggers).
-- [ ] On phones the form already hides in Chart view and shows in Edit (Phase 2), where it
-  pushes the Chart/Edit switch down; the chips remove that problem too.
-
-  Replace these with a parsed-header read (`parseCSMPN(sourceEl.value)`), and put
-  the chip ↔ header-line sync in a pure, tested module.
+- [x] The `#hdrTitle/Composer/Key/Time/Tempo/Style` form, the `hdr` map and its two-way
+  mirror (`applyHeaderToText` + the per-field listeners) are gone. **The chart text is the
+  only copy.** `#songChips` (first child of `.previewWrap`, above `#preview`) shows
+  Title · Composer · Key · Time · Tempo · Style; an empty field is a dashed "+ Key" chip.
+- [x] **`songDetails.js`** (`window.SongDetails`, pure, `tests/songDetails.test.mjs`):
+  `readSongDetails(text)` and `setSongDetail(text, field, value)`. An edit changes exactly
+  one line: in place (an `Artist:` line keeps its label); a cleared field's line is removed;
+  a new line goes inside the header block in the order Title · Composer · Style · Tempo ·
+  Time · Key; a title read from the first line (no `Title:` line) is replaced by a `Title:`
+  line, and header lines typed under such a title are part of the header block (a browser
+  run caught this case). Line breaks in a value are flattened, so a chip can't inject lines.
+  `Tempo Map:` is never read as the tempo. Every other line is left as it was.
+- [x] Readers moved to the text: `songDetails()` (index.html) feeds the export filenames
+  (PDF / PNG / ChordPro / CSMPN / MusicXML / SVG) and Brass; `readHeaderInputs()` stays as a
+  thin wrapper over it. **`importPipeline.js` PDF import** used the form as a sanitiser
+  (`extractHeaderFromText(hdrText, true)` then `readHeaderInputs()`); with no form that
+  would read the PREVIOUS chart, so it now uses `extractHeaderFromText(hdrText, false)`'s
+  return value. `extractHeaderFromText` no longer writes DOM fields (the param stays).
+- [x] Glue: a chip tap swaps in an `<input>` (16 px — no iOS zoom; `enterkeyhint="done"`;
+  numeric keypad for Tempo). Enter / blur save, Escape cancels, focus returns to the chip.
+  A save sets `sourceEl.value` and fires the same `input` event as typing (preview, draft
+  save, mini player key, Play stop all follow). Chips re-render from a `MutationObserver` on
+  `#preview` (the mini player's pattern) and never while a field is being edited.
+- [x] Phone/iPad (< 1000 px): one sideways-scrolling row; 44 px under `pointer: coarse`.
+  Hidden in print (`ui.css` print block + index.html print list) and during `body.exporting`.
+  The dead `.row` CSS (4 rules) is removed. Shipped in `sw.js` PRECACHE + CI check/copy lists.
+- Measured (headless Chromium, Amazing Grace test chart): no console errors, no horizontal
+  overflow at 390 / 820 / 1366 px; the chip row costs ~56 px above the chart on a phone
+  (first chart row ≈ 520 px at 390×844 with a 4-line header). A ChordPro download from the
+  Share sheet is named from the chip-set title (`Blue Sky.chopro`).
+- Not done: Undo for a chip edit (Phase 6 toasts); Key chip as a picker (plain text now).
+  **iOS Safari device check pending.**
 
 ### Phase 4 — One Share sheet (family name; was "Export") ✅ built (2026-11-29)
 Artboard 4b. One **Share** button (Chart and Perform places, brand primary) opens a native
@@ -247,15 +265,15 @@ nothing under `@media print`.
 - [ ] **Toasts instead of blocking dialogs:** `grep -n "confirm(\|prompt(" index.html`
   (2026-11-29: `prompt` in Load, `confirm` in setlist remove / Clear All, plus the Real Book
   layout confirm). Use a toast with **Undo** for destructive actions (family rule).
-- [ ] Small: the setlist panel's ✕ close is below 44 px; Edit view shows the song-details
-  form above the "Chart" heading (goes away with Phase 3).
+- [ ] Small: the setlist panel's ✕ close is below 44 px. (The Edit-view song-details form
+  is gone with Phase 3.)
 
 ---
 
 ## 4. Known open items / checks
 - **iOS Safari device checks** — see "Start here" above.
-- **`docs/FAMILY-DESIGN.md` §5** (order of work) has no ✅ marks yet for Pro's steps 2 and 4.
-  It must stay identical in all three repos, so tick them in all three in one session.
+- **`docs/FAMILY-DESIGN.md` §5:** Pro's steps 2, 4 and 3 are ticked ✅ 2026-11-29 in all three
+  repos (same session, files identical). Tick 5–7 the same way.
 - **Real Book:** its existing phone scale (×0.66) and tablet scale (×0.85) now match
   the standard chart. Check that Real Book print-fit (`realBook.js`
   `printWithAutoFit`) is unaffected. It writes `--fb-font-scale` on `<html>`, and
