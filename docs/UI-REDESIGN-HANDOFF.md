@@ -123,18 +123,20 @@ Artboard 2 (chips above the chart).
   Replace these with a parsed-header read (`parseCSMPN(sourceEl.value)`), and put
   the chip ↔ header-line sync in a pure, tested module.
 
-### Phase 4 — One Share sheet (family name; was "Export") ⬅ next
-Artboard 4b.
-- [ ] Merge 8 buttons into one **Export** button that opens a sheet:
-  - main action: Print / Save as PDF, with a "Fit on one page" toggle (`printFit`);
-  - quick options: PDF file · Image · Copy text;
-  - "For other apps": Fake Book · MusicXML · ChordPro · SVG;
-  - Add to setlist.
-- [ ] Reuse the existing handlers (`btnPrint`, `btnDownloadPdf`, `btnPng`, `btnCopy`,
-  `btnExportFakeBook`, `btnExportMusicXml`, `btnExportChordPro`, `btnExportSvg`).
-  Change the trigger only, not the logic.
-- [ ] Decide what happens to the floating `#btnPrintFloat`. It probably becomes the
-  Export sheet's trigger on phone.
+### Phase 4 — One Share sheet (family name; was "Export") ✅ built (2026-11-29)
+Artboard 4b. One **Share** button (Chart and Perform places, brand primary) opens a native
+`<dialog id="shareSheet">`: bottom sheet under 1000 px, centred panel above.
+- Row order = Tab Translator's (`docs/FAMILY-DESIGN.md` §3): **Print or save as PDF** with a
+  **Fit on one page** toggle (writes `fbSettings.printFit`, synced with Chart settings) →
+  Quick: PDF file · Image (PNG) · Copy text · Add to a setlist → For notation apps: MusicXML ·
+  Fake book → As text: ChordPro → Advanced (folded): SVG.
+- **Handlers unchanged.** The old buttons live in a hidden `.shareTargets` holder with the
+  same ids; each row (`data-share="<id>"`) closes the sheet and clicks its button in the same
+  tap (iOS needs that for print and clipboard). ChordPro, MusicXML and SVG left Advanced.
+- `#btnPrintFloat` is now the floating **Share** button (follows `#btnShare`, opens the sheet).
+- Brass Section stays a Perform tool (it is a generator, not an export).
+- Guards: `tests/uiShell.test.mjs` (order, groups, every row drives an existing handler,
+  close-then-click, float). Checked in Chromium at 390 / 820 / 1366 px.
 
 ### Phase 5 — Tools menu replaces stages + Advanced
 Artboard 4c. **This is a structural decision: confirm it with the owner first.**

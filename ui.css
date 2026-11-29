@@ -78,7 +78,9 @@ body[data-stage='library'] [data-stage-item]:not([data-stage-item~='library']) {
   justify-content: center;
   gap: 2px;
   padding: 6px 4px;
-  transition: color 0.12s ease, background 0.12s ease;
+  transition:
+    color 0.12s ease,
+    background 0.12s ease;
 }
 
 .stageNav button:hover {
@@ -429,6 +431,194 @@ body.has-stage-nav {
 body.exporting .viewSwitch,
 body.exporting #miniPlayer {
   display: none !important;
+}
+
+/* ===== Share sheet (UI redesign phase 4) ================================== *
+ * One sheet for every way out, in the family row order (FAMILY-DESIGN.md §3).
+ * A centred panel on wide screens, a bottom sheet on phone and iPad portrait.
+ * The <dialog> has no padding so a tap on the backdrop is a tap on it.        */
+.shareSheet {
+  width: min(440px, calc(100% - 32px));
+  max-height: min(86vh, 720px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 12px 40px rgba(32, 32, 28, 0.25);
+}
+
+.shareSheet::backdrop {
+  background: rgba(32, 32, 28, 0.45);
+}
+
+.shareBody {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 16px 16px;
+}
+
+.shareHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.shareHead h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.shareClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--ui-touch);
+  min-height: var(--ui-touch);
+  margin-right: -10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.shareRow {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.shareRowName {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.shareRowHint {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.shareRow.shareMain {
+  border: 0;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #fff;
+}
+
+.shareRow.shareMain .shareRowHint {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.shareFit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--ui-touch);
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+.shareFit input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+.shareGroup {
+  margin-top: 6px;
+}
+
+.shareGroup h3,
+.shareAdvanced summary {
+  margin: 0 0 2px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.shareAdvanced summary {
+  min-height: var(--ui-touch);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+  cursor: pointer;
+}
+
+/* The native marker disappears with display:flex (and differs in Safari), so
+   draw one chevron for every browser. */
+.shareAdvanced summary::-webkit-details-marker {
+  display: none;
+}
+
+.shareAdvanced summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.shareAdvanced[open] summary::before {
+  transform: rotate(45deg);
+}
+
+.shareRow:focus-visible,
+.shareClose:focus-visible,
+.shareAdvanced summary:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+@media (hover: hover) {
+  .shareRow:not(.shareMain):hover {
+    background: var(--stamp-tint);
+  }
+}
+
+@media screen and (max-width: 999px) {
+  .shareSheet {
+    width: 100%;
+    max-width: none;
+    margin: auto 0 0;
+    border-radius: 16px 16px 0 0;
+    border-bottom: 0;
+  }
+
+  .shareBody {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shareSheet[open] {
+    animation: shareIn 120ms ease-out;
+  }
+}
+
+@keyframes shareIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
 }
 
 /* ===== Print: the shell is screen-only ==================================== */
