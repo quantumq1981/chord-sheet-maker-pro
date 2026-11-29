@@ -1295,12 +1295,17 @@ body.exporting .sectionBlock{
     background:rgba(0,0,0,0.4);
     opacity:0;
     pointer-events:none;
-    transition:opacity 0.2s;
+    /* Hidden from VoiceOver and the keyboard too, not only from the eye:
+       visibility flips after the fade out and before the fade in. */
+    visibility:hidden;
+    transition:opacity 0.2s, visibility 0s linear 0.2s;
     -webkit-tap-highlight-color:transparent;
   }
   #feature-modal.visible{
     opacity:1;
     pointer-events:auto;
+    visibility:visible;
+    transition:opacity 0.2s, visibility 0s;
   }
   #feature-modal .modal-content{
     background:#fff;
@@ -1384,12 +1389,17 @@ body.exporting .sectionBlock{
     background:rgba(0,0,0,0.45);
     opacity:0;
     pointer-events:none;
-    transition:opacity 0.2s;
+    /* Hidden from VoiceOver and the keyboard too, not only from the eye:
+       visibility flips after the fade out and before the fade in. */
+    visibility:hidden;
+    transition:opacity 0.2s, visibility 0s linear 0.2s;
     -webkit-tap-highlight-color:transparent;
   }
   #pin-modal.visible{
     opacity:1;
     pointer-events:auto;
+    visibility:visible;
+    transition:opacity 0.2s, visibility 0s;
   }
   #pin-modal .pin-content{
     background:#fff;
@@ -4755,7 +4765,12 @@ function loadStage(){
 }
 
 document.querySelectorAll('.stageNav button').forEach(function(b){
-  b.addEventListener('click', function(){ applyStage(b.dataset.stage); });
+  b.addEventListener('click', function(){
+    var changed = document.body.getAttribute('data-stage') !== b.dataset.stage;
+    applyStage(b.dataset.stage);
+    // A new place starts at its top, not wherever the last one was scrolled to.
+    if (changed) window.scrollTo(0, 0);
+  });
 });
 document.body.classList.add('has-stage-nav');
 applyStage(loadStage());
@@ -4770,7 +4785,14 @@ function applyView(view){
   });
 }
 document.querySelectorAll('.viewSwitch button').forEach(function(b){
-  b.addEventListener('click', function(){ applyView(b.dataset.view); });
+  b.addEventListener('click', function(){
+    // Keep the switch under the finger: Edit adds the song details above it,
+    // and iOS Safari has no scroll anchoring to compensate.
+    var sw = b.parentNode, before = sw.getBoundingClientRect().top;
+    applyView(b.dataset.view);
+    var shift = sw.getBoundingClientRect().top - before;
+    if (shift) window.scrollBy(0, shift);
+  });
 });
 applyView('chart');
 
