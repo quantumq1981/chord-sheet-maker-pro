@@ -127,6 +127,22 @@ test('header lines typed under a first-line title: new lines go below it', () =>
   );
 });
 
+test('duplicate lines: the chips read and edit the one the parser uses (the last)', () => {
+  assert.equal(read('Tempo: 100\nTempo: 120\n\nC').tempo, '120');
+  assert.equal(read('Composer: A\nArtist: B\n\nC').composer, 'B');
+  assert.equal(set('Tempo: 100\nTempo: 120\n\nC', 'tempo', '90'), 'Tempo: 90\n\nC');
+  assert.equal(
+    set('Title: X\nComposer: A\nArtist: B\n\nC', 'composer', 'Z'),
+    'Title: X\nArtist: Z\n\nC'
+  );
+  assert.equal(set('Title: X\nTempo: 100\nTempo: 120\n\nC', 'tempo', ''), 'Title: X\n\nC');
+  assert.equal(
+    set('Tempo: 100\nTempo: 120\n\nC', 'key', 'D'),
+    'Tempo: 100\nTempo: 120\nKey: D\n\nC',
+    'a new line goes after the last duplicate, not between them'
+  );
+});
+
 test('a value cannot inject a line break', () => {
   const out = set('Title: X\n\nC G', 'title', 'Evil\nKey: F#\n- Verse');
   assert.equal(out, 'Title: Evil Key: F# - Verse\n\nC G');
@@ -148,11 +164,16 @@ test('the text still parses with the app parser after an edit', () => {
   for (const f of ['utils.js', 'chordProcessing.js', 'csmpnParser.js']) {
     vm.runInContext(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), ctx);
   }
+  const parse = vm.runInContext('parseCSMPN', ctx);
   const out = set(set(CHART, 'key', 'C'), 'tempo', '100');
-  const doc = vm.runInContext('parseCSMPN', ctx)(out);
+  const doc = parse(out);
   assert.equal(doc.key, 'C');
   assert.equal(String(doc.tempo), '100');
   assert.equal(doc.title, 'Sin City Blues');
+  // With duplicate lines the chip and the parser still agree after an edit.
+  const dup = set('Tempo: 100\nTempo: 120\nComposer: A\nArtist: B\n\n| C |', 'tempo', '90');
+  assert.equal(String(parse(dup).tempo), '90');
+  assert.equal(parse(dup).composer, read(dup).composer);
 });
 
 test('chips: display order, empty state and accessible names', () => {

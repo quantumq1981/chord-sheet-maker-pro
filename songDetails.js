@@ -75,6 +75,33 @@
     return -1;
   }
 
+  /** Indexes of every line that is this field's header line. */
+  function fieldLineIndices(lines, field) {
+    var f = BY_ID[field];
+    var out = [];
+    if (!f) return out;
+    for (var i = 0; i < lines.length; i++) if (f.re.test(lines[i])) out.push(i);
+    return out;
+  }
+
+  /**
+   * The line that counts: parseCSMPN lets a later line overwrite an earlier one
+   * (two "Tempo:" lines, or "Composer:" and "Artist:"), so the chips read and
+   * edit the LAST one — what the chart and playback actually use.
+   */
+  function effectiveLineIndex(lines, field) {
+    var all = fieldLineIndices(lines, field);
+    return all.length ? all[all.length - 1] : -1;
+  }
+
+  /** Remove one line; tidy the blank line a removed header line leaves behind. */
+  function removeLine(lines, idx) {
+    lines.splice(idx, 1);
+    if (idx === 0 && lines.length && isBlank(lines[0])) lines.splice(0, 1);
+    else if (idx > 0 && isBlank(lines[idx - 1]) && idx < lines.length && isBlank(lines[idx]))
+      lines.splice(idx, 1);
+  }
+
   /** Index of the first non-blank line if it can be read as the title, else -1. */
   function firstLineTitleIndex(lines) {
     for (var i = 0; i < lines.length; i++) {
@@ -91,7 +118,7 @@
     var lines = splitLines(text);
     var out = { titleFromFirstLine: false };
     FIELDS.forEach(function (f) {
-      var i = fieldLineIndex(lines, f.id);
+      var i = effectiveLineIndex(lines, f.id);
       out[f.id] = i >= 0 ? lines[i].match(f.re)[1].trim() : '';
     });
     if (fieldLineIndex(lines, 'title') < 0) {
@@ -138,19 +165,18 @@
     if (!f) return src;
     var v = cleanValue(value);
     var lines = splitLines(src);
-    var idx = fieldLineIndex(lines, field);
+    var all = fieldLineIndices(lines, field);
 
-    if (idx >= 0) {
+    if (all.length) {
+      // Edit the line that counts (the last); earlier duplicates go, so the
+      // chart has one line for this field and the chip and parser agree.
+      var last = all[all.length - 1];
       if (v) {
-        var label = lines[idx].match(/^(\s*[A-Za-z]+)\s*:/)[1];
-        lines[idx] = label + ': ' + v;
-      } else {
-        lines.splice(idx, 1);
-        // Removing the only header line leaves a blank line on top — drop it.
-        if (idx === 0 && lines.length && isBlank(lines[0])) lines.splice(0, 1);
-        else if (idx > 0 && isBlank(lines[idx - 1]) && idx < lines.length && isBlank(lines[idx]))
-          lines.splice(idx, 1);
+        var label = lines[last].match(/^(\s*[A-Za-z]+)\s*:/)[1];
+        lines[last] = label + ': ' + v;
+        all.pop();
       }
+      for (var r = all.length - 1; r >= 0; r--) removeLine(lines, all[r]);
       return lines.join('\n');
     }
 
@@ -183,7 +209,7 @@
     var at = -1;
     var order = LINE_ORDER.indexOf(field);
     for (var b = order - 1; b >= 0 && at < 0; b--) {
-      var ib = fieldLineIndex(lines.slice(0, end), LINE_ORDER[b]);
+      var ib = effectiveLineIndex(lines.slice(0, end), LINE_ORDER[b]);
       if (ib >= 0) at = ib + 1;
     }
     for (var a = order + 1; a < LINE_ORDER.length && at < 0; a++) {

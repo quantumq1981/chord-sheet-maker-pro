@@ -542,3 +542,16 @@ test('song-detail chips are screen-only and shipped', () => {
   assert.match(read('sw.js'), /'\.\/songDetails\.js'/, 'precached for offline');
   assert.match(ci, /songDetails\.js/, 'checked + copied by CI');
 });
+
+test('chips update in place, so a pressed chip survives the open one saving', () => {
+  const glue = html.slice(html.indexOf('// Song-detail chips (UI redesign Phase 3)'));
+  const end = glue.indexOf('})();');
+  const iife = glue.slice(0, end);
+  assert.doesNotMatch(iife, /box\.innerHTML\s*=/, 'never replace every chip at once');
+  assert.match(
+    iife,
+    /addEventListener\('mousedown', function\(e\)\{\s*if \(editing && e\.target\.closest\('button\[data-field\]'\)\) e\.preventDefault\(\);/,
+    'a press on another chip keeps focus in the open field until the click'
+  );
+  assert.match(iife, /if \(commitEditing\) commitEditing\(\);\s*start\(b\.dataset\.field\);/);
+});

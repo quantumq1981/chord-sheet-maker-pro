@@ -5009,18 +5009,32 @@ sourceEl.addEventListener('input', _debouncedPreview);
   const SD = window.SongDetails;
   const WORDS = { title: 1, composer: 1, style: 1 };
   let editing = null;
+  let commitEditing = null; // saves the open field (set while one is open)
   let queued = false;
 
+  // Chips are updated IN PLACE: a button is created once and only its changed
+  // parts are rewritten. Replacing them all (innerHTML) would remove a button
+  // the user is pressing — e.g. tapping a second chip while the first is being
+  // edited: the first one's blur saves and re-renders before the click lands.
   function render(){
     queued = false;
     if (editing) return; // never replace the field the user is typing in
-    box.innerHTML = SD.songDetailChips(songDetails()).map(function(c){
+    SD.songDetailChips(songDetails()).forEach(function(c, i){
+      let b = box.querySelector('button[data-field="' + c.id + '"]');
+      if (!b){
+        b = document.createElement('button');
+        b.type = 'button';
+        b.dataset.field = c.id;
+      }
       const cls = 'songChip' + (c.empty ? ' isEmpty' : '') + (c.id === 'title' ? ' isTitle' : '');
       const label = c.empty ? '+ ' + c.label : c.label;
-      const body = (c.empty || c.id !== 'title' ? '<span class="songChipLabel">' + escapeHtml(label) + '</span>' : '') +
+      const inner = (c.empty || c.id !== 'title' ? '<span class="songChipLabel">' + escapeHtml(label) + '</span>' : '') +
         (c.empty ? '' : '<span class="songChipValue">' + escapeHtml(c.value) + '</span>');
-      return '<button type="button" class="' + cls + '" data-field="' + c.id + '" aria-label="' + escapeHtml(c.aria) + '">' + body + '</button>';
-    }).join('');
+      if (b.className !== cls) b.className = cls;
+      if (b.getAttribute('aria-label') !== c.aria) b.setAttribute('aria-label', c.aria);
+      if (b.dataset.html !== inner){ b.innerHTML = inner; b.dataset.html = inner; }
+      if (box.children[i] !== b) box.insertBefore(b, box.children[i] || null);
+    });
   }
   function queue(){
     if (queued) return;
@@ -5055,10 +5069,13 @@ sourceEl.addEventListener('input', _debouncedPreview);
     input.select();
 
     let done = false;
+    commitEditing = function(){ finish(true, false); };
     function finish(save, refocus){
       if (done) return;
       done = true;
       editing = null;
+      commitEditing = null;
+      wrap.remove();
       if (save){
         const next = SD.setSongDetail(sourceEl.value, field, input.value);
         if (next !== sourceEl.value){
@@ -5079,9 +5096,17 @@ sourceEl.addEventListener('input', _debouncedPreview);
     input.addEventListener('blur', function(){ finish(true, false); });
   }
 
+  // Pressing another chip while a field is open: keep the focus in the field
+  // until the click, so the open chip doesn't shrink under the pointer and move
+  // the pressed one away; the click then saves the open field and opens the next.
+  box.addEventListener('mousedown', function(e){
+    if (editing && e.target.closest('button[data-field]')) e.preventDefault();
+  });
   box.addEventListener('click', function(e){
     const b = e.target.closest('button[data-field]');
-    if (b) start(b.dataset.field);
+    if (!b) return;
+    if (commitEditing) commitEditing();
+    start(b.dataset.field);
   });
   new MutationObserver(queue).observe(previewEl, { childList: true });
   sourceEl.addEventListener('input', queue);
