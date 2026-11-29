@@ -24,12 +24,22 @@ The family is **recognize → normalize → finish**:
 
 **This repo is the family's finishing app (the "stage").**
 
+## ▶ UI redesign — where it stands (read first if you're doing UI work)
+**Full handoff: `docs/UI-REDESIGN-HANDOFF.md` → "Start here".** As of 2026-11-29 (end of session):
+- **Merged:** quick fixes (#387), **Phase 2** chart-first phone/iPad + four places Open · Chart · Perform ·
+  Library (#388), simulator fixes (#389), **Phase 4** one Share sheet (#390).
+- **Next:** Phase 3 (song details as chips — ready to start) → Phase 5 (Tools menu; retire Advanced and
+  the PIN, both already approved by the owner; confirm the Tools grouping) → Phase 6 (polish, toasts) →
+  Phase 7 (chord sheet).
+- **Pending on a real iPhone/iPad:** print / save as PDF from the Share sheet; 44 px targets.
+- Gates now: **985 + 486**. Family rules: `docs/FAMILY-DESIGN.md` (same file in all three repos).
+
 ---
 
 ## Project Identity
 - **App:** Chord Sheet Maker Pro — music finishing app (not a primary converter)
 - **Developer:** iOS 16+ (iPhone/iPad) — no local console. GitHub Actions = the CI console.
-- **Branch:** `claude/chord-syntax-converter-P1unR` — all work goes here
+- **Branch:** each session works on its own `claude/…` branch cut from `origin/main` (one PR per phase)
 - **Optimization persona:** Opp the CoderOptimizer — prioritize clean architecture, performance, correctness
 
 ## Sprint 1 — Foundation Hardening ✅ COMPLETE

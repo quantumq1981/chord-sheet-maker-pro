@@ -1,8 +1,58 @@
 # UI Redesign — Handoff
 
-> Status as of **2026-11-29**. Target devices: **iPad and iPhone first** (iOS Safari),
-> desktop second. Primary track is `index.html` (see `CLAUDE.md` → Architectural
-> Principles).
+> Status as of **2026-11-29 (end of session)**. Target devices: **iPad and iPhone first**
+> (iOS Safari), desktop second. Primary track is `index.html` (see `CLAUDE.md` →
+> Architectural Principles).
+
+## ▶ Start here (next agent)
+
+**Done and merged to `main`:** quick fixes (PR #387) · **Phase 2** chart-first layout +
+four places Open · Chart · Perform · Library (PR #388) · simulator fixes (PR #389) ·
+**Phase 4** Share sheet (PR #390). Details of each are in §3 below.
+
+**Next, in this order:**
+1. **Phase 3 — song details as chips** (§3). Ready to start; no owner decision needed.
+2. **Phase 5 — Tools menu, retire Advanced + the PIN** (§3). The owner has already decided
+   to drop the PIN and to keep the four places; confirm the Tools grouping with them
+   before deleting the Advanced disclosure.
+3. **Phase 6 — polish** (tiers, paper sheet, Stage theme, toasts instead of
+   `confirm()`/`prompt()`, icon set).
+4. **Phase 7 — chord sheet** (re-vendor `recognitionEngine.mjs` first).
+
+**Before any UI change, read `docs/FAMILY-DESIGN.md`** (identical in all three repos) and
+check the change against Tab Translator Pro and Chord Sheet Maker. Family names: Open,
+Chart, Edit, Perform, Library, **Share** (never "Export"), **Chart settings**, chord sheet,
+toasts with Undo.
+
+**Pending real-device checks (iPhone + iPad Safari) — nobody has done these yet:**
+- Share sheet: print / save as PDF from the sheet (each row clicks its export inside the
+  same tap; only real Safari can confirm print + clipboard still work).
+- Print-to-PDF of a chart in general, and the Real Book "Fit on one page" path.
+- 44 px touch targets under `pointer: coarse`.
+
+**How the last session tested on iOS without a device:** the Limrun MCP server
+(`mcp__Limrun__create-ios-simulator`, `ios-open-url`, `ios-use`,
+`ios-screenshot-and-element-tree`) runs a cloud iPhone simulator (iOS 26 Safari) against the
+live site `https://quantumq1981.github.io/chord-sheet-maker-pro/`. Creating an instance
+needs the owner's OK (it runs on their account). Read the **element tree**, not only the
+screenshot: it is how the hidden-but-announced PIN dialog was found. The simulator cannot
+show the print dialog.
+
+**Every PR:** branch from `origin/main`, run all four gates
+(`npm run lint && npm run format:check && npm run build && npm run test:all`, currently
+**985 + 486**), render at 390×844 / 820×1180 / 1366×900 with Playwright, add guards to
+`tests/uiShell.test.mjs`, update this file + `CLAUDE.md`.
+
+**Patterns to reuse (don't reinvent):**
+- *Re-trigger, don't rewrite:* a new control that does an existing job clicks the original
+  button (mini player → toolbar buttons; Share rows → `.shareTargets`). One code path.
+- *Stage visibility:* `data-stage-item="prepare perform"` etc. (`ui.css` top). Stage rules
+  only hide. Print reverts them (`ui.css` `@media print`), so any new screen-only control
+  needs an id-level `display:none` in print (see `#miniPlayer`, `#shareSheet`).
+- *Phone rules* live in `ui.css` `@media screen and (max-width: 999px)` and must not touch
+  `body.exporting` (PDF/PNG capture).
+- *Pop-ups:* native `<dialog>` + `showModal()` (the Share sheet). An old-style overlay must
+  also set `visibility:hidden` when closed, or VoiceOver still reads it.
 
 **Design canvas (audit + mockups):** https://claude.ai/artifact/5rGqwUibb4sHQ81qMrzKJ9
 (private to the repo owner; share it from the canvas's Share menu if someone else needs it)
@@ -56,8 +106,7 @@ goes through four layers:
 ## 2. Done
 
 ### PR #387 — quick fixes (`claude/gifted-hamilton-2cl499`)
-CI is green, the Codex review found nothing, and there are no merge conflicts.
-**Waiting on the owner to merge.**
+Merged 2026-11-29.
 
 | # | Fix | Where |
 |---|---|---|
@@ -73,10 +122,8 @@ CI is green, the Codex review found nothing, and there are no merge conflicts.
 - no `.barlineRow` rule forces grid columns with `!important`;
 - the small-screen type scaling does not apply during export.
 
-**Gates:** lint · format:check · build · test:all (969 npm + 486 parsers, 0 failures).
-
-**Not yet checked on an iOS Safari device.** After the merge deploys, open Sin City
-Blues on iPhone and iPad and confirm every row holds 4 bars with no stubs.
+**Merged** (2026-11-29). Simulator check on the live site: rows hold their bars on iPhone,
+no stubs. Real iPad check still pending.
 
 ---
 
@@ -114,11 +161,15 @@ Artboard 2 (chips above the chart).
   chips** above the chart. Tapping a chip edits that field, and the edit writes
   straight to the header line in the chart text. The chart text becomes the single
   source of truth.
-- [ ] ⚠ **The `hdr` object is used outside the UI.** Check every reader before
-  removing the inputs:
-  - `importPipeline.js:165` (header fill on import);
-  - `applyHeaderToText()` / `readHeaderInputs()` (`index.html` ~4903–4944);
-  - export filenames (e.g. `hdr.title.value` in the PDF download, ~5663).
+- [ ] ⚠ **The `hdr` object is used outside the UI.** Find every reader with
+  `grep -n "hdr\." index.html importPipeline.js renderer.js` (2026-11-29: ~25 uses in
+  `index.html`, 6 in `importPipeline.js`, 3 in `renderer.js`). They include:
+  - the header fill on import (`importPipeline.js`);
+  - `applyHeaderToText()` / `readHeaderInputs()` (`index.html`);
+  - export filenames (`hdr.title.value` in the PDF / ChordPro / Fake book / MusicXML
+    downloads, which the Share sheet now triggers).
+- [ ] On phones the form already hides in Chart view and shows in Edit (Phase 2), where it
+  pushes the Chart/Edit switch down; the chips remove that problem too.
 
   Replace these with a parsed-header read (`parseCSMPN(sourceEl.value)`), and put
   the chip ↔ header-line sync in a pure, tested module.
@@ -154,10 +205,12 @@ for replacing them.
 
 - [ ] **Merge the 3 ChordSlashML buttons** (Help / Editor / Quick Start) into one
   editor with Help and Quick Start as tabs.
-- [ ] **Library:** make the song title a switcher holding Library · Setlists · Save ·
-  Load · Backup & Restore. This takes Setlist out from behind Advanced.
-- [ ] Rename "⚙ Settings" to **Chart style** and attach it to the chart. Move
-  app-level preferences into a ⋯ menu.
+- [x] ~~Library switcher~~ — done differently in Phase 2: the **Library place** holds Save,
+  Load and ☰ Setlists (Setlists panel = setlist, Stage Sheets, Backup & Restore). Left: give
+  the Library place its own song list instead of the `prompt()` in `btnLoad`.
+- [ ] Rename "⚙ Settings" to **Chart settings** (family name, sliders icon) and attach it
+  to the chart. Move app-level preferences into a ⋯ menu.
+- Already out of Advanced: ChordPro, MusicXML and SVG exports (Share sheet, Phase 4).
 - [ ] **Retire the power-mode PIN** (owner, 2026-11-29: "never even useful"). Remove
   `loadPowerPin`, `#pin-modal` and the PIN's storage key (also from the backup whitelist if
   listed); the Tools menu needs no PIN.
@@ -170,7 +223,7 @@ for replacing them.
 Artboard 6. About 6 KB of CSS + SVG in total, no new web fonts, no extra JavaScript,
 nothing under `@media print`.
 - [ ] **Button tiers:**
-  - Primary: accent fill, one per screen (Export).
+  - Primary: accent fill, one per screen (**Share** — already styled `accent cta`).
   - Secondary: ink outline (Import).
   - Quiet: regular weight (everything else).
   - Transport: ink pill, playback only.
@@ -191,12 +244,18 @@ nothing under `@media print`.
   costly on older iPads).
 - [ ] **Version chip:** remove the duplicate `v1.10.0` from the title bar and move it
   to an About entry.
+- [ ] **Toasts instead of blocking dialogs:** `grep -n "confirm(\|prompt(" index.html`
+  (2026-11-29: `prompt` in Load, `confirm` in setlist remove / Clear All, plus the Real Book
+  layout confirm). Use a toast with **Undo** for destructive actions (family rule).
+- [ ] Small: the setlist panel's ✕ close is below 44 px; Edit view shows the song-details
+  form above the "Chart" heading (goes away with Phase 3).
 
 ---
 
 ## 4. Known open items / checks
-- **iOS Safari device check of PR #387.** This includes the 44 px `pointer:coarse`
-  targets, which the desktop Chromium headless run does not exercise.
+- **iOS Safari device checks** — see "Start here" above.
+- **`docs/FAMILY-DESIGN.md` §5** (order of work) has no ✅ marks yet for Pro's steps 2 and 4.
+  It must stay identical in all three repos, so tick them in all three in one session.
 - **Real Book:** its existing phone scale (×0.66) and tablet scale (×0.85) now match
   the standard chart. Check that Real Book print-fit (`realBook.js`
   `printWithAutoFit`) is unaffected. It writes `--fb-font-scale` on `<html>`, and
@@ -212,6 +271,6 @@ npm ci
 npm run lint && npm run format:check && npm run build && npm run test:all
 ```
 Render at 390×844 (iPhone), 820×1180 (iPad portrait), 1366×900 (desktop) with
-Chromium/Playwright. Screenshot each of the three stages, with Advanced both open
-and closed. Final sign-off happens on a real iPhone/iPad in Safari, because
+Chromium/Playwright. Screenshot each of the four places, with Advanced both open
+and closed, and open the Share sheet. Final sign-off happens on a real iPhone/iPad in Safari, because
 print-to-PDF is the primary export path.
