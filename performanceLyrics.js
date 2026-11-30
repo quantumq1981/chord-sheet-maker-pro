@@ -1049,7 +1049,7 @@
       var titleSpan = el('strong', null, 'Performance Lyrics');
       bar.appendChild(titleSpan);
       bar.appendChild(el('span', { class: 'plm-spacer' }));
-      var closeBtn = el('button', { type: 'button', 'aria-label': 'Close' }, '✕ Close');
+      var closeBtn = el('button', { type: 'button', 'aria-label': 'Close' }, 'Close');
       bar.appendChild(closeBtn);
       backdrop.appendChild(bar);
 
@@ -1087,15 +1087,15 @@
         var loadBtn = el('button', {
           type: 'button',
           style: 'margin-left:.6rem;background:#333;border:1px solid #555;color:#fff;padding:.3rem .8rem;border-radius:6px;cursor:pointer;',
-        }, '⬆ Load current chart');
+        }, 'Load current chart');
         loadBtn.addEventListener('click', function () {
           var src = '';
           try { src = opts.getChartSource() || ''; } catch (e) { src = ''; }
-          if (!src.trim()) { loadBtn.textContent = 'No chart loaded'; setTimeout(function () { loadBtn.textContent = '⬆ Load current chart'; }, 1500); return; }
+          if (!src.trim()) { loadBtn.textContent = 'No chart loaded'; setTimeout(function () { loadBtn.textContent = 'Load current chart'; }, 1500); return; }
           var LV = typeof window !== 'undefined' ? window.LyricsView : null;
           if (!LV || typeof LV.extractLyrics !== 'function') { loadBtn.textContent = 'Extractor not loaded'; return; }
           var sheet = LV.extractLyrics(src);
-          if (!sheet || !LV.sheetHasLyrics(sheet)) { loadBtn.textContent = 'No lyrics in this chart'; setTimeout(function () { loadBtn.textContent = '⬆ Load current chart'; }, 1800); return; }
+          if (!sheet || !LV.sheetHasLyrics(sheet)) { loadBtn.textContent = 'No lyrics in this chart'; setTimeout(function () { loadBtn.textContent = 'Load current chart'; }, 1800); return; }
           ta.value = sheetToText(sheet);
           var tf = document.getElementById('plm-title');
           if (tf) {
@@ -1133,7 +1133,7 @@
       setup.appendChild(fields);
 
       var tapRow = el('div', { style: 'margin:.4rem 0;display:flex;gap:.6rem;align-items:center;' });
-      var tapBtn = el('button', { type: 'button', class: 'plm-tap' }, '🥁 Tap tempo');
+      var tapBtn = el('button', { type: 'button', class: 'plm-tap' }, 'Tap tempo');
       var tapOut = el('span', { style: 'color:#aaa;font-size:13px;' }, '');
       tapRow.appendChild(tapBtn);
       tapRow.appendChild(tapOut);
@@ -1277,7 +1277,7 @@
       var bar = el('div', { class: 'plm-bar' });
       var playBtn = el('button', { type: 'button', class: 'plm-play', 'aria-label': 'Play or pause' }, '▶ Play');
       var restartBtn = el('button', { type: 'button', 'aria-label': 'Restart' }, '⟲ Restart');
-      var editBtn = el('button', { type: 'button', 'aria-label': 'Edit' }, '✎ Edit');
+      var editBtn = el('button', { type: 'button', 'aria-label': 'Edit' }, 'Edit');
       var minusBtn = el('button', { type: 'button', 'aria-label': 'Smaller font' }, 'A−');
       var plusBtn = el('button', { type: 'button', 'aria-label': 'Larger font' }, 'A+');
       var fontSel = el('select', { 'aria-label': 'Font' });

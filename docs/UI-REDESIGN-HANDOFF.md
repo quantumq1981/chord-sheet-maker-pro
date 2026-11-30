@@ -1,6 +1,6 @@
 # UI Redesign — Handoff
 
-> Status as of **2026-11-29 (end of session, Phase 5 built)**. Target devices: **iPad and iPhone first**
+> Status as of **2026-11-30 (Phase 6 built)**. Target devices: **iPad and iPhone first**
 > (iOS Safari), desktop second. Primary track is `index.html` (see `CLAUDE.md` →
 > Architectural Principles).
 
@@ -8,14 +8,13 @@
 
 **Done and merged to `main`:** quick fixes (PR #387) · **Phase 2** chart-first layout +
 four places Open · Chart · Perform · Library (PR #388) · simulator fixes (PR #389) ·
-**Phase 4** Share sheet (PR #390) · **Phase 3** song details as chips (PR #392). **Built on branch
-`claude/keen-hopper-wwytmq`:** **Phase 5** Tools sheet, Advanced + PIN retired, ChordSlashML tabs,
-Chart settings, Library song list (see §3). Details of each are in §3 below.
+**Phase 4** Share sheet (PR #390) · **Phase 3** song details as chips (PR #392) · **Phase 5** Tools
+sheet, Advanced + PIN retired, ChordSlashML tabs, Chart settings, Library song list (PR #393).
+**Built on branch `claude/keen-hopper-wwytmq`:** **Phase 6** polish — toasts with Undo (no
+`alert`/`confirm`/`prompt` left), Stage theme, current-bar highlight during Play, button tiers,
+paper sheet, icon set, 44 px targets (see §3). Details of each are in §3 below.
 
-**Next, in this order:**
-1. **Phase 6 — polish** (tiers, paper sheet, Stage theme, toasts instead of the 3 remaining
-   `confirm()` calls, icon set; Undo for a chip edit; Delete a song from the Library list with Undo).
-2. **Phase 7 — chord sheet** (re-vendor `recognitionEngine.mjs` first).
+**Next:** **Phase 7 — chord sheet** (re-vendor `recognitionEngine.mjs` first).
 
 **Before any UI change, read `docs/FAMILY-DESIGN.md`** (identical in all three repos) and
 check the change against Tab Translator Pro and Chord Sheet Maker. Family names: Open,
@@ -31,6 +30,9 @@ toasts with Undo.
   same tap; only real Safari can confirm print + clipboard still work).
 - Print-to-PDF of a chart in general, and the Real Book "Fit on one page" path.
 - 44 px touch targets under `pointer: coarse`.
+- Phase 6: the Stage theme in a dark room (contrast, the chart colours); a toast's Undo under
+  VoiceOver; the bar highlight following Play on a long chart (it scrolls the bar into view);
+  Undo of a backup restore after the reload (the snapshot is in `sessionStorage`).
 
 **How the last session tested on iOS without a device:** the Limrun MCP server
 (`mcp__Limrun__create-ios-simulator`, `ios-open-url`, `ios-use`,
@@ -42,7 +44,7 @@ show the print dialog.
 
 **Every PR:** branch from `origin/main`, run all four gates
 (`npm run lint && npm run format:check && npm run build && npm run test:all`, currently
-**1014 + 486**), render at 390×844 / 820×1180 / 1366×900 with Playwright, add guards to
+**1041 + 486**), render at 390×844 / 820×1180 / 1366×900 with Playwright, add guards to
 `tests/uiShell.test.mjs`, update this file + `CLAUDE.md`.
 
 **Patterns to reuse (don't reinvent):**
@@ -56,6 +58,13 @@ show the print dialog.
 - *Tools:* a new tool = its button (hidden in `.toolTargets`, with its handler) + one
   `data-tool` row in the right `#toolsSheet` group. `data-panel` = the panel its button toggles
   (an open panel is only scrolled to); `data-focus` = an element to scroll to.
+- *Messages:* `showToast({ text, tone, action:{label, fn}, onCommit, ms })` (toast.js). A destructive
+  action happens (or hides) now and commits in `onCommit`; Undo is the action. Never `alert` /
+  `confirm` / `prompt` (guarded).
+- *Colours:* use the tokens (`--paper`, `--paper-ink`, `--chord-ink`, `--hover`, `--on-accent`,
+  `--danger`, …), never a literal — the Stage theme swaps them. A new screen colour also goes in the
+  print / `body.exporting` reset if it can reach the chart.
+- *Icons:* `data-icon="print"` on a button (icons.js decorates it), or `Icons.svg('print')` in code.
 - *Pop-ups:* native `<dialog>` + `showModal()` (the Share and Tools sheets). An old-style overlay must
   also set `visibility:hidden` when closed, or VoiceOver still reads it.
 
@@ -192,7 +201,7 @@ Artboard 2 (chips above the chart).
   overflow at 390 / 820 / 1366 px; the chip row costs ~56 px above the chart on a phone
   (first chart row ≈ 520 px at 390×844 with a 4-line header). A ChordPro download from the
   Share sheet is named from the chip-set title (`Blue Sky.chopro`).
-- Not done: Undo for a chip edit (Phase 6 toasts); Key chip as a picker (plain text now).
+- Not done: Key chip as a picker (plain text now). (Chip-edit Undo: done in Phase 6.)
   **iOS Safari device check pending.**
 
 ### Phase 4 — One Share sheet (family name; was "Export") ✅ built (2026-11-29)
@@ -242,48 +251,62 @@ Artboard 4c. Grouping approved by the owner (2026-11-29).
   loads the song and opens Chart. Load scrolls to the list.
 - [x] Getting Started guide updated (Tools, Chart settings, Library list, ⌘K).
 - Not done: app-level preferences in a ⋯ menu (there are none left once the PIN is gone; About /
-  version goes to Phase 6); deleting a song from the list (needs the Phase 6 Undo toast).
+  version: done in Phase 6, Tools → App → About); deleting a song: done in Phase 6 (Delete + Undo).
 - Measured (headless Chromium, 390 / 820 / 1366 px): no horizontal overflow, no console errors
   (the ABC soundfont CDN is blocked in the sandbox); 44 px Tools button under touch.
   **iOS Safari device check pending.**
 
-### Phase 6 — Visual refinements (low cost)
-Artboard 6. About 6 KB of CSS + SVG in total, no new web fonts, no extra JavaScript,
-nothing under `@media print`.
-- [ ] **Button tiers:**
-  - Primary: accent fill, one per screen (**Share** — already styled `accent cta`).
-  - Secondary: ink outline (Import).
-  - Quiet: regular weight (everything else).
-  - Transport: ink pill, playback only.
-- [ ] **Paper sheet:** remove the card-inside-a-card frame around `#preview`. Use
-  one white sheet with a two-layer shadow.
-- [ ] **Stage theme:** a dark, high-contrast theme for dim stages, done as a
-  CSS-variable swap. Print always stays black on white. Highlight the current bar
-  during Play / Play-Along.
-- [ ] **Icon set:** replace the remaining emoji with about 12 inline stroke SVG icons
-  (`.btnIcon`, already added). Emoji still in the UI:
-  - 🎤 (Perform Lyrics, Stage Sheets)
-  - 🎧 (Play-Along)
-  - 🎺 (Brass)
-  - 🎸 (Tab View)
-  - ⊞ ★ ♩ 📖 ⬇ ⎙ ⚙
-- [ ] **Motion:** 120 ms on interface elements only, none on the chart, and off under
-  `prefers-reduced-motion`. No `backdrop-filter` and no animated gradients (both are
-  costly on older iPads).
-- [ ] **Version chip:** remove the duplicate `v1.10.0` from the title bar and move it
-  to an About entry.
-- [ ] **Toasts instead of blocking dialogs:** `grep -n "confirm(\|prompt(" index.html`
-  (after Phase 5: `confirm` in Restore a backup, setlist Clear All and the Real Book layout;
-  the Load `prompt` is gone). Use a toast with **Undo** for destructive actions (family rule).
-- [ ] Small: the setlist panel's ✕ close is below 44 px. (The Edit-view song-details form
-  is gone with Phase 3.)
+### Phase 6 — Polish ✅ built (2026-11-30, branch `claude/keen-hopper-wwytmq`)
+- [x] **Toasts with Undo** (`toast.js`, `window.Toast` / `showToast`, pure queue + tested; same contract
+  as Tab Translator's): an action ends a toast without committing, a timeout or ✕ commits; at most 3.
+  `#toastHost` is an `aria-live` region above the stage nav and mini player; never printed.
+  - Real Book layout: applied at once, Undo puts the old chart text back.
+  - Setlist Clear All: cleared at once, Undo puts the charts back.
+  - Restore a backup: a snapshot of what is on the device goes to `sessionStorage`, the backup is
+    applied and the page reloads; the toast after the reload offers Undo
+    (`BackupRestore.revertToSnapshot`, tested — it also removes keys the restore added). If the
+    snapshot can't be kept, nothing changes until the toast's **Restore** is tapped.
+  - Library: each saved song has a Delete (trash icon); the row hides now, the song is deleted when
+    the toast ends (`LibraryList.songKey` / `removeSong`, tested). Undo brings it back.
+  - Song-detail chips: every edit offers Undo (puts the old value back).
+  - Handoff arrival (`?import=handoff`, FAMILY-DESIGN §4): "Opened from Tab Translator Pro — …" with
+    Undo (back to the chart, and library, that was there).
+  - No `alert` / `confirm` / `prompt` anywhere (guarded across index.html and every root .js).
+- [x] **Stage theme** (`theme.js`, tested): `<html data-theme="stage">` swaps the tokens — the Stage
+  column of FAMILY-DESIGN §2 exactly; `--stamp-tint` is a dark brand tint there (it sits behind
+  light text). Applied in `<head>` before first paint; Tools → App → **Stage theme** (a switch, with
+  Undo). The chart sheet's colours follow the theme only while left at their defaults
+  (`Theme.sheetColor`); a colour picked in Chart settings is kept. **Print and image/PDF exports put
+  the Desk tokens back** (`@media print` and `body.exporting`). Slash-Rhythm View's SVG pages stay
+  white paper (they are what exports).
+- [x] **Current bar during Play**: the schedule carries `barStarts` (`AudioPlayback.barAt`, tested);
+  the player exposes `elapsed()`; the sounding `.measure` gets `.isNow` and is scrolled into view.
+  Only when the page's real bars (padding cells are `.isPad`) and the schedule's bars agree in number —
+  otherwise nothing is highlighted. Not on Slash-Rhythm View (SVG); Play-Along already lights chords.
+- [x] **Button tiers**: Primary `.accent` (Share; Import in Open), Transport `.secondary` (ink pill —
+  Play, Perform Lyrics, Setlists), Quiet `.outline` / plain (regular weight, hairline). Interface font
+  is now `system-ui`.
+- [x] **Paper sheet**: the card around the chart is gone; `.sheet` is the one page with a two-layer
+  shadow (`--paper-edge` hairline; on Stage the line colour).
+- [x] **Icon set** (`icons.js`, tested): the FAMILY core set (Open, Chart, Listen, Perform, Library, Share,
+  Chart settings, Tuner, Play, Loop, Close, Tools) + print, book, mic, download, upload, trash, up, down,
+  stop, reset. `.btnIcon` carries the stroke style. Emoji removed from buttons, headings and the guide;
+  ♭/♯ and arrows in text stay (they are text).
+- [x] **Motion**: 120 ms, transform/opacity only (a press scale on buttons, the toast rise); the old
+  background / max-height transitions are gone; all off under `prefers-reduced-motion`.
+- [x] **Version → About** (Tools → App → About); the header shows the name only.
+- [x] **44 px** on touch: toolbar buttons (were 35–42 px on phones), every panel's Close, the setlist
+  panel's buttons and row buttons (the row wraps so titles stay readable).
+- Measured (headless Chromium, 390 / 820 / 1366 px, Desk and Stage): no overflow, no console errors;
+  Stage computed colours = the tokens; print computed colours = black on white.
+  **iOS Safari device check pending.**
 
 ---
 
 ## 4. Known open items / checks
 - **iOS Safari device checks** — see "Start here" above.
-- **`docs/FAMILY-DESIGN.md` §5:** Pro's steps 2, 4, 3 and 5 are ticked ✅ 2026-11-29 in all three
-  repos (files identical). Tick 6–7 the same way.
+- **`docs/FAMILY-DESIGN.md` §5:** Pro's steps 2, 4, 3 and 5 are ticked ✅ 2026-11-29 and step 6
+  ✅ 2026-11-30 in all three repos (files identical). Tick 7 the same way.
 - **Real Book:** its existing phone scale (×0.66) and tablet scale (×0.85) now match
   the standard chart. Check that Real Book print-fit (`realBook.js`
   `printWithAutoFit`) is unaffected. It writes `--fb-font-scale` on `<html>`, and

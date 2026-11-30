@@ -44,6 +44,11 @@
      shell only adds new classes (.stageNav/.stageHead/.toolsBtn) plus stage
      visibility rules that carry !important, so nothing here is overridden. -->
 <link href="ui.css" rel="stylesheet">
+<!-- Desk / Stage theme (theme.js, UI redesign Phase 6): applied before the
+     first paint so a Stage user never sees a Desk flash. -->
+<script src="theme.js"></script>
+<script src="icons.js"></script>
+<script>try { Theme.applyTheme(document, Theme.readTheme(localStorage)); } catch (_) {}</script>
 
 <!-- PDF.js (required for UG Pro PDF text extraction) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -107,6 +112,53 @@
     --fb-headline-font: "Patrick Hand SC", Georgia, cursive;
     --fb-body-font: Helvetica, Arial, "Helvetica Neue", sans-serif;
     --fb-chord-font: "EB Garamond", Georgia, "Times New Roman", "CSMPN Music", serif;
+    /* The paper sheet's edge: a hairline on Desk (the shadow does the work), the
+       Stage line colour on Stage (a shadow can't be seen on a dark ground). */
+    --paper-edge:rgba(32,32,28,0.08);
+    /* Phase 6 theme tokens (docs/FAMILY-DESIGN.md §2). Desk values here; the
+       Stage block below swaps them. Rules use these instead of literals. */
+    --paper:#ffffff;        /* the chart sheet and raised surfaces */
+    --paper-ink:#111111;    /* text and engraving on the paper */
+    --chord-ink:#20201c;    /* chord names (when Chart settings leaves the default) */
+    --hover:#f0f0f0;        /* a quiet button under the pointer */
+    --section-bg:#f0f0f0;   /* a section band on the sheet */
+    --on-accent:#ffffff;    /* text on a brand fill */
+    --on-ink:#ffffff;       /* text on an ink fill (Transport) */
+    --danger:#cc0000;
+    --warn-bg:#fff7ed;
+    --err-bg:#fff0f0;
+  }
+
+  /* Stage theme (FAMILY-DESIGN §2, the Stage column exactly): dim rooms. One
+     attribute on <html> (theme.js). --stamp-tint is a dark brand tint here, not
+     the light chord tint: it is a selected-row background behind light text. */
+  html[data-theme='stage']{
+    color-scheme:dark;
+    --bg:#0b0b0f;
+    --card:#17171d;
+    --ink:#efe9dc;
+    --muted:#9aa0a6;
+    --accent:#ff6b35;
+    --accent-hover:#ff8a5c;
+    --stamp-tint:#3a2117;
+    --stamp-tint-border:#6b3a26;
+    --accent2:#efe9dc;
+    --border:#33333d;
+    --paper:#22222b;
+    --paper-ink:#efe9dc;
+    --chord-ink:#ffd9c7;
+    --hover:#22222b;
+    --section-bg:#2c2c36;
+    --on-accent:#0b0b0f;
+    --on-ink:#0b0b0f;
+    --danger:#e06c75;
+    --warn-bg:#2a2116;
+    --err-bg:#2a1719;
+    --ui-on-accent:#0b0b0f;
+    --ui-toast-bg:#33333d;
+    --ui-toast-ink:#efe9dc;
+    --ui-toast-action:#ff8a5c;
+    --paper-edge:#33333d;
   }
 
   *{ box-sizing:border-box; }
@@ -118,7 +170,9 @@
   body{
     margin:0;
     padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-    font-family: Helvetica, Arial, "Helvetica Neue", sans-serif;
+    /* Interface text: the system font (FAMILY-DESIGN §2). The chart sheet keeps
+       the user's paper fonts (--fb-*-font). */
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     background:var(--bg);
     color:var(--ink);
   }
@@ -156,7 +210,7 @@
     border:1px solid var(--border);
     border-radius:10px;
     font-size:16px;
-    background:#fff;
+    background:var(--paper);
   }
 
   .btnrow{
@@ -165,20 +219,32 @@
     gap:10px;
     margin:10px 0 8px 0;
   }
+  /* Button tiers (FAMILY-DESIGN §2): Primary = brand fill, one per screen
+     (.accent — Share; Import in Open); Transport = ink pill (.secondary — Play);
+     Quiet = everything else (.outline and plain buttons), regular weight on a
+     hairline. Press = a 120 ms scale, nothing else animates. */
   button{
     border:0;
     border-radius:12px;
     padding:12px 14px;
-    font-weight:800;
+    font-weight:600;
     font-size:16px;
+    font-family:inherit;
     cursor:pointer;
+    transition:transform .12s ease-out, opacity .12s ease-out;
   }
-  button.accent{ background:var(--accent); color:white; }
-  button.secondary{ background:var(--accent2); color:white; }
+  button:active:not(:disabled){ transform:scale(.97); }
+  button.accent{ background:var(--accent); color:var(--on-accent); font-weight:700; }
+  button.secondary{ background:var(--accent2); color:var(--on-ink); border-radius:999px; }
   button.outline{
     background:transparent;
-    color:var(--accent2);
-    border:2px solid var(--border);
+    color:var(--ink);
+    border:1px solid var(--border);
+    font-weight:500;
+  }
+  @media (prefers-reduced-motion: reduce){
+    button{ transition:none; }
+    button:active:not(:disabled){ transform:none; }
   }
 
   /* ── Toolbar ──────────────────────────────────────────────── */
@@ -299,7 +365,7 @@
     bottom:calc(18px + var(--ui-nav-h, 58px) + env(safe-area-inset-bottom, 0px));
     display:none; align-items:center; justify-content:center;
     width:52px; height:52px; padding:0; border:none; border-radius:50%;
-    font-size:24px; line-height:1; cursor:pointer; color:#fff;
+    font-size:24px; line-height:1; cursor:pointer; color:var(--on-accent);
     background:var(--accent);
     box-shadow:0 3px 12px rgba(184,53,15,0.45);
   }
@@ -322,6 +388,13 @@
   @media (pointer:coarse){
     .import-more{ min-width:44px; }
     .import-menu .import-item{ min-height:44px; }
+    /* Phase 6: the toolbar's own buttons were 35-42 px tall on phones, and
+       every panel's ✕ close (now the Close icon) was about 24 px. */
+    .toolbar button, #feature-modal button{ min-height:44px; }
+    #btnSetlistClose, #btnBrassClose, #btnAbcClose, #btnCsmlEditorClose, #btnGpnClose,
+    #btnCsmlHelpClose, #btnCsmlGuideClose, .tunerClose, #setlistPanel button{
+      min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center;
+    }
     .info-btn{ position:relative; width:26px; height:26px; font-size:14px; }
     .info-btn::after{ content:""; position:absolute; inset:-9px; }
   }
@@ -381,7 +454,7 @@
   .guide > summary{
     cursor:pointer; list-style:none; padding:10px 12px;
     background:var(--card,#f3f4f6); border:1px solid var(--border,#d1d5db);
-    border-radius:8px; color:var(--ink,#111); font-size:14px;
+    border-radius:8px; color:var(--ink); font-size:14px;
     -webkit-user-select:none; user-select:none;
   }
   .guide > summary::-webkit-details-marker{ display:none; }
@@ -391,7 +464,7 @@
     border-radius:0 0 8px 8px; padding:6px 12px 12px;
   }
   .guide-body details{ margin:8px 0; }
-  .guide-body summary{ cursor:pointer; padding:6px 0; font-weight:600; color:var(--ink,#111); }
+  .guide-body summary{ cursor:pointer; padding:6px 0; font-weight:600; color:var(--ink); }
   .guide-body code{ font-size:12px; }
   .guide-body li{ margin:4px 0; }
 
@@ -414,7 +487,7 @@
     background:#2f7a45;
   }
   .status.warn{
-    background:#fff7ed;
+    background:var(--warn-bg);
     border-color:#e7b98a;
   }
   .status.warn::before{ background:#b86a0f; }
@@ -457,7 +530,7 @@
     border:1px solid var(--border);
     border-radius:8px;
     font-size:14px;
-    background:#fff;
+    background:var(--paper);
   }
 
   .grid{
@@ -483,22 +556,24 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     font-size:14px;
     line-height:1.35;
-    background:#fff;
+    background:var(--paper);
   }
 
+  /* Phase 6 paper sheet: no card around the chart — the sheet itself is the
+     one white page, sitting on the ground with its own shadow. */
   .previewWrap{
-    background:var(--card);
-    border:1px solid var(--border);
-    border-radius:var(--radius);
-    padding:14px;
+    background:transparent;
+    border:0;
+    padding:0;
   }
 
   .sheet{
-    background:#fff;
-    border:1px solid #e5e5e5;
+    background:var(--paper);
+    border:1px solid var(--paper-edge);
     border-radius:12px;
     padding:24px 28px;
-    box-shadow: 0 1px 0 rgba(0,0,0,0.04);
+    /* The paper sheet (Phase 6): two layers — a contact shadow and a soft lift. */
+    box-shadow: 0 1px 2px rgba(32,32,28,0.08), 0 8px 24px rgba(32,32,28,0.08);
     max-width: 8.5in;
     margin: 0 auto;
     font-family: var(--fb-body-font);
@@ -511,7 +586,7 @@
     align-items:center;
     text-align:center;
     gap:4px;
-    border-bottom:1px solid #ddd;
+    border-bottom:1px solid var(--border);
     padding-bottom:8px;
     margin-bottom:14px;
     position:relative;
@@ -574,10 +649,15 @@
     line-height:1;
   }
 
+  /* The bar that is sounding during Play (Phase 6). Background only: no layout
+     change, no animation beyond a 120 ms fade; never printed. */
+  .measure.isNow{ background:var(--stamp-tint); border-radius:4px; }
+  @media print{ .measure.isNow{ background:none !important; } }
+
   /* Section labels: rehearsal letter + section name */
   .sectionBlock{
     margin:calc(14px * var(--fb-font-scale)) 0 calc(2px * var(--fb-font-scale)) 0;
-    background:#f0f0f0;
+    background:var(--section-bg);
     padding:4px 8px;
     border-radius:3px;
     width:100%;
@@ -588,7 +668,7 @@
 
   .rehearsalLetter{
     display:inline-block;
-    border:2px solid #111;
+    border:2px solid var(--paper-ink);
     padding:1px 6px;
     border-radius:3px;
     font-size:calc(14px * var(--fb-font-scale));
@@ -607,7 +687,7 @@
 
   .labelBox{
     display:inline-block;
-    border:1.5px solid #111;
+    border:1.5px solid var(--paper-ink);
     padding:1px 7px;
     border-radius:3px;
     font-size:calc(14px * var(--fb-font-scale));
@@ -626,7 +706,7 @@
   .dividerRow .rule{
     flex:1;
     height:1.5px;
-    background:#111;
+    background:var(--paper-ink);
   }
 
   /* Dynamic barline grid: columns generated by JS based on bars-per-row setting */
@@ -660,7 +740,7 @@
     position:absolute;
     top:0;
     bottom:0;
-    border-left:1.5px solid #111;
+    border-left:1.5px solid var(--paper-ink);
   }
 
   .barline.single::before{
@@ -708,7 +788,7 @@
     width:5px;
     height:5px;
     border-radius:50%;
-    background:#111;
+    background:var(--paper-ink);
   }
 
   .barline.repeat-start .dot-top{
@@ -777,7 +857,7 @@
   .beatAnnotation{
     font-size:calc(11px * var(--fb-font-scale));
     font-style:italic;
-    color:#111;
+    color:var(--paper-ink);
   }
 
   .chord{
@@ -905,7 +985,7 @@
     /* Sits in its own grid row (above the bars) — a negative offset would put it
        outside the row's overflow box, where it was clipped to a few pixels. */
     margin-top:2px;
-    border-top:1.5px solid #111;
+    border-top:1.5px solid var(--paper-ink);
     height:12px;
     position:relative;
   }
@@ -916,7 +996,7 @@
     left:0;
     top:-1.5px;
     height:12px;
-    border-left:1.5px solid #111;
+    border-left:1.5px solid var(--paper-ink);
   }
 
   .endingLabel{
@@ -925,7 +1005,7 @@
     left:4px;
     font-size:calc(11px * var(--fb-font-scale));
     font-weight:700;
-    background:#fff;
+    background:var(--paper);
     padding:0 3px;
     font-family: var(--fb-body-font);
   }
@@ -933,7 +1013,7 @@
   .annotation{
     margin:6px 0;
     font-size:calc(14px * var(--fb-font-scale));
-    color:#111;
+    color:var(--paper-ink);
     font-family: var(--fb-body-font);
   }
 
@@ -1003,7 +1083,7 @@
     display:flex;
     justify-content:space-between;
     font-size:11px;
-    color:#888;
+    color:var(--muted);
     font-family: var(--fb-body-font);
   }
 
@@ -1069,7 +1149,6 @@
     /* Mode toggle: compact */
 
     /* Preview card: minimal padding */
-    .previewWrap{ padding:8px; }
     .card{ padding:10px; }
 
     /* Feature modal: full width on small screens */
@@ -1166,9 +1245,12 @@ body.exporting .sectionBlock{
   background: #f0f0f0 !important;
 }
 
+/* Print and image/PDF exports are always black on white, whatever the theme
+   (FAMILY-DESIGN §2): the Desk tokens are put back for everything in <body>. */
+body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --accent:#b8350f; --accent2:#26221c; --border:#d3c9b3; --stamp-tint:#f0ddd0; --paper:#ffffff; --paper-ink:#111111; --chord-ink:#20201c; --section-bg:#f0f0f0; --on-accent:#ffffff; --danger:#cc0000; }
 @media print{
-    body{ background:white; }
-    .topbar, .card.editorCard, .tips, .status, .btnrow, .toolbar, .settingsPanel, .diagnosticsPanel, #feature-modal, .toolsWrap, #btnPrintFloat, #shareSheet, #toolsSheet, .viewSwitch, .miniPlayer, .songChips { display:none !important; }
+    body{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --accent:#b8350f; --accent2:#26221c; --border:#d3c9b3; --stamp-tint:#f0ddd0; --paper:#ffffff; --paper-ink:#111111; --chord-ink:#20201c; --section-bg:#f0f0f0; --on-accent:#ffffff; --danger:#cc0000; background:#fff; color-scheme:light; }
+    .topbar, .card.editorCard, .tips, .status, .btnrow, .toolbar, .settingsPanel, .diagnosticsPanel, #feature-modal, .toolsWrap, #btnPrintFloat, #shareSheet, #toolsSheet, .viewSwitch, .miniPlayer, .songChips, #toastHost { display:none !important; }
     .app{ max-width:none; padding:0; }
     .previewWrap{ border:0; padding:0; }
     .sheet{ border-radius:0; padding:24px 36px; box-shadow:none; }
@@ -1196,14 +1278,13 @@ body.exporting .sectionBlock{
     font-size:13px;
     font-weight:700;
     cursor:pointer;
-    transition:background 0.15s;
   }
   .diagnosticsToggle:hover{
-    background:#f0f0f0;
+    background:var(--hover);
   }
   .diagnosticsToggle .arrow{
     display:inline-block;
-    transition:transform 0.2s;
+    transition:transform .12s;
     font-size:10px;
   }
   .diagnosticsToggle.open .arrow{
@@ -1217,7 +1298,6 @@ body.exporting .sectionBlock{
     margin-bottom:12px;
     max-height:0;
     overflow:hidden;
-    transition:max-height 0.3s ease, padding 0.3s ease;
   }
   .diagnosticsPanel.open{
     max-height:400px;
@@ -1272,17 +1352,17 @@ body.exporting .sectionBlock{
     /* Hidden from VoiceOver and the keyboard too, not only from the eye:
        visibility flips after the fade out and before the fade in. */
     visibility:hidden;
-    transition:opacity 0.2s, visibility 0s linear 0.2s;
+    transition:opacity .12s, visibility 0s linear .12s;
     -webkit-tap-highlight-color:transparent;
   }
   #feature-modal.visible{
     opacity:1;
     pointer-events:auto;
     visibility:visible;
-    transition:opacity 0.2s, visibility 0s;
+    transition:opacity .12s, visibility 0s;
   }
   #feature-modal .modal-content{
-    background:#fff;
+    background:var(--paper);
     border-radius:var(--radius);
     padding:24px 22px 18px 22px;
     max-width:380px;
@@ -1304,7 +1384,7 @@ body.exporting .sectionBlock{
   }
   #feature-modal #modal-close{
     background:var(--accent);
-    color:#fff;
+    color:var(--on-accent);
     border:0;
     border-radius:10px;
     padding:8px 20px;
@@ -1315,7 +1395,10 @@ body.exporting .sectionBlock{
 
   /* Inline stroke icons inside buttons (replacing emoji, which render
      differently across iOS versions). */
-  .btnIcon{ vertical-align:-3px; flex-shrink:0; }
+  /* The family icon style (docs/FAMILY-DESIGN.md §4): 24 px box, 2 px stroke,
+     round caps and joins, no fill. Set here so an icon is just its paths. */
+  .btnIcon{ vertical-align:-3px; flex-shrink:0; width:18px; height:18px;
+    fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 
   /* Info buttons (ⓘ) */
   .info-btn{
@@ -1336,11 +1419,10 @@ body.exporting .sectionBlock{
     vertical-align:middle;
     line-height:1;
     -webkit-tap-highlight-color:transparent;
-    transition:background 0.15s, color 0.15s;
   }
   .info-btn:hover{
     background:var(--accent);
-    color:#fff;
+    color:var(--on-accent);
     border-color:var(--accent);
   }
 
@@ -1365,11 +1447,11 @@ body.exporting .sectionBlock{
     height: auto;
   }
   .notation-error{
-    color: #c00;
+    color:var(--danger);
     font-size: 12px;
     font-style: italic;
     padding: 4px 10px;
-    background: #fff0f0;
+    background:var(--err-bg);
     border-radius: 4px;
     margin: 4px 0;
   }
@@ -1416,7 +1498,7 @@ body.exporting .sectionBlock{
     color:var(--muted);
     cursor:pointer;
   }
-  #btnCsmlHelpClose:hover{ background:#f0f0f0; }
+  #btnCsmlHelpClose:hover{ background:var(--hover); }
   .csml-ref-table{
     width:100%;
     border-collapse:collapse;
@@ -1476,7 +1558,7 @@ body.exporting .sectionBlock{
     padding:2px 10px;
     border-radius:12px;
     background:var(--accent);
-    color:#fff;
+    color:var(--on-accent);
     font-size:11px;
     font-weight:600;
     letter-spacing:0.03em;
@@ -1493,7 +1575,7 @@ body.exporting .sectionBlock{
     box-sizing:border-box;
     overflow:hidden;
     margin:0 auto 12px;
-    background:#fff;
+    background:var(--paper);
     box-shadow:0 1px 4px rgba(0,0,0,0.15);
   }
   .print-page-container svg{ display:block; width:100%; height:100%; }
@@ -1537,7 +1619,7 @@ body.exporting .sectionBlock{
     background:none; border:none; font-size:16px; cursor:pointer;
     padding:4px 6px; border-radius:6px; color:var(--muted); line-height:1;
   }
-  #btnCsmlGuideClose:hover{ background:#f0f0f0; }
+  #btnCsmlGuideClose:hover{ background:var(--hover); }
   .guide-intro{
     font-size:12px; color:var(--muted); margin:0 0 16px;
     line-height:1.6; border-left:3px solid var(--accent);
@@ -1547,7 +1629,7 @@ body.exporting .sectionBlock{
   .guide-step{ display:flex; gap:14px; align-items:flex-start; }
   .step-num{
     flex-shrink:0; width:26px; height:26px; border-radius:50%;
-    background:var(--accent); color:#fff; font-size:12px; font-weight:700;
+    background:var(--accent); color:var(--on-accent); font-size:12px; font-weight:700;
     display:flex; align-items:center; justify-content:center;
   }
   .step-body{ flex:1; min-width:0; }
@@ -1562,9 +1644,9 @@ body.exporting .sectionBlock{
   .try-it-btn{
     font-size:11px; padding:4px 12px; border-radius:6px; cursor:pointer;
     border:1px solid var(--accent); background:transparent; color:var(--accent);
-    font-weight:600; transition:background .15s,color .15s;
+    font-weight:600;
   }
-  .try-it-btn:hover{ background:var(--accent); color:#fff; }
+  .try-it-btn:hover{ background:var(--accent); color:var(--on-accent); }
   .guide-divider{ border:none; border-top:1px solid var(--border); margin:8px 0 4px; }
 
   /* ── ABC Notation Panel ──────────────────────────────────────── */
@@ -1586,11 +1668,11 @@ body.exporting .sectionBlock{
     width:100%; min-height:230px; box-sizing:border-box;
     font-family:'Courier New',monospace; font-size:13px; line-height:1.45;
     padding:8px; border:1px solid var(--border); border-radius:8px;
-    background:#fff; color:#111; resize:vertical;
+    background:var(--paper); color:var(--paper-ink); resize:vertical;
   }
   .abc-preview-box{
     min-height:230px; border:1px solid var(--border); border-radius:8px;
-    background:#fff; padding:8px; overflow:auto;
+    background:var(--paper); padding:8px; overflow:auto;
   }
   .abc-preview-empty{ color:var(--muted,#999); font-style:italic; padding:16px; }
   .abc-transport{ margin-top:10px; display:flex; align-items:center; gap:10px; }
@@ -1604,7 +1686,7 @@ body.exporting .sectionBlock{
   #btnAbcTrain:disabled{ opacity:.5; }
   #abcTrProgress{ font-size:.78rem; color:var(--muted,#888); min-width:7em; }
   .abc-status{ font-size:.8rem; color:var(--muted,#777); margin-top:6px; min-height:1.1em; }
-  .abc-status.err{ color:#c00; }
+  .abc-status.err{ color:var(--danger); }
   .abc-controls{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; font-size:.85rem; }
   .abc-controls button{ padding:3px 8px; }
   .abc-ctl-label{ font-weight:600; }
@@ -1612,7 +1694,7 @@ body.exporting .sectionBlock{
   #abcTrReadout{ min-width:2.2em; text-align:center; font-variant-numeric:tabular-nums; }
   .abc-actions{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
   #btnAbcClose{ background:none; border:none; font-size:18px; cursor:pointer; line-height:1; padding:2px 6px; }
-  #btnAbcClose:hover{ background:#f0f0f0; border-radius:6px; }
+  #btnAbcClose:hover{ background:var(--hover); border-radius:6px; }
   @media print{ .abcPanel{ display:none !important; } }
 
   /* ── ChordSlashML Live Editor Panel ─────────────────────────── */
@@ -1697,7 +1779,7 @@ body.exporting .sectionBlock{
     color:var(--muted);
     line-height:1;
   }
-  #btnCsmlEditorClose:hover{ background:#f0f0f0; }
+  #btnCsmlEditorClose:hover{ background:var(--hover); }
   .csml-editor-panes{
     display:grid;
     grid-template-columns:1fr 1fr;
@@ -1761,7 +1843,7 @@ body.exporting .sectionBlock{
     margin-top:8px;
     font-size:11px;
     color:#c05000;
-    background:#fff8f0;
+    background:var(--warn-bg);
     border:1px solid #f0c080;
     border-radius:6px;
     padding:6px 10px;
@@ -1789,12 +1871,11 @@ body.exporting .sectionBlock{
     border:1px solid var(--border);
     background:var(--bg);
     color:var(--ink);
-    transition:background .15s;
   }
   .csml-editor-actions button:hover{ background:var(--border); }
   .csml-editor-actions button.primary{
     background:var(--accent);
-    color:#fff;
+    color:var(--on-accent);
     border-color:var(--accent);
   }
   .csml-editor-actions button.primary:hover{ background:var(--accent-hover); border-color:var(--accent-hover); }
@@ -1813,7 +1894,6 @@ body.exporting .sectionBlock{
     border-radius:6px;
     padding:3px 10px;
     margin-bottom:8px;
-    transition:background .15s;
   }
   .csml-style-toggle:hover{ background:var(--border); }
   .csml-style-settings{
@@ -1915,16 +1995,27 @@ body.exporting .sectionBlock{
   .setlist-item-date{ color:var(--muted,#888); font-size:11px; white-space:nowrap; flex-shrink:0; }
   .setlist-item-btns{ display:flex; gap:4px; flex-shrink:0; }
   .setlist-item-btns button{
-    font-size:11px; padding:3px 8px; border:1px solid var(--border);
+    font-size:12px; padding:3px 8px; border:1px solid var(--border);
     border-radius:4px; background:transparent; cursor:pointer; color:inherit;
     line-height:1.3;
   }
   .setlist-item-btns button:disabled{ opacity:0.35; cursor:default; }
-  .setlist-item-btns button:not(:disabled):hover{ background:var(--hover,#f0f0f0); }
+  @media (pointer: coarse){
+    /* 44 px targets on touch (FAMILY-DESIGN §2) — the row's buttons are tapped on stage. */
+    .setlist-item-btns button{ min-width:44px; min-height:44px; padding:0 10px; }
+    /* …so on a narrow screen the title gets its own line and the buttons sit
+       under it, right-aligned, instead of squeezing the title to "A…". */
+    .setlist-item{ flex-wrap:wrap; }
+    .setlist-item-title{ flex:1 1 60%; }
+    .setlist-item-btns{ margin-left:auto; }
+  }
+  /* The panel's Close sits at the end of its actions row. */
+  #btnSetlistClose{ margin-left:auto; }
+  .setlist-item-btns button:not(:disabled):hover{ background:var(--hover); }
   .setlist-item-btns .btn-sl-load{ color:var(--accent); border-color:var(--accent); }
-  .setlist-item-btns .btn-sl-del{ color:#c00; border-color:#c00; }
+  .setlist-item-btns .btn-sl-del{ color:var(--danger); border-color:var(--danger); }
   .setlist-badge{
-    display:inline-block; background:var(--accent); color:#fff;
+    display:inline-block; background:var(--accent); color:var(--on-accent);
     border-radius:10px; font-size:11px; padding:1px 7px; margin-left:4px;
     font-weight:700; vertical-align:middle;
   }
@@ -1932,7 +2023,7 @@ body.exporting .sectionBlock{
     background:none; border:none; cursor:pointer; font-size:17px;
     line-height:1; padding:2px 6px; border-radius:4px; flex-shrink:0;
   }
-  #btnSetlistClose:hover{ background:#f0f0f0; }
+  #btnSetlistClose:hover{ background:var(--hover); }
   @media print{ .setlistPanel{ display:none !important; } }
 
   /* ── Brass / Horn / Sax Section transposer ───────────────────────────── */
@@ -1953,7 +2044,7 @@ body.exporting .sectionBlock{
     background:none; border:none; cursor:pointer; font-size:17px;
     line-height:1; padding:2px 6px; border-radius:4px;
   }
-  #btnBrassClose:hover{ background:#f0f0f0; }
+  #btnBrassClose:hover{ background:var(--hover); }
   .brass-intro{ font-size:12.5px; color:var(--muted,#666); margin-bottom:12px; line-height:1.45; }
   .brass-row{ margin-bottom:10px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; font-size:13px; }
   .brass-row > label:first-child{ min-width:88px; }
@@ -1982,7 +2073,7 @@ body.exporting .sectionBlock{
     border-radius:5px; background:transparent; color:var(--accent);
     cursor:pointer; text-decoration:none;
   }
-  .brass-result-card .dl:hover{ background:var(--accent); color:#fff; }
+  .brass-result-card .dl:hover{ background:var(--accent); color:var(--on-accent); }
   @media print{ .brassPanel{ display:none !important; } }
 
   .gpn-header{
@@ -2056,12 +2147,12 @@ body.exporting .sectionBlock{
     cursor:pointer; padding:4px 6px; border-radius:6px;
     color:var(--muted); line-height:1;
   }
-  #btnGpnClose:hover{ background:#f0f0f0; }
+  #btnGpnClose:hover{ background:var(--hover); }
   .gpn-container{
     min-height:300px;
     border:1px solid var(--border);
     border-radius:8px;
-    background:#fff;
+    background:var(--paper);
     overflow:auto;
     position:relative;
   }
@@ -2093,7 +2184,7 @@ body.exporting .sectionBlock{
     <!-- Tools (UI redesign Phase 5): every tool, grouped by job, in one sheet
          (#toolsSheet). Replaces the Advanced disclosure and the power-mode PIN. -->
     <div class="topRow">
-    <div class="title">Chord Sheet Maker Pro <span style="font-size:12px;font-weight:500;color:var(--muted);letter-spacing:0;">v1.10.0</span></div>
+    <div class="title">Chord Sheet Maker Pro</div>
     <div class="toolsWrap">
       <button class="outline toolsBtn" id="btnTools" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="All tools (Ctrl/⌘ K)"><svg class="btnIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg> Tools</button>
     </div>
@@ -2125,7 +2216,7 @@ body.exporting .sectionBlock{
         <!-- Import with format dropdown -->
         <div class="toolbar-group" data-stage-item="capture">
           <div class="import-wrap">
-            <button class="accent" id="btnImport">⬇ Import</button><button class="accent import-more" id="btnImportMore" title="Choose import format" aria-haspopup="true" aria-expanded="false">▾</button>
+            <button class="accent" id="btnImport" data-icon="open">Import</button><button class="accent import-more" id="btnImportMore" title="Choose import format" aria-haspopup="true" aria-expanded="false">▾</button>
             <div class="import-menu" id="importMenu" role="menu">
               <button class="import-item" id="btnImportMusicXML" role="menuitem">MusicXML / MXL</button>
               <button class="import-item" id="btnImportChordPro" role="menuitem">ChordPro</button>
@@ -2159,12 +2250,12 @@ body.exporting .sectionBlock{
 
         <!-- Playback — hear the chart (mini player on screens under 1000px) -->
         <div class="toolbar-group mini-dup" data-stage-item="prepare">
-          <button class="secondary" id="btnPlay" title="Play the chart — hear the chords and rhythm">&#9654; Play</button>
+          <button class="secondary" id="btnPlay" data-icon="play" title="Play the chart — hear the chords and rhythm">Play</button>
         </div>
 
         <!-- Performance Lyrics — chord-free auto-scrolling stage lyric sheet -->
         <div class="toolbar-group" data-stage-item="perform">
-          <button class="secondary" id="btnPerfLyrics" title="Perform Lyrics — auto-scrolling stage lyric sheet. Load the current chart's lyrics, or paste a lyric page (chords/AZLyrics/Genius); auto-detects sections + BPM/duration timing">&#127908; Perform Lyrics</button>
+          <button class="secondary" id="btnPerfLyrics" data-icon="mic" title="Perform Lyrics — auto-scrolling stage lyric sheet. Load the current chart's lyrics, or paste a lyric page (chords/AZLyrics/Genius); auto-detects sections + BPM/duration timing">Perform Lyrics</button>
         </div>
 
         <!-- Share — the one way out (family name, docs/FAMILY-DESIGN.md §3).
@@ -2179,7 +2270,7 @@ body.exporting .sectionBlock{
         <div class="toolbar-group" data-stage-item="library">
           <button class="outline" id="btnSave">Save</button>
           <button class="outline" id="btnLoad">Load</button>
-          <button class="secondary" id="btnLibrarySetlists" title="Setlists, Stage Sheets, Backup &amp; Restore">&#9776; Setlists</button>
+          <button class="secondary" id="btnLibrarySetlists" data-icon="library" title="Setlists, Stage Sheets, Backup &amp; Restore">Setlists</button>
         </div>
 
         <!-- Chart settings (family name) carries no data-stage-item: it is
@@ -2194,17 +2285,19 @@ body.exporting .sectionBlock{
            Tools row is their trigger, but their ids and handlers stay exactly as
            they were. Tuner and Play-Along each draw their own ✕ to stop. -->
       <div class="toolTargets" hidden>
+        <button type="button" id="btnTheme">Stage theme</button>
+        <button type="button" id="btnAbout">About</button>
         <button class="outline" id="btnConvertChordMark">ChordMark → CSMPN</button>
         <button class="diagnosticsToggle" id="btnDiagnostics" style="display:none;">Import Details <span class="arrow">&#9654;</span></button>
-        <button class="outline" id="btnCsmlHelp">♩ ChordSlashML Help</button>
+        <button class="outline" id="btnCsmlHelp">ChordSlashML Help</button>
         <button class="outline" id="btnCsmlEditor">⊞ ChordSlashML Editor</button>
-        <button class="outline" id="btnCsmlGuide">★ CSML Quick Start</button>
-        <button class="outline" id="btnAbcEditor">𝄞 ABC Notation</button>
-        <button class="outline" id="btnGpNotation">🎸 Tab View</button>
-        <button class="outline" id="btnBrassSection">&#127930; Brass Section</button>
+        <button class="outline" id="btnCsmlGuide">CSML Quick Start</button>
+        <button class="outline" id="btnAbcEditor">ABC Notation</button>
+        <button class="outline" id="btnGpNotation">Tab View</button>
+        <button class="outline" id="btnBrassSection">Brass Section</button>
         <button class="outline" id="btnTuner">Tuner</button>
         <button class="outline" id="btnRefAudio">Play-Along</button>
-        <button class="outline" id="btnSetlist">&#9776; Setlist<span class="setlist-badge" id="setlistBadge" style="display:none">0</span></button>
+        <button class="outline" id="btnSetlist">Setlist<span class="setlist-badge" id="setlistBadge" style="display:none">0</span></button>
         <input id="fileInputRefAudio" type="file" style="display:none" />
       </div>
 
@@ -2242,7 +2335,7 @@ body.exporting .sectionBlock{
 
     <div class="tips">
       <details class="guide">
-        <summary><strong>📖 Getting Started &amp; Syntax Guide</strong> — tap to open</summary>
+        <summary><strong data-icon="book">Getting Started &amp; Syntax Guide</strong> — tap to open</summary>
         <div class="guide-body">
 
           <details open>
@@ -2318,7 +2411,7 @@ body.exporting .sectionBlock{
     <!-- Guitar Pro / Power Tab Notation Panel -->
     <div id="gpNotationPanel" class="gpNotationPanel">
       <div class="gpn-header">
-        <h3>🎸 Guitar Tab / Notation View</h3>
+        <h3>Guitar Tab / Notation View</h3>
         <div class="gpn-controls">
           <label id="gpnTrackWrap" title="Choose which instrument to display" style="display:none">
             Instrument:
@@ -2335,8 +2428,8 @@ body.exporting .sectionBlock{
           <label id="gpnSectionsWrap" title="Show section markers (Intro, Verse, Chorus…). AlphaTab draws these over the first chord of each section, so they are off by default to keep chords readable — the section structure is always visible in the main editor.">
             <input type="checkbox" id="gpnSections"> Section labels
           </label>
-          <button id="btnGpnPrint" title="Print or save as PDF">⎙ Print</button>
-          <button id="btnGpnClose" title="Close notation view">&#x2715;</button>
+          <button id="btnGpnPrint" data-icon="print" title="Print or save as PDF">Print</button>
+          <button data-icon="close" aria-label="Close notation view" id="btnGpnClose" title="Close notation view"></button>
         </div>
         <div id="gpnPrintDialog" class="gpn-print-dialog" style="display:none" role="dialog" aria-label="Print instruments">
           <div class="gpn-pd-title">Print instruments</div>
@@ -2354,13 +2447,13 @@ body.exporting .sectionBlock{
             </select>
           </label>
           <div class="gpn-pd-actions">
-            <button id="gpnPrintGo" class="cta">⎙ Print</button>
+            <button id="gpnPrintGo" class="cta" data-icon="print">Print</button>
             <button id="gpnPrintCancel" class="outline">Cancel</button>
           </div>
         </div>
       </div>
       <div id="gpNotationContainer" class="gpn-container">
-        <div class="gpn-empty">Load a Guitar Pro (.gp/.gp5/.gpx) or Power Tab (.ptb) file first — then click <strong>🎸 Tab View</strong> to render the full notation here.</div>
+        <div class="gpn-empty">Load a Guitar Pro (.gp/.gp5/.gpx) or Power Tab (.ptb) file first — then click <strong>Tab View</strong> to render the full notation here.</div>
       </div>
     </div>
 
@@ -2394,15 +2487,15 @@ body.exporting .sectionBlock{
             </label>
             <span class="csml-toolbar-sep"></span>
             <span class="csml-toolbar-label">Transpose</span>
-            <button class="csml-transpose-btn" id="btnCsmlTransposeDown" title="Transpose down one semitone">▼ −1</button>
-            <button class="csml-transpose-btn" id="btnCsmlTransposeUp" title="Transpose up one semitone">▲ +1</button>
+            <button class="csml-transpose-btn" id="btnCsmlTransposeDown" title="Transpose down one semitone">−1</button>
+            <button class="csml-transpose-btn" id="btnCsmlTransposeUp" title="Transpose up one semitone">+1</button>
           </div>
-          <button id="btnCsmlEditorClose" title="Close editor">&#x2715;</button>
+          <button data-icon="close" aria-label="Close editor" id="btnCsmlEditorClose" title="Close editor"></button>
         </div>
       </div>
 
       <!-- CSML Style Settings (collapsible) -->
-      <button class="csml-style-toggle" id="btnCsmlStyleSettings" title="Toggle style settings">⚙ Style Settings <span id="csmlStyleArrow">▾</span></button>
+      <button class="csml-style-toggle" id="btnCsmlStyleSettings" data-icon="settings" title="Toggle style settings">Style Settings <span id="csmlStyleArrow">▾</span></button>
       <div class="csml-style-settings" id="csmlStyleSettings">
         <div class="csml-style-grid">
           <div class="csml-style-field">
@@ -2528,26 +2621,26 @@ Tempo: 120
       </div>
 
       <div class="csml-editor-workflow-hint">
-        <strong>Workflow:</strong> Import or paste a chart → <em>⬆ From Source</em> to convert it here → edit beat slots → <em>← Load into Chart</em> to render it.
+        <strong>Workflow:</strong> Import or paste a chart → <em>From Source</em> to convert it here → edit beat slots → <em>← Load into Chart</em> to render it.
         SVG / MusicXML / Print export from the preview above. Slash-Rhythm View (Chart settings) preserves exact beat positions when loading.
       </div>
       <div class="csml-editor-actions">
         <button class="primary" id="btnCsmlLoad" title="Convert this ChordSlashML to CSMPN and render it in the main chart (or to CSMPN+rhythm if Slash-Rhythm View is on in Chart settings)">← Load into Chart</button>
-        <button id="btnCsmlFromSource" title="Convert the current main chart to ChordSlashML and open it here for editing">⬆ From Source</button>
+        <button id="btnCsmlFromSource" title="Convert the current main chart to ChordSlashML and open it here for editing" data-icon="upload">From Source</button>
         <button id="btnCsmlSave" title="Download the ChordSlashML source as a .csml file">↓ Save .csml</button>
         <button id="btnCsmlDownloadSvg" title="Download the live preview as an SVG file">↓ SVG</button>
         <button id="btnCsmlDownloadPng" title="Download the live preview as a PNG image (2× resolution)">↓ PNG</button>
         <button id="btnCsmlDownloadXml" title="Download a MusicXML .xml file (opens in MuseScore, Dorico, Sibelius)">↓ MusicXML</button>
         <button id="btnCsmlDownloadLy" title="Download a LilyPond .ly source file">↓ LilyPond (.ly)</button>
-        <button id="btnCsmlPrint" title="Open a print-ready popup and print or save as PDF">⎙ Print</button>
+        <button id="btnCsmlPrint" data-icon="print" title="Open a print-ready popup and print or save as PDF">Print</button>
       </div>
     </div>
 
     <!-- ChordSlashML Syntax Reference Panel -->
     <div id="csmlHelpPanel" class="csmlHelpPanel">
       <div class="csml-help-header">
-        <h3>♩ ChordSlashML Syntax Reference</h3>
-        <button id="btnCsmlHelpClose" title="Close syntax reference">&#x2715;</button>
+        <h3>ChordSlashML Syntax Reference</h3>
+        <button data-icon="close" aria-label="Close syntax reference" id="btnCsmlHelpClose" title="Close syntax reference"></button>
       </div>
       <div class="csml-help-body">
         <p class="csml-section-hd">Header Fields</p>
@@ -2632,8 +2725,8 @@ Tempo: 100
     <!-- ChordSlashML Quick Start Guide -->
     <div id="csmlGuidePanel" class="csmlGuidePanel">
       <div class="guide-hdr">
-        <h3>★ ChordSlashML — Stage-Ready Sheet Guide</h3>
-        <button id="btnCsmlGuideClose" title="Close guide">&#x2715;</button>
+        <h3>ChordSlashML — Stage-Ready Sheet Guide</h3>
+        <button data-icon="close" aria-label="Close guide" id="btnCsmlGuideClose" title="Close guide"></button>
       </div>
       <p class="guide-intro">ChordSlashML uses pipe-delimited measures where every beat slot is visible. Each step below adds one layer — click <strong>Try this →</strong> to load the example into the live editor and see it render instantly.</p>
 
@@ -2741,21 +2834,21 @@ Tempo: 130
     <!-- ABC Notation Panel — render + playback -->
     <div id="abcPanel" class="abcPanel">
       <div class="abc-header">
-        <h3>𝄞 ABC Notation — render &amp; play</h3>
-        <button id="btnAbcClose" title="Close ABC panel">&#x2715;</button>
+        <h3>ABC Notation — render &amp; play</h3>
+        <button data-icon="close" aria-label="Close ABC panel" id="btnAbcClose" title="Close ABC panel"></button>
       </div>
       <div class="abc-controls">
         <span class="abc-ctl-label">Transpose</span>
-        <button id="btnAbcTrDown" title="Transpose down a semitone">▼ −1</button>
+        <button id="btnAbcTrDown" title="Transpose down a semitone">−1</button>
         <span id="abcTrReadout">0</span>
-        <button id="btnAbcTrUp" title="Transpose up a semitone">▲ +1</button>
+        <button id="btnAbcTrUp" title="Transpose up a semitone">+1</button>
         <span class="abc-ctl-sep"></span>
         <label title="Playback instrument">Sound <select id="abcInstrument"></select></label>
         <label title="Soundfont (larger = fuller, more to download)">Font <select id="abcSoundfont"></select></label>
         <label title="Show guitar tablature below the staff"><input type="checkbox" id="abcGuitarTab"> Guitar tab</label>
-        <label title="⬆ From Source: voice each chord as real staff notes + tab (not just the chord name)"><input type="checkbox" id="abcVoiceChords" checked> Voice chords</label>
+        <label title="From Source: voice each chord as real staff notes + tab (not just the chord name)"><input type="checkbox" id="abcVoiceChords" checked> Voice chords</label>
         <span class="abc-ctl-sep"></span>
-        <label title="Paper the ⎙ Print pages are laid out for. The page can't see what you pick in the print dialog, so set it here to fill the sheet.">Paper <select id="abcPaper">
+        <label title="Paper the Print pages are laid out for. The page can't see what you pick in the print dialog, so set it here to fill the sheet.">Paper <select id="abcPaper">
           <option value="letter" selected>Letter</option>
           <option value="a4">A4</option>
           <option value="a3">A3</option>
@@ -2778,7 +2871,7 @@ Tempo: 130
             <span id="abcPlayHint"></span>
           </div>
           <div id="abcTrainer" class="abc-trainer">
-            <strong>🐌 Tune Trainer</strong>
+            <strong>Tune Trainer</strong>
             <label>Start <input id="abcTrStart" type="number" min="10" max="400" step="5" value="60">%</label>
             <label>End <input id="abcTrEnd" type="number" min="10" max="400" step="5" value="100">%</label>
             <label>Step <input id="abcTrInc" type="number" min="0" max="100" step="5" value="10">%</label>
@@ -2791,12 +2884,12 @@ Tempo: 130
       <div class="abc-status" id="abcStatus"></div>
       <div class="abc-actions">
         <button class="primary" id="btnAbcLoad" title="Convert this ABC to a chord chart and render it in the main app">← Load into Chart</button>
-        <button id="btnAbcFromSource" title="Convert the current main chart to ABC and open it here">⬆ From Source</button>
-        <button id="btnAbcOpen" title="Open a .abc file into this panel">📂 Open .abc</button>
+        <button id="btnAbcFromSource" data-icon="upload" title="Convert the current main chart to ABC and open it here">From Source</button>
+        <button id="btnAbcOpen" data-icon="open" title="Open a .abc file into this panel">Open .abc</button>
         <button id="btnAbcSave" title="Download the ABC source as a .abc file">↓ Save .abc</button>
         <button id="btnAbcSvg" title="Download the rendered notation as an SVG file">↓ SVG</button>
         <button id="btnAbcMidi" title="Download a standard MIDI file of the tune">↓ MIDI</button>
-        <button id="btnAbcPrint" title="Open a print-ready popup and print or save as PDF">⎙ Print</button>
+        <button id="btnAbcPrint" data-icon="print" title="Open a print-ready popup and print or save as PDF">Print</button>
       </div>
       <input id="abcFileInput" type="file" accept=".abc,.abctxt,text/plain" style="display:none" />
     </div>
@@ -2804,8 +2897,8 @@ Tempo: 130
     <!-- Brass / Horn / Sax Section transposer -->
     <div id="brassPanel" class="brassPanel" style="display:none">
       <div class="brass-header">
-        <h3>&#127930; Brass / Horn / Sax Section</h3>
-        <button id="btnBrassClose" title="Close">&#x2715;</button>
+        <h3>Brass / Horn / Sax Section</h3>
+        <button data-icon="close" aria-label="Close" id="btnBrassClose" title="Close"></button>
       </div>
       <div class="brass-intro">
         Generate transposed parts for horn, brass and sax sections from the current chart, or from an uploaded
@@ -2852,15 +2945,15 @@ Tempo: 130
     <!-- Setlist / Songbook Manager Panel -->
     <div id="setlistPanel" class="setlistPanel">
       <div class="setlist-header">
-        <h3>&#9776; Setlist</h3>
+        <h3>Setlist</h3>
         <div class="setlist-header-actions">
           <button class="outline" id="btnSetlistAdd" title="Save current chart to setlist">+ Add Chart</button>
-          <button class="outline" id="btnSetlistPrint" title="Print all charts as one PDF">&#x2399; Print All</button>
-          <button class="outline" id="btnSetlistStage" title="Lyrics-only running order for the stand — auto-scrolls, prints one song per page">&#127908; Stage Sheets</button>
-          <button class="outline" id="btnSetlistBackup" title="Download a backup file of all your songs, setlists, and settings">&#x2B07; Backup</button>
-          <button class="outline" id="btnSetlistRestore" title="Restore your songs, setlists, and settings from a backup file">&#x2B06; Restore</button>
-          <button class="outline" id="btnSetlistClear" style="color:#c00;" title="Remove all charts">&#x2715; Clear All</button>
-          <button id="btnSetlistClose" title="Close">&#x2715;</button>
+          <button class="outline" id="btnSetlistPrint" title="Print all charts as one PDF" data-icon="print">Print All</button>
+          <button class="outline" id="btnSetlistStage" title="Lyrics-only running order for the stand — auto-scrolls, prints one song per page" data-icon="mic">Stage Sheets</button>
+          <button class="outline" id="btnSetlistBackup" title="Download a backup file of all your songs, setlists, and settings" data-icon="download">Backup</button>
+          <button class="outline" id="btnSetlistRestore" title="Restore your songs, setlists, and settings from a backup file" data-icon="upload">Restore</button>
+          <button class="outline" id="btnSetlistClear" style="color:var(--danger);" title="Remove all charts" data-icon="trash">Clear All</button>
+          <button data-icon="close" aria-label="Close" id="btnSetlistClose" title="Close"></button>
         </div>
       </div>
       <div id="setlistItems"></div>
@@ -2907,7 +3000,7 @@ Tempo: 130
       <div class="field" style="grid-column:1/-1">
         <label>Real Book (iGigBook) chart</label>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
-          <button class="outline" id="btnRealBookPreset" title="Set every Fake Book setting below to the staff-free Real Book look (Δ7, −, °, ø, handwritten font, boxed letters, no lyrics, fit to one page)">&#9733; Apply Real Book preset</button>
+          <button class="outline" id="btnRealBookPreset" title="Set every Fake Book setting below to the staff-free Real Book look (Δ7, −, °, ø, handwritten font, boxed letters, no lyrics, fit to one page)">Apply Real Book preset</button>
           <button class="outline" id="btnRealBookLayout" title="Rewrite the chart source: remove lyric lines and divider lines, box the section markers, fold repeated sections into |: :| with 1st/2nd endings, 4 bars per line">&#8594; Real Book layout (rewrites source)</button>
         </div>
       </div>
@@ -3211,6 +3304,11 @@ Tempo: 130
       <h3 id="toolsImport">Last import</h3>
       <button class="shareRow" type="button" data-tool="btnDiagnostics" data-panel="diagnosticsPanel" data-needs-import data-hint-on="What was detected in the last file." data-hint-off="Available after you import a file." data-keywords="diagnostics import details detected"><span class="shareRowName">Import Details</span><span class="shareRowHint">Available after you import a file.</span></button>
     </section>
+    <section class="shareGroup toolsGroup" aria-labelledby="toolsApp">
+      <h3 id="toolsApp">App</h3>
+      <button class="shareRow" type="button" data-tool="btnTheme" id="toolsThemeRow" role="switch" aria-checked="false" data-keywords="dark theme stage night dim colours colors"><span class="shareRowName">Stage theme</span><span class="shareRowHint">Dark, for dim rooms. Prints stay black on white.</span></button>
+      <button class="shareRow" type="button" data-tool="btnAbout" data-keywords="about version help"><span class="shareRowName">About</span><span class="shareRowHint">Version and the family of apps.</span></button>
+    </section>
     <p class="toolsEmpty" id="toolsEmpty" hidden>No tool matches.</p>
   </div>
 </dialog>
@@ -3272,8 +3370,12 @@ Tempo: 130
 <script src="realBook.js"></script>
 <script src="performanceLyrics.js"></script>
 <script src="handoffParts.js"></script>
+<!-- Toasts with Undo (toast.js, UI redesign Phase 6): the family's only way to
+     report a change or offer Undo — no alert / confirm / prompt. -->
+<div class="toastHost" id="toastHost" aria-live="polite"></div>
 <script src="songDetails.js"></script>
 <script src="libraryList.js"></script>
+<script src="toast.js"></script>
 <script>
 /* =========================================================
    Core constants / helpers
@@ -3404,6 +3506,10 @@ const featureInfo = {
   notation: {
     title: "VexFlow Notation Blocks",
     body: "Add {vt <notes>} anywhere in your CSMPN source to embed a VexFlow staff. Legacy note syntax still works, and the enhanced parser now supports multi-bar snippets, rests (qr), chords (<C4 E4 G4>/q), ties (C4/q^ C4/q), tempo/text directives, and modifiers like [staccato, lyric=\"Hello\", chord=\"Cmaj7\"]. Example: {vt [4/4] tempo=\"Allegro\" C4/q[lyric=\"Hel\"] D4/q[lyric=\"lo\"] | <E4 G4 C5>/h[chord=\"C\"] qr}"
+  },
+  about: {
+    title: "About",
+    body: "Chord Sheet Maker Pro v1.10.0 — the finishing app of a family: Tab Translator Pro reads tabs, scores and recordings; Chord Sheet Maker converts MusicXML and Guitar Pro; this app lays out, plays, prints and performs the chart. Everything runs in your browser; nothing is uploaded."
   },
   diagnostics: {
     title: "Import Details",
@@ -3919,7 +4025,7 @@ async function importViaRecognitionEngine(gpBuf, fileName, importStart, partInde
   const partNote = res.parts.length > 1 && partName ? `, from "${partName}"` : '';
   setStatus(
     `Imported ${label}: ${res.summary.bars} bars, ${res.summary.chords} chords${partNote}. ` +
-    (res.format === 'midi' ? 'Chords are read from the notes — review & edit.' : 'Use 🎸 Tab View for full notation.')
+    (res.format === 'midi' ? 'Chords are read from the notes — review & edit.' : 'Use Tools → Tab View for full notation.')
   );
   return true;
 }
@@ -4225,7 +4331,7 @@ fileInputAudio.addEventListener('change', async () => {
     box = document.createElement('div');
     box.className = 'tunerBox';
     box.innerHTML =
-      '<button class="tunerClose" aria-label="Close tuner">&#10005;</button>' +
+      '<button class="tunerClose" aria-label="Close tuner">' + Icons.svg('close') + '</button>' +
       '<div class="tunerNote" id="tunerNote">\u2014</div>' +
       '<div class="tunerMeter"><div class="tunerNeedle" id="tunerNeedle"></div></div>' +
       '<div class="tunerCents" id="tunerCents">play a note</div>';
@@ -4641,14 +4747,24 @@ document.getElementById('btnRealBookLayout').addEventListener('click', () => {
   if (!text.trim()) return;
   const r = window.RealBook.toRealBookCSMPN(text);
   const st = r.stats;
-  // Removing lyric lines loses data (Perform Lyrics reads them), so ask first.
-  if (st.lyricLinesRemoved > 0 &&
-      !window.confirm('Real Book layout removes ' + st.lyricLinesRemoved + ' lyric line(s) from the source. Continue?')){
-    return;
-  }
+  // Removing lyric lines loses data (Perform Lyrics reads them): apply, then
+  // offer Undo, which puts the previous chart text back (Phase 6 — no confirm()).
+  const before = text;
   sourceEl.value = r.csmpn;
   extractHeaderFromText(r.csmpn);
   updatePreview();
+  sourceEl.dispatchEvent(new Event('input', { bubbles: true }));
+  showToast({
+    text: 'Real Book layout' + (st.lyricLinesRemoved ? ' — ' + st.lyricLinesRemoved + ' lyric line(s) removed' : ' applied'),
+    action: { label: 'Undo', fn: function(){
+      if (sourceEl.value !== r.csmpn){ setStatus('The chart changed since — nothing undone.', 'warning'); return; }
+      sourceEl.value = before;
+      extractHeaderFromText(before);
+      updatePreview();
+      sourceEl.dispatchEvent(new Event('input', { bubbles: true }));
+      setStatus('Real Book layout undone.');
+    } },
+  });
   const bits = [];
   if (st.sectionsFolded) bits.push(st.sectionsFolded + ' section(s) folded into repeats' + (st.endings ? ' (' + st.endings + ' with 1st/2nd endings)' : ''));
   if (st.lyricLinesRemoved) bits.push(st.lyricLinesRemoved + ' lyric line(s) removed');
@@ -4835,10 +4951,22 @@ sourceEl.addEventListener('input', _debouncedPreview);
       commitEditing = null;
       wrap.remove();
       if (save){
+        const was = songDetails()[field] || '';
         const next = SD.setSongDetail(sourceEl.value, field, input.value);
         if (next !== sourceEl.value){
           sourceEl.value = next;
           sourceEl.dispatchEvent(new Event('input', { bubbles: true }));
+          const now = songDetails()[field] || '';
+          // Phase 6: every chip edit can be undone (it puts the old value back).
+          showToast({
+            text: f.label + (now ? ': ' + now : ' removed'),
+            action: { label: 'Undo', fn: function(){
+              const back = SD.setSongDetail(sourceEl.value, field, was);
+              if (back === sourceEl.value) return;
+              sourceEl.value = back;
+              sourceEl.dispatchEvent(new Event('input', { bubbles: true }));
+            } },
+          });
         }
       }
       render();
@@ -5430,12 +5558,50 @@ document.getElementById('btnTransposeReset').addEventListener('click', () => { c
 
   function setLabel(isPlaying){
     playing = isPlaying;
-    btnPlay.innerHTML = isPlaying ? '&#9632; Stop' : '&#9654; Play';
+    btnPlay.innerHTML = window.Icons ? Icons.svg(isPlaying ? 'stop' : 'play') + (isPlaying ? ' Stop' : ' Play') : (isPlaying ? 'Stop' : 'Play');
     btnPlay.classList.toggle('accent', isPlaying);
+  }
+
+  // Current bar highlight (UI redesign Phase 6): the schedule and the fake-book
+  // render come from the same bar parse, so bar i of the schedule is the i-th
+  // real .measure on the page. If the counts differ (Slash-Rhythm View's SVG, a
+  // chart edited since), nothing is highlighted rather than the wrong bar.
+  let hlRaf = 0;
+  let hlBars = null;
+  let hlNow = null;
+  function clearBarHighlight(){
+    if (hlRaf) cancelAnimationFrame(hlRaf);
+    hlRaf = 0;
+    if (hlNow) hlNow.classList.remove('isNow');
+    hlNow = null;
+    hlBars = null;
+  }
+  function startBarHighlight(schedule){
+    clearBarHighlight();
+    const measures = previewEl.querySelectorAll('.measure:not(.isPad)');
+    if (!schedule.barStarts || measures.length !== schedule.barStarts.length) return;
+    hlBars = measures;
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (function tick(){
+      if (!hlBars || !player) return;
+      const i = window.AudioPlayback.barAt(schedule.barStarts, player.elapsed());
+      const el = i >= 0 ? hlBars[i] : null;
+      if (el !== hlNow){
+        if (hlNow) hlNow.classList.remove('isNow');
+        if (el){
+          el.classList.add('isNow');
+          const r = el.getBoundingClientRect();
+          if (r.bottom > window.innerHeight - 140 || r.top < 0) el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+        }
+        hlNow = el;
+      }
+      hlRaf = requestAnimationFrame(tick);
+    })();
   }
 
   function stop(){
     if (player) player.stop();
+    clearBarHighlight();
     setLabel(false);
   }
 
@@ -5448,9 +5614,10 @@ document.getElementById('btnTransposeReset').addEventListener('click', () => { c
     if (!schedule.strikes.length){ setStatus('Nothing to play — add some chords first.', true); return; }
     if (!player) player = window.AudioPlayback.createPlayer();
     // createPlayer().play() resumes the AudioContext from this user gesture (iOS-safe)
-    const ok = player.play(schedule, () => { setLabel(false); setStatus('Playback finished.'); });
+    const ok = player.play(schedule, () => { clearBarHighlight(); setLabel(false); setStatus('Playback finished.'); });
     if (ok === false){ setStatus('Audio is not available in this browser.', true); return; }
     setLabel(true);
+    startBarHighlight(schedule);
     setStatus(`Playing — ${schedule.strikes.length} hits at ${schedule.tempo} BPM.`);
   });
 
@@ -5674,6 +5841,35 @@ document.getElementById('btnPerfLyrics').addEventListener('click', () => {
       if (spot) requestAnimationFrame(function(){ spot.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     });
   });
+})();
+
+// Stage theme + About (Tools → App, UI redesign Phase 6). The theme is a
+// CSS-variable swap (theme.js); the chart re-applies its colours so a sheet
+// colour left at its default follows the theme.
+(function(){
+  const btn = document.getElementById('btnTheme');
+  const row = document.getElementById('toolsThemeRow');
+  const about = document.getElementById('btnAbout');
+  if (!btn || !window.Theme) return;
+  function sync(){
+    const on = window.Theme.readTheme(localStorage) === 'stage';
+    if (row) row.setAttribute('aria-checked', String(on));
+  }
+  function setTheme(t){
+    window.Theme.saveTheme(localStorage, t);
+    window.Theme.applyTheme(document, t);
+    if (typeof applyFBSettings === 'function') applyFBSettings();
+    sync();
+  }
+  btn.addEventListener('click', function(){
+    const was = window.Theme.readTheme(localStorage);
+    const next = window.Theme.nextTheme(was);
+    setTheme(next);
+    showToast({ text: next === 'stage' ? 'Stage theme on' : 'Desk theme on',
+      action: { label: 'Undo', fn: function(){ setTheme(was); } } });
+  });
+  if (about) about.addEventListener('click', function(){ openFeatureInfo('about'); });
+  sync();
 })();
 
 // Floating Share button: long charts put the toolbar's Share far off-screen,
@@ -6255,14 +6451,18 @@ function loadLibrarySong(index){
   setStatus(`Loaded "${song.title}" from library.`);
 }
 
+// Songs deleted but not yet gone: hidden until their Undo toast ends (Phase 6).
+const _songsDeleting = [];
+
 function renderSongList(){
   const rowsEl = document.getElementById('songListRows');
   const find = document.getElementById('songListFind');
   if (!rowsEl || !find || !window.LibraryList) return;
-  const library = getSongLibrary();
+  const all = getSongLibrary();
+  const library = all.filter(function(s){ return _songsDeleting.indexOf(window.LibraryList.songKey(s)) === -1; });
   find.hidden = library.length <= 6;
   if (find.hidden) find.value = '';
-  const rows = window.LibraryList.listSongs(library, find.value);
+  const rows = window.LibraryList.listSongs(all, find.value, _songsDeleting);
   if (!library.length){
     rowsEl.innerHTML = '<p class="songListEmpty">No saved songs yet. Open or write a chart, then tap <strong>Save</strong>.</p>';
     return;
@@ -6272,14 +6472,41 @@ function renderSongList(){
     return;
   }
   rowsEl.innerHTML = rows.map(function(r){
-    return '<button type="button" class="shareRow songRow" data-song="' + r.index + '">' +
+    return '<div class="songItem">' +
+      '<button type="button" class="shareRow songRow" data-song="' + r.index + '">' +
       '<span class="shareRowName">' + escapeHtml(r.title) + '</span>' +
       (r.meta ? '<span class="shareRowHint">' + escapeHtml(r.meta) + '</span>' : '') +
-      '</button>';
+      '</button>' +
+      '<button type="button" class="songDelete" data-song-delete="' + escapeHtml(r.songKey) + '" aria-label="Delete ' + escapeHtml(r.title) + '">' +
+      '<svg class="btnIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>' +
+      '</button></div>';
   }).join('');
 }
 
+// Delete: the row goes now, the song only when the toast ends; Undo brings it back.
+function deleteLibrarySong(key){
+  const song = getSongLibrary().find(function(s){ return window.LibraryList.songKey(s) === key; });
+  if (!song || _songsDeleting.indexOf(key) !== -1) return;
+  _songsDeleting.push(key);
+  renderSongList();
+  function unhide(){
+    const i = _songsDeleting.indexOf(key);
+    if (i !== -1) _songsDeleting.splice(i, 1);
+  }
+  showToast({
+    text: 'Deleted "' + (song.title || 'Untitled') + '"',
+    action: { label: 'Undo', fn: function(){ unhide(); renderSongList(); } },
+    onCommit: function(){
+      unhide();
+      saveSongLibrary(window.LibraryList.removeSong(getSongLibrary(), key));
+      renderSongList();
+    },
+  });
+}
+
 document.getElementById('songListRows').addEventListener('click', function(e){
+  const del = e.target.closest('[data-song-delete]');
+  if (del) { deleteLibrarySong(del.dataset.songDelete); return; }
   const row = e.target.closest('[data-song]');
   if (row) loadLibrarySong(parseInt(row.dataset.song, 10));
 });
@@ -6450,6 +6677,9 @@ setStatus('Ready.');
     var env = JSON.parse(raw);
     if (!env || env.v !== 1 || !env.formats) return;
     var f = env.formats;
+    // What was open before, for the arrival toast's Undo (FAMILY-DESIGN §4).
+    var previousChart = sourceEl.value;
+    var previousLibrary = null;
 
     // Turn a CSMPN string into the live chart, mirroring the file-import handlers.
     // saveSourceDraft() persists it so a later reload keeps the imported chart
@@ -6489,6 +6719,7 @@ setStatus('Ready.');
     if (loaded && window.HandoffParts && Array.isArray(env.parts) && env.parts.length && typeof getSongLibrary === 'function' && typeof saveSongLibrary === 'function') {
       var parts = window.HandoffParts.normalizeParts(env);
       if (parts.length) {
+        previousLibrary = getSongLibrary();
         var merged = window.HandoffParts.mergePartsIntoLibrary(getSongLibrary(), parts);
         saveSongLibrary(merged.library);
         partsNote = ' ' + parts.length + ' part' + (parts.length === 1 ? '' : 's') + ' saved to the library (' + parts.map(function (p) { return p.name; }).join(', ') + ') — open them with Load.';
@@ -6500,6 +6731,19 @@ setStatus('Ready.');
       // through this same envelope (see chord-sheet-maker/docs/HANDOFF-CONTRACT.md).
       var srcName = env.source === 'tab-translator-pro' ? 'Tab Translator Pro' : 'Chord Sheet Maker';
       setStatus('Imported from ' + srcName + (env.title ? ' — ' + env.title : '') + '.' + partsNote);
+      // FAMILY-DESIGN §4: the arriving app shows a toast naming the sender, with
+      // Undo — which puts back the chart (and library) that was here before.
+      var arrived = sourceEl.value;
+      if (typeof showToast === 'function') showToast({
+        text: 'Opened from ' + srcName + (env.title ? ' — ' + env.title : ''),
+        action: { label: 'Undo', fn: function(){
+          if (sourceEl.value !== arrived) { setStatus('The chart changed since — nothing undone.', 'warning'); return; }
+          if (previousLibrary && typeof saveSongLibrary === 'function') saveSongLibrary(previousLibrary);
+          loadCsmpn(previousChart);
+          sourceEl.dispatchEvent(new Event('input', { bubbles: true }));
+          setStatus('Back to the chart you had open.');
+        } },
+      });
     }
 
     // Strip the query param so a manual refresh is a clean, normal load.
@@ -7647,6 +7891,7 @@ function csmpnToCsml(csmpnText) {
 // ── Setlist / Songbook Manager ────────────────────────────────────────────
 (function(){
   const SETLIST_KEY = 'csmp_setlist_v1';
+  const PRE_RESTORE_KEY = 'csmpn_preRestore'; // sessionStorage: the Undo of a restore
 
   const panel    = document.getElementById('setlistPanel');
   const itemsEl  = document.getElementById('setlistItems');
@@ -7692,10 +7937,10 @@ function csmpnToCsml(csmpnText) {
         <span class="setlist-item-title" title="${escapeHtml(it.title)}">${escapeHtml(it.title)}</span>
         <span class="setlist-item-date">${date}</span>
         <span class="setlist-item-btns">
-          <button class="btn-sl-up" title="Move up"${isFirst ? ' disabled' : ''}>&#9650;</button>
-          <button class="btn-sl-dn" title="Move down"${isLast  ? ' disabled' : ''}>&#9660;</button>
+          <button class="btn-sl-up" title="Move up" aria-label="Move ${escapeHtml(it.title)} up"${isFirst ? ' disabled' : ''}>${Icons.svg('up', 16)}</button>
+          <button class="btn-sl-dn" title="Move down" aria-label="Move ${escapeHtml(it.title)} down"${isLast  ? ' disabled' : ''}>${Icons.svg('down', 16)}</button>
           <button class="btn-sl-load">Load</button>
-          <button class="btn-sl-del">&#x2715;</button>
+          <button class="btn-sl-del" aria-label="Remove ${escapeHtml(it.title)} from the setlist">${Icons.svg('close', 16)}</button>
         </span>
       </div>`;
     }).join('');
@@ -7844,16 +8089,36 @@ function csmpnToCsml(csmpnText) {
       if (!res.ok) { setStatus('Restore failed: ' + res.error, true); return; }
       const sum = window.BackupRestore.backupSummary(res.envelope);
       const when = res.envelope.exportedAt ? new Date(res.envelope.exportedAt).toLocaleString() : 'unknown date';
-      const msg = `Restore this backup?\n\n` +
-        `• ${sum.songs} song(s)\n` +
-        `• ${sum.setlistCharts} setlist chart(s)\n` +
-        `• Settings: ${sum.hasSettings ? 'yes' : 'no'}\n` +
-        `• Saved: ${when}\n\n` +
-        `This REPLACES the songs, setlists, and settings currently on this device.`;
-      if (!confirm(msg)) return;
-      const n = window.BackupRestore.applyBackup(res.envelope, localStorage);
-      setStatus(`Restored ${n} item group(s). Reloading…`);
-      setTimeout(() => location.reload(), 600);
+      const what = `${sum.songs} song(s), ${sum.setlistCharts} setlist chart(s)` +
+        (sum.hasSettings ? ', settings' : '') + ` — saved ${when}`;
+      // A restore REPLACES this device's songs, setlists and settings and then
+      // reloads. Phase 6: no confirm() — keep a snapshot of what is here now
+      // (sessionStorage, which survives the reload), restore, reload, and offer
+      // Undo there. If the snapshot can't be kept, nothing changes until the
+      // toast's Restore is tapped.
+      function restoreNow(snap) {
+        if (snap) {
+          try { sessionStorage.setItem(PRE_RESTORE_KEY, JSON.stringify({ snapshot: snap, what: what })); }
+          catch (_) { /* no Undo then — the toast after the reload says so */ }
+        }
+        const n = window.BackupRestore.applyBackup(res.envelope, localStorage);
+        setStatus(`Restored ${n} item group(s). Reloading…`);
+        setTimeout(() => location.reload(), 600);
+      }
+      const snap = window.BackupRestore.buildBackup(localStorage);
+      let canUndo = false;
+      try {
+        sessionStorage.setItem(PRE_RESTORE_KEY + ':probe', JSON.stringify(snap));
+        sessionStorage.removeItem(PRE_RESTORE_KEY + ':probe');
+        canUndo = true;
+      } catch (_) { canUndo = false; }
+      if (canUndo) { restoreNow(snap); return; }
+      showToast({
+        text: 'Replace this device\'s songs, setlists and settings with the backup (' + what + ')? It can\'t be undone.',
+        tone: 'warn',
+        ms: 15000,
+        action: { label: 'Restore', fn: function(){ restoreNow(null); } },
+      });
     };
     reader.onerror = () => setStatus('Could not read the backup file.', true);
     reader.readAsText(file);
@@ -7868,11 +8133,40 @@ function csmpnToCsml(csmpnText) {
   });
 
   if (btnClear) btnClear.addEventListener('click', () => {
-    if (!getSetlist().length) return;
-    if (!confirm('Remove all charts from the setlist?')) return;
+    const prev = getSetlist();
+    if (!prev.length) return;
+    // Phase 6: clear now, Undo puts the charts back (no confirm()).
     saveSetlist([]);
     renderList();
+    showToast({
+      text: 'Setlist cleared (' + prev.length + ' chart' + (prev.length === 1 ? '' : 's') + ')',
+      action: { label: 'Undo', fn: function(){
+        if (getSetlist().length) { setStatus('The setlist changed since — nothing undone.', 'warning'); return; }
+        saveSetlist(prev);
+        renderList();
+      } },
+    });
   });
+
+  // After a restore's reload: offer Undo (the snapshot taken just before it).
+  (function offerRestoreUndo(){
+    let pending = null;
+    try { pending = JSON.parse(sessionStorage.getItem(PRE_RESTORE_KEY) || 'null'); } catch (_) { pending = null; }
+    if (!pending || !pending.snapshot || !window.BackupRestore) return;
+    function drop(){ try { sessionStorage.removeItem(PRE_RESTORE_KEY); } catch (_) {} }
+    showToast({
+      text: 'Backup restored (' + pending.what + ')',
+      tone: 'ok',
+      ms: 20000,
+      action: { label: 'Undo', fn: function(){
+        window.BackupRestore.revertToSnapshot(pending.snapshot, localStorage);
+        drop();
+        setStatus('Restore undone. Reloading…');
+        setTimeout(() => location.reload(), 400);
+      } },
+      onCommit: drop,
+    });
+  })();
   if (btnClose) btnClose.addEventListener('click', () => panel && panel.classList.remove('open'));
 })();
 

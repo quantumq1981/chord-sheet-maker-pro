@@ -249,3 +249,20 @@ test('an extension the table lacks still sounds, via the structural fallback', (
   const m = Array.from(AP.chordToMidi('C13'));
   assert.ok(m.length > 2, 'C13 still voices something');
 });
+
+test('the schedule carries each bar’s start (Phase 6 bar highlight) and barAt finds the sounding bar', () => {
+  const A = loadStack();
+  const s = A.buildSchedule('Title: T\nTempo: 120\nTime: 4/4\n\n- A\n| C | G | Am | F |\n');
+  const starts = Array.from(s.barStarts);
+  assert.deepEqual(starts, [0, 2, 4, 6], 'four 4/4 bars at 120 = 2 s each');
+  assert.equal(A.barAt(starts, -0.1), -1);
+  assert.equal(A.barAt(starts, 0), 0);
+  assert.equal(A.barAt(starts, 1.99), 0);
+  assert.equal(A.barAt(starts, 2), 1);
+  assert.equal(A.barAt(starts, 7.5), 3);
+  assert.equal(A.barAt(starts, 99), 3);
+  assert.equal(A.barAt([], 1), -1);
+  assert.equal(A.barAt(null, 1), -1);
+  // A "%" bar still counts as a bar (it sounds; the page draws it).
+  assert.equal(A.buildSchedule('Tempo: 120\n\n| C | % | G |\n').barStarts.length, 3);
+});

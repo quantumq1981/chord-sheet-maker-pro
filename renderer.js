@@ -293,7 +293,9 @@ function renderMeasure(bar, alignClass){
     ? `<span class="measureTimeSig">${renderInlineTimeSig(bar.timeSig)}</span>`
     : '';
   if(!raw){
-    return `<div class="measure${cls}">${tsHtml}<div class="beats"><span class="beat"></span></div></div>`;
+    // A row's padding cell is marked so the Play bar highlight skips it.
+    const padCls = isObj && bar.pad ? ' isPad' : '';
+    return `<div class="measure${cls}${padCls}">${tsHtml}<div class="beats"><span class="beat"></span></div></div>`;
   }
   const beats = raw.split('_').map(s => s.trim()).filter(Boolean);
   const beatHtml = (beats.length ? beats : [raw]).map((b) => renderBeatContent(b)).join('');
@@ -1620,8 +1622,8 @@ function updatePreview(){
   // Apply custom colors to the rendered sheet
   const sheetEl = document.querySelector('.sheet');
   if (sheetEl){
-    sheetEl.style.background = fbSettings.bgColor || '#ffffff';
-    sheetEl.style.color = fbSettings.fgColor || '#111111';
+    sheetEl.style.background = typeof themedSheetColor === 'function' ? themedSheetColor('bg', fbSettings.bgColor, '#ffffff') : (fbSettings.bgColor || '#ffffff');
+    sheetEl.style.color = typeof themedSheetColor === 'function' ? themedSheetColor('fg', fbSettings.fgColor, '#111111') : (fbSettings.fgColor || '#111111');
     // Slash-Rhythm View's printed pages (.print-page-container) are already
     // exact physical-page boxes with their own card styling — .sheet's own
     // padding/max-width (sized for the fake-book HTML mode) would double up

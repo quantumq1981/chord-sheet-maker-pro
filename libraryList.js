@@ -12,7 +12,10 @@
      - the line under the title reads the song's own header lines (composer,
        key) through SongDetails when it is loaded, else a small fallback;
      - an optional query keeps rows whose title, composer or key contain every
-       word (case- and accent-insensitive).
+       word (case- and accent-insensitive);
+     - Phase 6: rows carry `key` (songKey: title + saved time, which stays the
+       same while indices shift), `hidden` keys are left out (a delete waiting
+       for its Undo toast to end), and removeSong drops one entry by key.
 ========================================================= */
 (function (root) {
   'use strict';
@@ -41,21 +44,44 @@
     return m ? m[1] : '';
   }
 
+  /** A saved song's identity: its title + saved time (indices shift on delete). */
+  function songKey(entry) {
+    if (!entry || typeof entry !== 'object') return '';
+    return String(entry.title || '') + '\u0001' + String(entry.savedAt || '');
+  }
+
+  /** library without the first entry whose songKey is `key` (a new array). */
+  function removeSong(library, key) {
+    var list = Array.isArray(library) ? library.slice() : [];
+    for (var i = 0; i < list.length; i++) {
+      if (songKey(list[i]) === key) {
+        list.splice(i, 1);
+        break;
+      }
+    }
+    return list;
+  }
+
   /**
-   * library → [{ index, title, composer, key, day, meta }] newest first,
-   * filtered by `query` when given.
+   * library → [{ index, songKey, title, composer, key, day, meta }] newest first,
+   * filtered by `query` when given; entries whose songKey is in `hidden` are left out.
    */
-  function listSongs(library, query) {
+  function listSongs(library, query, hidden) {
+    var hide = {};
+    (Array.isArray(hidden) ? hidden : []).forEach(function (k) {
+      hide[k] = true;
+    });
     var rows = (Array.isArray(library) ? library : [])
       .map(function (s, index) {
         if (!s || typeof s !== 'object') return null;
+        if (hide[songKey(s)]) return null;
         var h = headerOf(s.content);
         var title = String(s.title || '').trim() || 'Untitled';
         var composer = String(h.composer || '').trim();
         var key = String(h.key || '').trim();
         var day = savedDay(s.savedAt);
         var meta = [composer, key ? 'Key ' + key : '', day].filter(Boolean).join(' · ');
-        return { index: index, title: title, composer: composer, key: key, day: day, at: String(s.savedAt || ''), meta: meta };
+        return { index: index, songKey: songKey(s), title: title, composer: composer, key: key, day: day, at: String(s.savedAt || ''), meta: meta };
       })
       .filter(Boolean);
     var words = fold(query).split(/\s+/).filter(Boolean);
@@ -72,11 +98,11 @@
       return a.title.localeCompare(b.title);
     });
     return rows.map(function (r) {
-      return { index: r.index, title: r.title, composer: r.composer, key: r.key, day: r.day, meta: r.meta };
+      return { index: r.index, songKey: r.songKey, title: r.title, composer: r.composer, key: r.key, day: r.day, meta: r.meta };
     });
   }
 
-  var api = { listSongs: listSongs, savedDay: savedDay };
+  var api = { listSongs: listSongs, savedDay: savedDay, songKey: songKey, removeSong: removeSong };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.LibraryList = api;
 })(typeof window !== 'undefined' ? window : typeof globalThis !== 'undefined' ? globalThis : this);

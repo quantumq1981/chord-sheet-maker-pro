@@ -25,16 +25,18 @@ The family is **recognize → normalize → finish**:
 **This repo is the family's finishing app (the "stage").**
 
 ## ▶ UI redesign — where it stands (read first if you're doing UI work)
-**Full handoff: `docs/UI-REDESIGN-HANDOFF.md` → "Start here".** As of 2026-11-29 (end of session):
+**Full handoff: `docs/UI-REDESIGN-HANDOFF.md` → "Start here".** As of 2026-11-30:
 - **Merged:** quick fixes (#387), **Phase 2** chart-first phone/iPad + four places Open · Chart · Perform ·
   Library (#388), simulator fixes (#389), **Phase 4** one Share sheet (#390), **Phase 3** song-detail
-  chips (#392).
-- **Built (branch `claude/keen-hopper-wwytmq`):** **Phase 5** — Tools sheet (⋯ Tools / ⌘K), Advanced +
-  `power-only` + the PIN retired, ChordSlashML tabs, Chart settings, Library song list (`libraryList.js`).
-- **Next:** Phase 6 (polish, toasts for the 3 remaining `confirm()`) → Phase 7 (chord sheet).
+  chips (#392), **Phase 5** Tools sheet + Advanced/PIN retired + Library song list (#393).
+- **Built (branch `claude/keen-hopper-wwytmq`):** **Phase 6** — toasts with Undo (`toast.js`; no
+  alert/confirm/prompt left), Stage theme (`theme.js`, Tools → App), current-bar highlight during Play,
+  button tiers, paper sheet, icon set (`icons.js`), 44 px targets, version → About.
+- **Next:** Phase 7 (chord sheet; re-vendor `recognitionEngine.mjs` first).
 - **Pending on a real iPhone/iPad:** print / save as PDF from the Share sheet; Tuner + Play-Along from a
-  Tools row (mic / file picker in the same tap); chip editing (Done/blur saves, no zoom); 44 px targets.
-- Gates now: **1014 + 486**. Family rules: `docs/FAMILY-DESIGN.md` (same file in all three repos).
+  Tools row (mic / file picker in the same tap); chip editing (Done/blur saves, no zoom); 44 px targets;
+  Stage theme in a dark room; restore-backup Undo after the reload.
+- Gates now: **1041 + 486**. Family rules: `docs/FAMILY-DESIGN.md` (same file in all three repos).
 
 ---
 
@@ -99,6 +101,9 @@ The family is **recognize → normalize → finish**:
 | `settings.js` | Fake Book Settings state: `fbSettings`, font maps, `applyFBSettings`, `setStatus`, `filterLyricsLines` |
 | `renderer.js` | CSMPN HTML renderer: `renderDoc`, `updatePreview`, VexFlow notation helpers |
 | `libraryList.js` | The Library place's song list (`window.LibraryList.listSongs`, pure): newest first, header-derived meta, find |
+| `toast.js` | Toasts with Undo (`window.Toast`, `showToast`): pure queue (max 3; action = no commit, timeout/✕ = `onCommit`) + the `#toastHost` glue |
+| `theme.js` | Desk / Stage theme (`window.Theme`): stored choice, `applyTheme` (`<html data-theme>`), `sheetColor` (a default sheet colour follows the theme) |
+| `icons.js` | The family icon set (`window.Icons`): path data, `svg(name)`, `decorate()` for `[data-icon]` |
 | `songDetails.js` | Song details (Title/Composer/Key/Time/Tempo/Style) read from + written to the chart text's header lines (`window.SongDetails`, pure) — the chips above the chart |
 | `importPipeline.js` | All format importers: `SongModel`, `extractHeaderFromText`, `importUGText`, `importChordPro`, `importMusicXML`, `importIRealPro`, `importUGProPDF`, etc. |
 | `chordSlashMLRenderer.js` | Browser IIFE bundle: ChordSlashML parser + SVG renderer + LilyPond + MusicXML + CSMPN transpiler; exposes `window.csml` |
@@ -2748,3 +2753,22 @@ Plan + details: `docs/UI-REDESIGN-HANDOFF.md` Phase 5 (grouping approved by the 
 - Guards: `tests/uiShell.test.mjs` (groups + order, rows drive real handlers, close-then-run, ⌘K, CSML tabs,
   no Advanced/PIN left, Library list), `tests/libraryList.test.mjs`, `tests/backupRestore.test.mjs`.
 - Gates: 1014 + 486. Chromium 390 / 820 / 1366 px. **iOS Safari device check pending.**
+
+## UI redesign Phase 6 — polish (2026-11-30)
+Plan + details: `docs/UI-REDESIGN-HANDOFF.md` Phase 6; rules: `docs/FAMILY-DESIGN.md` §1–§2.
+- **Toasts with Undo** (`toast.js`): Real Book layout, setlist Clear All, restore a backup (snapshot in
+  `sessionStorage` → Undo after the reload, `BackupRestore.revertToSnapshot`), Library song Delete (hidden
+  now, deleted in `onCommit`; `LibraryList.songKey`/`removeSong`), chip edits, handoff arrival. **No
+  `alert`/`confirm`/`prompt` anywhere** (guarded over index.html + every root .js).
+- **Stage theme** (`theme.js`): `<html data-theme="stage">` swaps the tokens in index.html (`--paper`,
+  `--paper-ink`, `--chord-ink`, `--hover`, `--section-bg`, `--on-accent`, `--on-ink`, `--danger`, … plus the
+  Family ones). **Use tokens, never colour literals, in new CSS.** Print and `body.exporting` reset to Desk.
+  Sheet colours left at their defaults follow the theme (`themedSheetColor` in settings.js).
+- **Current bar during Play**: `buildSchedule().barStarts` + `barAt` + `player.elapsed()`; highlighted only
+  when the real `.measure` count (padding = `.isPad`) equals the schedule's bars.
+- **Tiers** (`.accent` Primary, `.secondary` Transport pill, `.outline` Quiet), system-ui interface font,
+  paper sheet (no card around the chart), 120 ms transform/opacity motion only, 44 px on touch, icons via
+  `data-icon` / `Icons.svg()`, version in Tools → App → About.
+- Guards: `tests/toast.test.mjs`, `tests/theme.test.mjs`, `tests/icons.test.mjs`, `tests/uiShell.test.mjs`
+  (Phase 6 block), `tests/libraryList.test.mjs`, `tests/backupRestore.test.mjs`, `tests/audioPlayback.test.mjs`.
+- Gates: 1041 + 486. Chromium 390 / 820 / 1366 px, Desk + Stage. **iOS Safari device check pending.**
