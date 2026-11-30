@@ -168,6 +168,9 @@
   }
 
   body{
+    /* Chord colour: the one picked in Chart settings, else the theme's. Set here
+       (not on :root) so the print / export reset of --chord-ink below applies. */
+    --fb-chord-color: var(--fb-chord-custom, var(--chord-ink, #20201c));
     margin:0;
     padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     /* Interface text: the system font (FAMILY-DESIGN §2). The chart sheet keeps
@@ -4957,10 +4960,14 @@ sourceEl.addEventListener('input', _debouncedPreview);
           sourceEl.value = next;
           sourceEl.dispatchEvent(new Event('input', { bubbles: true }));
           const now = songDetails()[field] || '';
-          // Phase 6: every chip edit can be undone (it puts the old value back).
+          const edited = sourceEl.value;
+          // Phase 6: every chip edit can be undone (it puts the old value back) —
+          // only while the chart is still the one that was edited, so Undo can't
+          // write into a song loaded since.
           showToast({
             text: f.label + (now ? ': ' + now : ' removed'),
             action: { label: 'Undo', fn: function(){
+              if (sourceEl.value !== edited){ setStatus('The chart changed since — nothing undone.', 'warning'); return; }
               const back = SD.setSongDetail(sourceEl.value, field, was);
               if (back === sourceEl.value) return;
               sourceEl.value = back;
@@ -8013,6 +8020,10 @@ function csmpnToCsml(csmpnText) {
   }
 
   function handleItemClick(e) {
+    // The row's buttons hold icons now, so the click can land on the <svg>:
+    // read the action from the button, not from e.target.
+    const btn = e.target.closest('button');
+    const is = (cls) => !!btn && btn.classList.contains(cls);
     const item = e.target.closest('.setlist-item');
     if (!item) return;
     const id = item.dataset.id;
@@ -8020,7 +8031,7 @@ function csmpnToCsml(csmpnText) {
     const idx = items.findIndex(x => x.id === id);
     if (idx === -1) return;
 
-    if (e.target.classList.contains('btn-sl-load')) {
+    if (is('btn-sl-load')) {
       const sourceEl = document.getElementById('source');
       if (sourceEl) {
         sourceEl.value = items[idx].source;
@@ -8028,15 +8039,15 @@ function csmpnToCsml(csmpnText) {
         setStatus('Loaded: ' + items[idx].title, 'ok');
         panel.classList.remove('open');
       }
-    } else if (e.target.classList.contains('btn-sl-del')) {
+    } else if (is('btn-sl-del')) {
       items.splice(idx, 1);
       saveSetlist(items);
       renderList();
-    } else if (e.target.classList.contains('btn-sl-up') && idx > 0) {
+    } else if (is('btn-sl-up') && idx > 0) {
       [items[idx - 1], items[idx]] = [items[idx], items[idx - 1]];
       saveSetlist(items);
       renderList();
-    } else if (e.target.classList.contains('btn-sl-dn') && idx < items.length - 1) {
+    } else if (is('btn-sl-dn') && idx < items.length - 1) {
       [items[idx], items[idx + 1]] = [items[idx + 1], items[idx]];
       saveSetlist(items);
       renderList();

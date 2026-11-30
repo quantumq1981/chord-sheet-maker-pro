@@ -44,7 +44,7 @@ show the print dialog.
 
 **Every PR:** branch from `origin/main`, run all four gates
 (`npm run lint && npm run format:check && npm run build && npm run test:all`, currently
-**1041 + 486**), render at 390×844 / 820×1180 / 1366×900 with Playwright, add guards to
+**1044 + 486**), render at 390×844 / 820×1180 / 1366×900 with Playwright, add guards to
 `tests/uiShell.test.mjs`, update this file + `CLAUDE.md`.
 
 **Patterns to reuse (don't reinvent):**

@@ -837,3 +837,31 @@ test('Phase 6: motion is 120 ms, transform/opacity only, off under reduced motio
   }
   assert.match(style, /@media \(prefers-reduced-motion: reduce\)\{\s*button\{ transition:none; \}/);
 });
+
+// ── Phase 6 review fixes (Codex on #394) ────────────────────────────────────
+
+test('Phase 6: print / export chord colour comes back to Desk (resolved on <body>, not <html>)', () => {
+  assert.match(
+    html,
+    /body\{\s*\/\*[\s\S]*?\*\/\s*--fb-chord-color: var\(--fb-chord-custom, var\(--chord-ink, #20201c\)\);/
+  );
+  const settings = read('settings.js');
+  assert.match(settings, /root\.style\.removeProperty\('--fb-chord-color'\);/);
+  assert.match(settings, /root\.style\.setProperty\('--fb-chord-custom', chordCss\);/);
+  assert.doesNotMatch(settings, /setProperty\('--fb-chord-color'/);
+});
+
+test('Phase 6: setlist row actions read the clicked button (its icon may be the target)', () => {
+  const fn = html.slice(html.indexOf('function handleItemClick'));
+  const body = fn.slice(0, fn.indexOf('\n  }\n'));
+  assert.match(body, /const btn = e\.target\.closest\('button'\);/);
+  assert.doesNotMatch(body, /e\.target\.classList\.contains/);
+});
+
+test('Phase 6: chip-edit Undo only applies to the chart that was edited', () => {
+  const chips = html.slice(html.indexOf('// Song-detail chips'));
+  assert.match(
+    chips.slice(0, 7000),
+    /const edited = sourceEl\.value;[\s\S]*if \(sourceEl\.value !== edited\)\{[^}]*return; \}/
+  );
+});

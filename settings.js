@@ -187,7 +187,14 @@ function applyFBSettings(){
   root.style.setProperty('--fb-font-scale-base', FONT_SCALE_MAP[fbSettings.fontSize] || 1);
   root.style.setProperty('--fb-line-spacing', fbSettings.lineSpacing + 'px');
   root.style.setProperty('--fb-bars-per-row', fbSettings.barsPerRow);
-  root.style.setProperty('--fb-chord-color', themedSheetColor('chord', fbSettings.chordColor, '#20201c'));
+  // A picked chord colour goes in --fb-chord-custom; left at the default, the
+  // chord colour comes from --chord-ink (the theme). The two are combined on
+  // <body> (index.html), not on <html>: a custom property resolves var() where
+  // it is set, so <body>'s print / export reset of --chord-ink must be in scope.
+  root.style.removeProperty('--fb-chord-color');
+  const chordCss = themedSheetColor('chord', fbSettings.chordColor, '#20201c');
+  if (/^var\(/.test(chordCss)) root.style.removeProperty('--fb-chord-custom');
+  else root.style.setProperty('--fb-chord-custom', chordCss);
   const chordPack = getChordFontPackConfig(fbSettings.chordFontPack);
   const isAscPack = ['pori', 'norfolk', 'norfolksans'].includes(fbSettings.chordFontPack);
   // Apply font families via CSS custom properties

@@ -36,7 +36,7 @@ The family is **recognize → normalize → finish**:
 - **Pending on a real iPhone/iPad:** print / save as PDF from the Share sheet; Tuner + Play-Along from a
   Tools row (mic / file picker in the same tap); chip editing (Done/blur saves, no zoom); 44 px targets;
   Stage theme in a dark room; restore-backup Undo after the reload.
-- Gates now: **1041 + 486**. Family rules: `docs/FAMILY-DESIGN.md` (same file in all three repos).
+- Gates now: **1044 + 486**. Family rules: `docs/FAMILY-DESIGN.md` (same file in all three repos).
 
 ---
 
@@ -2771,4 +2771,4 @@ Plan + details: `docs/UI-REDESIGN-HANDOFF.md` Phase 6; rules: `docs/FAMILY-DESIG
   `data-icon` / `Icons.svg()`, version in Tools → App → About.
 - Guards: `tests/toast.test.mjs`, `tests/theme.test.mjs`, `tests/icons.test.mjs`, `tests/uiShell.test.mjs`
   (Phase 6 block), `tests/libraryList.test.mjs`, `tests/backupRestore.test.mjs`, `tests/audioPlayback.test.mjs`.
-- Gates: 1041 + 486. Chromium 390 / 820 / 1366 px, Desk + Stage. **iOS Safari device check pending.**
+- Gates: 1044 + 486. Chromium 390 / 820 / 1366 px, Desk + Stage. **iOS Safari device check pending.**
