@@ -87,3 +87,25 @@ test('bad entries are skipped; missing title / date are handled', () => {
   assert.deepEqual(plain(L.listSongs('not a list')), []);
   assert.deepEqual(plain(L.listSongs(undefined)), []);
 });
+
+test('delete with Undo: hidden rows are left out; removeSong drops exactly one entry by key', () => {
+  const L = load(true);
+  const pegKey = L.songKey(LIB[1]);
+  assert.deepEqual(
+    plain(L.listSongs(LIB, '', [pegKey])).map((r) => r.title),
+    ['Amazing Grace', 'Sin City Blues']
+  );
+  assert.equal(plain(L.listSongs(LIB))[0].songKey, pegKey);
+  const after = plain(L.removeSong(LIB, pegKey));
+  assert.deepEqual(
+    after.map((s) => s.title),
+    ['Sin City Blues', 'Amazing Grace']
+  );
+  assert.equal(LIB.length, 3, 'the input is not changed');
+  // Two saves of one title at different times are different songs.
+  const twice = [LIB[0], { ...LIB[0], savedAt: '2026-11-02T00:00:00.000Z' }];
+  assert.equal(plain(L.removeSong(twice, L.songKey(twice[1]))).length, 1);
+  assert.equal(plain(L.removeSong(twice, L.songKey(twice[1])))[0].savedAt, LIB[0].savedAt);
+  assert.deepEqual(plain(L.removeSong(LIB, 'missing')).length, 3);
+  assert.equal(L.songKey(null), '');
+});

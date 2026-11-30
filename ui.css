@@ -78,9 +78,6 @@ body[data-stage='library'] [data-stage-item]:not([data-stage-item~='library']) {
   justify-content: center;
   gap: 2px;
   padding: 6px 4px;
-  transition:
-    color 0.12s ease,
-    background 0.12s ease;
 }
 
 .stageNav button:hover {
@@ -292,6 +289,49 @@ body.has-stage-nav {
 
 @media (hover: hover) {
   .songRow:hover {
+    background: var(--stamp-tint);
+  }
+}
+
+.songItem {
+  display: flex;
+  align-items: stretch;
+}
+
+.songItem .songRow {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Delete a saved song: the row goes now, the song when the Undo toast ends. */
+.songDelete {
+  flex: 0 0 auto;
+  width: var(--ui-touch);
+  min-height: var(--ui-touch);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.songDelete .btnIcon {
+  width: 20px;
+  height: 20px;
+}
+
+.songDelete:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+@media (hover: hover) {
+  .songDelete:hover {
+    color: var(--accent);
     background: var(--stamp-tint);
   }
 }
@@ -877,8 +917,112 @@ body.exporting #miniPlayer {
   .viewSwitch,
   .songChips,
   #toolsSheet,
-  #songList {
+  #songList,
+  .toastHost {
     display: none !important;
+  }
+}
+
+/* ===== Toasts with Undo (UI redesign phase 6, toast.js) =================== *
+ * The family's only way to report a change or offer Undo (no alert / confirm /
+ * prompt). Bottom-centre, above the stage nav and the mini player; at most 3.
+ * Ink pill so it reads on the Desk ground and the Stage theme alike.         */
+.toastHost {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--ui-nav-h) + env(safe-area-inset-bottom, 0px) + 76px);
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: min(100%, 520px);
+  min-height: var(--ui-touch);
+  padding: 4px 4px 4px 16px;
+  border-radius: 12px;
+  background: var(--ui-toast-bg, #20201c);
+  color: var(--ui-toast-ink, #faf8f2);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.22);
+  font-size: 15px;
+  line-height: 1.3;
+  animation: ui-toast-in 120ms ease-out;
+}
+
+.toast--error {
+  box-shadow: inset 4px 0 0 #e06c75, 0 4px 18px rgba(0, 0, 0, 0.22);
+}
+
+.toast--warn {
+  box-shadow: inset 4px 0 0 #e9a24b, 0 4px 18px rgba(0, 0, 0, 0.22);
+}
+
+.toast--ok {
+  box-shadow: inset 4px 0 0 #98c379, 0 4px 18px rgba(0, 0, 0, 0.22);
+}
+
+.toastText {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+.toastAction,
+.toastClose {
+  flex: 0 0 auto;
+  min-height: var(--ui-touch);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.toastAction {
+  padding: 0 14px;
+  font-weight: 700;
+  color: var(--ui-toast-action, #ffb38f);
+}
+
+.toastClose {
+  width: var(--ui-touch);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.75;
+}
+
+.toastAction:focus-visible,
+.toastClose:focus-visible {
+  outline: 3px solid var(--ui-toast-action, #ffb38f);
+  outline-offset: -3px;
+}
+
+@keyframes ui-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (min-width: 1000px) {
+  .toastHost {
+    left: calc(var(--ui-rail-w) + 12px);
+    bottom: 18px;
   }
 }
 
@@ -886,5 +1030,9 @@ body.exporting #miniPlayer {
   .viewSwitch button,
   .stageNav button {
     transition: none !important;
+  }
+
+  .toast {
+    animation: none !important;
   }
 }

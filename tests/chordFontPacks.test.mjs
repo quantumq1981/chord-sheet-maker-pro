@@ -26,6 +26,9 @@ function loadSettings() {
           setProperty: (k, v) => {
             props[k] = v;
           },
+          removeProperty: (k) => {
+            delete props[k];
+          },
         },
       },
       querySelector: () => null,

@@ -18,6 +18,7 @@ function memStorage(initial = {}) {
   return {
     getItem: (k) => (m.has(k) ? m.get(k) : null),
     setItem: (k, v) => m.set(k, String(v)),
+    removeItem: (k) => m.delete(k),
     _map: m,
   };
 }
@@ -115,4 +116,24 @@ test('backupFilename is date-stamped', () => {
     B.backupFilename(new Date('2026-06-07T12:00:00Z')),
     /^chord-sheet-backup-2026-06-07\.json$/
   );
+});
+
+test('revertToSnapshot is the Undo of a restore: keys back, keys the restore added removed', () => {
+  const BR = loadBackup();
+  const before = memStorage({ csmpn_library: '[{"title":"Mine"}]', other_app_key: 'keep' });
+  const snapshot = BR.buildBackup(before);
+  const backup = BR.buildBackup(
+    memStorage({ csmpn_library: '[{"title":"Theirs"}]', csmp_setlist_v1: '[1,2]' })
+  );
+  BR.applyBackup(backup, before);
+  assert.equal(before.getItem('csmp_setlist_v1'), '[1,2]');
+  assert.equal(BR.revertToSnapshot(snapshot, before), true);
+  assert.equal(before.getItem('csmpn_library'), '[{"title":"Mine"}]');
+  assert.equal(before.getItem('csmp_setlist_v1'), null, 'the setlist the restore added is gone');
+  assert.equal(
+    before.getItem('other_app_key'),
+    'keep',
+    'keys outside the whitelist are never touched'
+  );
+  assert.equal(BR.revertToSnapshot(null, before), false);
 });

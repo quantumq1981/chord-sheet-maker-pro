@@ -237,6 +237,7 @@
     var offFrac = swing ? 0.66 : 0.5; // where the off-beat lands within the beat
 
     var strikes = [];
+    var barStarts = []; // seconds at which each bar starts, in chart order (Phase 6 bar highlight)
     var t = 0;
     var lastChords = [];
 
@@ -260,6 +261,7 @@
           spq = 60 / Math.max(30, Math.min(300, +tempoAtBar(tmap, barNo, bpm) || bpm));
           barDur = quPerBar * spq;
         }
+        barStarts.push(t);
         var chords = splitChords(bar.chordToken);
         if ((!chords.length || (chords.length === 1 && chords[0] === '%')) && lastChords.length)
           chords = lastChords; // repeat-bar / blank → hold the previous chord
@@ -323,7 +325,21 @@
         t += barDur;
       }
     }
-    return { tempo: bpm, duration: t, strikes: strikes };
+    return { tempo: bpm, duration: t, strikes: strikes, barStarts: barStarts };
+  }
+
+  /** Index of the bar sounding at `sec` (the last bar start <= sec); -1 before
+   *  the first bar or with no bars. Binary search: called every frame. */
+  function barAt(barStarts, sec) {
+    if (!Array.isArray(barStarts) || !barStarts.length || !(sec >= barStarts[0])) return -1;
+    var lo = 0;
+    var hi = barStarts.length - 1;
+    while (lo < hi) {
+      var mid = (lo + hi + 1) >> 1;
+      if (barStarts[mid] <= sec) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
   }
 
   // ── Web Audio runtime (browser only) ──────────────────────────────────────
@@ -333,6 +349,7 @@
     var nodes = [];
     var endTimer = null;
     var playToken = 0; // bumped by stop()/new play() to cancel a pending start
+    var startedAt = null; // ctx time of the schedule's 0 s, once playing
 
     function ensureCtx() {
       if (!ctx) {
@@ -394,6 +411,7 @@
         // Compute t0 from the clock only once it is actually running — on iOS
         // ctx.currentTime stays 0 while suspended, which would mis-time/drop notes.
         var t0 = ctx.currentTime + 0.08;
+        startedAt = t0;
         var strumStep = 0.014; // slight stagger → strum feel
         schedule.strikes.forEach(function (s) {
           var vel = s.vel == null ? (s.accent ? 1 : 0.8) : s.vel;
@@ -414,8 +432,14 @@
       return true;
     }
 
+    /** Seconds into the schedule now; -1 when not playing (drives the bar highlight). */
+    function elapsed() {
+      return ctx && startedAt != null ? ctx.currentTime - startedAt : -1;
+    }
+
     function stop() {
       playToken++; // invalidate any pending startAll
+      startedAt = null;
       if (endTimer) {
         clearTimeout(endTimer);
         endTimer = null;
@@ -430,7 +454,7 @@
       nodes = [];
     }
 
-    return { play: play, stop: stop, ensureCtx: ensureCtx };
+    return { play: play, stop: stop, ensureCtx: ensureCtx, elapsed: elapsed };
   }
 
   var api = {
@@ -440,6 +464,7 @@
     midiToFreq: midiToFreq,
     meterQuarterUnits: meterQuarterUnits,
     buildSchedule: buildSchedule,
+    barAt: barAt,
     createPlayer: createPlayer,
   };
   if (typeof window !== 'undefined') window.AudioPlayback = api;

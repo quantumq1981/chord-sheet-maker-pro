@@ -17,7 +17,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const root = new URL('..', import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), 'utf8');
@@ -183,6 +183,13 @@ const TOOL_GROUPS = [
     ],
   ],
   ['Last import', [['btnDiagnostics', 'Import Details']]],
+  [
+    'App',
+    [
+      ['btnTheme', 'Stage theme'],
+      ['btnAbout', 'About'],
+    ],
+  ],
 ];
 
 test('the Tools sheet holds the approved groups, in order', () => {
@@ -509,7 +516,7 @@ test('the mini player and the switch never print', () => {
   assert.ok(print.includes('#miniPlayer'), 'the id outranks the print revert rule');
   assert.ok(
     html.includes(
-      '#btnPrintFloat, #shareSheet, #toolsSheet, .viewSwitch, .miniPlayer, .songChips { display:none !important; }'
+      '#btnPrintFloat, #shareSheet, #toolsSheet, .viewSwitch, .miniPlayer, .songChips, #toastHost { display:none !important; }'
     )
   );
 });
@@ -678,7 +685,7 @@ test('Library lists the saved songs; the Load prompt() is gone', () => {
   );
   const list = html.slice(html.indexOf('id="songList"') - 40, html.indexOf('id="songList"') + 120);
   assert.match(list, /data-stage-item="library"/, 'the list belongs to the Library place');
-  assert.match(html, /window\.LibraryList\.listSongs\(library, find\.value\)/);
+  assert.match(html, /window\.LibraryList\.listSongs\(all, find\.value, _songsDeleting\)/);
   assert.match(html, /<script src="libraryList\.js"><\/script>/);
   const stage = html.slice(html.indexOf('function applyStage'), html.indexOf('function loadStage'));
   assert.match(
@@ -690,4 +697,171 @@ test('Library lists the saved songs; the Load prompt() is gone', () => {
   assert.match(ci, /libraryList\.js/);
   const printBlock = css.slice(css.indexOf('@media print'));
   assert.match(printBlock, /#songList/, 'never printed');
+});
+
+// ── Phase 6: toasts with Undo ────────────────────────────────────────────────
+
+test('Phase 6: no alert / confirm / prompt anywhere — toasts with Undo instead', () => {
+  const files = ['index.html', ...readdirSync(new URL('.', root)).filter((f) => f.endsWith('.js'))];
+  for (const f of files) {
+    const code = read(f)
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/^\s*\/\/.*$/gm, '')
+      .replace(/<!--[\s\S]*?-->/g, '');
+    assert.doesNotMatch(code, /(?<![\w.])(window\.)?(alert|confirm|prompt)\(/, f);
+  }
+});
+
+test('Phase 6: the toast host is a live region, loaded before the app script and never printed', () => {
+  const host = html.indexOf('id="toastHost"');
+  assert.ok(host > 0);
+  assert.match(html.slice(host - 60, host + 60), /aria-live="polite"/);
+  const tag = html.indexOf('<script src="toast.js"></script>');
+  assert.ok(tag > 0 && tag < html.indexOf('<script>', tag), 'toast.js before the inline script');
+  assert.match(read('sw.js'), /'\.\/toast\.js'/);
+  assert.equal((ci.match(/toast\.js/g) || []).length, 2, 'checked + deployed');
+  assert.match(css.slice(css.indexOf('@media print')), /\.toastHost/);
+  assert.match(css, /prefers-reduced-motion[\s\S]*\.toast\s*\{\s*animation: none/);
+});
+
+test('Phase 6: every former confirm() is an action with Undo', () => {
+  const rb = html.slice(html.indexOf("getElementById('btnRealBookLayout')"));
+  assert.match(rb.slice(0, 2000), /showToast\(\{[\s\S]*label: 'Undo'/);
+  const clear = html.slice(html.indexOf('if (btnClear) btnClear.addEventListener'));
+  assert.match(
+    clear.slice(0, 900),
+    /saveSetlist\(\[\]\)[\s\S]*label: 'Undo'[\s\S]*saveSetlist\(prev\)/
+  );
+  const restore = html.slice(html.indexOf('function doRestoreFile'));
+  assert.match(
+    restore.slice(0, 3000),
+    /sessionStorage\.setItem\(PRE_RESTORE_KEY/,
+    'a snapshot survives the reload'
+  );
+  assert.match(
+    html,
+    /revertToSnapshot\(pending\.snapshot, localStorage\)/,
+    'Undo after the reload'
+  );
+});
+
+test('Phase 6: Library delete hides the row now and deletes when the toast ends', () => {
+  const fn = html.slice(html.indexOf('function deleteLibrarySong'));
+  const body = fn.slice(0, fn.indexOf('\n}\n'));
+  assert.match(body, /_songsDeleting\.push\(key\)/);
+  assert.match(body, /onCommit: function\(\)\{[\s\S]*removeSong\(getSongLibrary\(\), key\)/);
+  assert.doesNotMatch(
+    body.slice(0, body.indexOf('onCommit')),
+    /saveSongLibrary/,
+    'nothing is deleted before the toast ends'
+  );
+  assert.match(html, /class="songDelete" data-song-delete="[^"]*" aria-label="Delete /);
+});
+
+test('Phase 6: a chip edit offers Undo', () => {
+  const chips = html.slice(html.indexOf('// Song-detail chips'));
+  assert.match(
+    chips.slice(0, 6000),
+    /showToast\(\{[\s\S]*label: 'Undo'[\s\S]*setSongDetail\(sourceEl\.value, field, was\)/
+  );
+});
+
+// ── Phase 6: Stage theme, icons, polish ──────────────────────────────────────
+
+test('Phase 6: Stage theme is the FAMILY-DESIGN Stage column, applied before first paint, never printed', () => {
+  const stage = html.slice(html.indexOf("html[data-theme='stage']{"));
+  const block = stage.slice(0, stage.indexOf('}'));
+  for (const [k, v] of [
+    ['--bg', '#0b0b0f'],
+    ['--card', '#17171d'],
+    ['--paper', '#22222b'],
+    ['--border', '#33333d'],
+    ['--ink', '#efe9dc'],
+    ['--muted', '#9aa0a6'],
+    ['--accent', '#ff6b35'],
+    ['--chord-ink', '#ffd9c7'],
+  ])
+    assert.match(block, new RegExp(k + ':' + v + ';'), k);
+  const head = html.slice(0, html.indexOf('</head>'));
+  assert.match(head, /<script src="theme\.js"><\/script>\s*<script src="icons\.js"><\/script>/);
+  assert.match(head, /Theme\.applyTheme\(document, Theme\.readTheme\(localStorage\)\)/);
+  const print = html.slice(html.indexOf('@media print{\n    body{'));
+  assert.match(
+    print.slice(0, 600),
+    /--paper:#ffffff;[\s\S]*--paper-ink:#111111;/,
+    'print puts Desk back'
+  );
+  assert.match(html, /body\.exporting\{ --bg:#e8e4d8;/, 'image/PDF exports too');
+  assert.match(read('settings.js'), /themedSheetColor\('chord', fbSettings\.chordColor/);
+  for (const f of ['theme.js', 'icons.js']) {
+    assert.match(read('sw.js'), new RegExp("'\\./" + f.replace('.', '\\.') + "'"));
+    assert.equal((ci.match(new RegExp(f.replace('.', '\\.'), 'g')) || []).length, 2, f);
+  }
+});
+
+test('Phase 6: Tools → App has the theme switch and About; the version chip is gone from the header', () => {
+  assert.match(html, /id="toolsThemeRow" role="switch" aria-checked="false"/);
+  assert.match(html, /about: \{\s*title: "About",\s*body: "Chord Sheet Maker Pro v1\.10\.0/);
+  assert.match(html, /<div class="title">Chord Sheet Maker Pro<\/div>/);
+});
+
+test('Phase 6: no emoji used as an icon on a button, heading or summary', () => {
+  const body = html.slice(html.indexOf('<body')).replace(/<script[\s\S]*?<\/script>/g, '');
+  const emoji =
+    /[\u{1F300}-\u{1FAFF}\u2699\u2605\u2630\u2669\u{1D11E}\u2399\u238E\u2B06\u2B07]|&#(127908|127930|9776|9733|x2399|x2B06|x2B07);/u;
+  for (const m of body.matchAll(/<(button|h3|summary)\b[^>]*>[\s\S]*?<\/\1>/g)) {
+    assert.doesNotMatch(m[0], emoji, m[0].slice(0, 100));
+  }
+  assert.doesNotMatch(
+    read('performanceLyrics.js'),
+    /'(✕ Close|⬆ Load current chart|🥁 Tap tempo|✎ Edit)'/
+  );
+  assert.match(
+    html,
+    /\.btnIcon\{[^}]*fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round;/
+  );
+});
+
+test('Phase 6: Play lights the sounding bar only when the page and the schedule agree', () => {
+  const fn = html.slice(html.indexOf('function startBarHighlight'));
+  assert.match(fn.slice(0, 800), /measures\.length !== schedule\.barStarts\.length\) return;/);
+  assert.match(read('renderer.js'), /bar\.pad \? ' isPad' : ''/);
+  assert.match(html, /@media print\{ \.measure\.isNow\{ background:none !important; \} \}/);
+});
+
+test('Phase 6: motion is 120 ms, transform/opacity only, off under reduced motion', () => {
+  const style = html.slice(0, html.indexOf('</style>'));
+  for (const m of style.matchAll(/transition:([^;]+);/g)) {
+    if (/none/.test(m[1])) continue;
+    assert.doesNotMatch(m[1], /background|color|max-height|padding/, m[0]);
+  }
+  assert.match(style, /@media \(prefers-reduced-motion: reduce\)\{\s*button\{ transition:none; \}/);
+});
+
+// ── Phase 6 review fixes (Codex on #394) ────────────────────────────────────
+
+test('Phase 6: print / export chord colour comes back to Desk (resolved on <body>, not <html>)', () => {
+  assert.match(
+    html,
+    /body\{\s*\/\*[\s\S]*?\*\/\s*--fb-chord-color: var\(--fb-chord-custom, var\(--chord-ink, #20201c\)\);/
+  );
+  const settings = read('settings.js');
+  assert.match(settings, /root\.style\.removeProperty\('--fb-chord-color'\);/);
+  assert.match(settings, /root\.style\.setProperty\('--fb-chord-custom', chordCss\);/);
+  assert.doesNotMatch(settings, /setProperty\('--fb-chord-color'/);
+});
+
+test('Phase 6: setlist row actions read the clicked button (its icon may be the target)', () => {
+  const fn = html.slice(html.indexOf('function handleItemClick'));
+  const body = fn.slice(0, fn.indexOf('\n  }\n'));
+  assert.match(body, /const btn = e\.target\.closest\('button'\);/);
+  assert.doesNotMatch(body, /e\.target\.classList\.contains/);
+});
+
+test('Phase 6: chip-edit Undo only applies to the chart that was edited', () => {
+  const chips = html.slice(html.indexOf('// Song-detail chips'));
+  assert.match(
+    chips.slice(0, 7000),
+    /const edited = sourceEl\.value;[\s\S]*if \(sourceEl\.value !== edited\)\{[^}]*return; \}/
+  );
 });

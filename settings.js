@@ -172,6 +172,13 @@ function applyRealBookPreset(){
   return true;
 }
 
+// A sheet colour left at its default follows the Desk / Stage theme (theme.js);
+// a colour picked in Chart settings is kept as picked.
+function themedSheetColor(kind, value, fallback){
+  const T = typeof window !== 'undefined' ? window.Theme : null;
+  return T && typeof T.sheetColor === 'function' ? T.sheetColor(kind, value) : (value || fallback);
+}
+
 function applyFBSettings(){
   const root = document.documentElement;
   root.style.setProperty('--fb-font-scale', FONT_SCALE_MAP[fbSettings.fontSize] || 1);
@@ -180,7 +187,14 @@ function applyFBSettings(){
   root.style.setProperty('--fb-font-scale-base', FONT_SCALE_MAP[fbSettings.fontSize] || 1);
   root.style.setProperty('--fb-line-spacing', fbSettings.lineSpacing + 'px');
   root.style.setProperty('--fb-bars-per-row', fbSettings.barsPerRow);
-  root.style.setProperty('--fb-chord-color', fbSettings.chordColor || '#20201c');
+  // A picked chord colour goes in --fb-chord-custom; left at the default, the
+  // chord colour comes from --chord-ink (the theme). The two are combined on
+  // <body> (index.html), not on <html>: a custom property resolves var() where
+  // it is set, so <body>'s print / export reset of --chord-ink must be in scope.
+  root.style.removeProperty('--fb-chord-color');
+  const chordCss = themedSheetColor('chord', fbSettings.chordColor, '#20201c');
+  if (/^var\(/.test(chordCss)) root.style.removeProperty('--fb-chord-custom');
+  else root.style.setProperty('--fb-chord-custom', chordCss);
   const chordPack = getChordFontPackConfig(fbSettings.chordFontPack);
   const isAscPack = ['pori', 'norfolk', 'norfolksans'].includes(fbSettings.chordFontPack);
   // Apply font families via CSS custom properties
@@ -201,8 +215,8 @@ function applyFBSettings(){
   // Apply custom colors to the sheet
   const sheetEl = document.querySelector('.sheet');
   if (sheetEl){
-    sheetEl.style.background = fbSettings.bgColor || '#ffffff';
-    sheetEl.style.color = fbSettings.fgColor || '#111111';
+    sheetEl.style.background = themedSheetColor('bg', fbSettings.bgColor, '#ffffff');
+    sheetEl.style.color = themedSheetColor('fg', fbSettings.fgColor, '#111111');
     sheetEl.classList.toggle('realbook', fbSettings.chartStyle === 'realbook');
   }
   // Apply page orientation to print style. Slash-Rhythm View's printed pages

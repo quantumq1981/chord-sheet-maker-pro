@@ -126,7 +126,29 @@
     return n;
   }
 
+  // Put `storage` back exactly as a snapshot (buildBackup of the same storage,
+  // taken before a restore) recorded it: its keys are written back, and every
+  // whitelisted key the snapshot did NOT have is removed — a restore may have
+  // added it. This is the Undo of a restore (UI redesign Phase 6).
+  function revertToSnapshot(snapshot, storage) {
+    if (!snapshot || !snapshot.data) return false;
+    for (var i = 0; i < BACKUP_KEYS.length; i++) {
+      var k = BACKUP_KEYS[i];
+      try {
+        if (Object.prototype.hasOwnProperty.call(snapshot.data, k) && typeof snapshot.data[k] === 'string') {
+          storage.setItem(k, snapshot.data[k]);
+        } else {
+          storage.removeItem(k);
+        }
+      } catch (_) {
+        /* ignore individual failures */
+      }
+    }
+    return true;
+  }
+
   var api = {
+    revertToSnapshot: revertToSnapshot,
     APP_ID: APP_ID,
     VERSION: VERSION,
     BACKUP_KEYS: BACKUP_KEYS.slice(),
