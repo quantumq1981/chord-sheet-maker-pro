@@ -64,7 +64,8 @@ simplified to one chord per bar first, as the app does) and summarises failures 
 | Gap | What breaks | Owner | Corpus parts (2026-12-01, after A) |
 |---|---|---|---|
 | **B** | Meter changes: TTP writes one `Time:`; CSMP's bar model and scheduler use one meter → later bars drift (Blue Sky: +5.2 s by the end), some positions rejected | both | 52 (+5) |
-| **C** | Two onsets quantised to the same ½-unit slot; CSMP drops the second (corpus only) | TTP export | 29 |
+
+**C (fixed 2026-12-01, TTP #182):** two onsets rounded to the same ½-unit slot were both written and CSMP dropped the later one (29 corpus parts). TTP now writes one event per slot (the chord sounding longest, durations capped at the next slot; a tuplet run keeps its shared slots); the contract's expected rhythm follows the same rule. Overlap drops 29 parts → 1 (Schism, a meter-change part).
 
 **A (fixed 2026-12-01, TTP #181):** TTP wrote one `{hybrid}` block numbered over the whole song while CSMP maps block *k* to section *k* — rhythm was lost after the first section (82 of 217 corpus parts). The `sections` chart now passes with no known gap; corpus parts failing any check 129 → 73 (more parts show C, because later sections' rhythm is now parsed).
 
