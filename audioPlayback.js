@@ -228,6 +228,15 @@
   }
   // Felt pulses per bar (Real-Book convention): compound meters collapse to
   // dotted-quarter beats (12/8→4, 9/8→3, 6/8→2), simple meters use the numerator.
+  // A tuplet note sounds normal/N of its written value (triplet half = 2/3 of a half).
+  function soundingBeats(e) {
+    var b = e && e.beats ? e.beats : 0;
+    var n = e && e.tuplet > 1 ? e.tuplet : 0;
+    if (!n) return b;
+    var normal = 1;
+    while (normal * 2 <= n) normal *= 2;
+    return (b * normal) / n;
+  }
   function pulseCount(time) {
     var mm = /^(\d+)\/(\d+)$/.exec(time || '4/4');
     if (!mm) return 4;
@@ -387,7 +396,7 @@
             }
             strikes.push({
               t: at,
-              dur: Math.max(0.09, (e.beats || quPerPos) * spq),
+              dur: Math.max(0.09, (soundingBeats(e) || quPerPos) * spq),
               midi: v.comp,
               chord: chTok,
               accent: !!e.accent,

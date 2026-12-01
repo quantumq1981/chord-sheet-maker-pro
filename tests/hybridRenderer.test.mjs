@@ -614,3 +614,18 @@ test('meter change: the slash-rhythm SVG marks the new meter at the bar where it
     0
   );
 });
+
+test('a triplet note before a straight note is measured by its sounding length (no false overlap drop)', () => {
+  const ctx = loadRenderer();
+  // 6/4: three half-note triplets on 1, 2, 3& (each sounds 2/3 of a half = 4/3 quarters), then F on 5.
+  const src =
+    'Title: T\nTime: 6/4\n\n- A\nC_D_E_F ||\n{hybrid\n  bar1: 1:h(C)t3 2:h(D)t3 3&:h(E)t3 5:h(F)\n}\n';
+  const hy = ctx.parseHybridChartFromCSMPN(src);
+  assert.deepEqual(Array.from(hy.warnings), []);
+  assert.equal(hy.sections[0].bars[0].events.length, 4);
+  // a straight half note still overlaps a note a quarter later
+  const bad = ctx.parseHybridChartFromCSMPN(
+    'Title: T\nTime: 4/4\n\n- A\nC_D ||\n{hybrid\n  bar1: 1:h(C) 2:q(D)\n}\n'
+  );
+  assert.equal(bad.sections[0].bars[0].events.length, 1);
+});
