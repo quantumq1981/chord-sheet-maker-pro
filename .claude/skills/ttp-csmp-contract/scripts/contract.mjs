@@ -147,9 +147,7 @@ const CHARTS = [
       { time: [3, 4], events: [['G', 0, 3]] },
       { time: [4, 4], events: [['F', 0, 2], ['C', 2, 2]] },
     ] },
-  { id: 'sections', note: 'Verse / Chorus with a repeat, rhythm in every bar', time: [4, 4], tempo: 100,
-    knownGap: { cause: 'A: TTP writes one {hybrid} block numbered over the whole song; CSMP maps block k to section k', checks: ['CSMP warning: rhythm for a bar outside its section', 'rhythm events in bar', 'strike times'] },
-    bars: [
+  { id: 'sections', note: 'Verse / Chorus with a repeat, rhythm in every bar', time: [4, 4], tempo: 100, bars: [
       { section: 'Verse', repeatStart: true, events: [['C', 0, 2], ['G', 2, 2]] },
       { repeatEnd: true, events: [['Am', 0, 2], ['F', 2, 2]] },
       { section: 'Chorus', events: [['F', 0, 1], ['G', 1, 1], ['C', 2, 2]] },

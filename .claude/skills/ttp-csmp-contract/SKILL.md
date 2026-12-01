@@ -61,11 +61,12 @@ simplified to one chord per bar first, as the app does) and summarises failures 
 
 ## Known gaps (registered in `contract.mjs`, each with the checks it may fail)
 
-| Gap | What breaks | Owner | Corpus parts (2026-12-01) |
+| Gap | What breaks | Owner | Corpus parts (2026-12-01, after A) |
 |---|---|---|---|
-| **A** | TTP writes **one** `{hybrid}` block numbered over the whole song; CSMP maps block *k* to section *k*, numbered within it → rhythm lost after the first section | TTP export | 82 of 217 |
 | **B** | Meter changes: TTP writes one `Time:`; CSMP's bar model and scheduler use one meter → later bars drift (Blue Sky: +5.2 s by the end), some positions rejected | both | 52 (+5) |
-| **C** | Two onsets quantised to the same ½-unit slot; CSMP drops the second (corpus only) | TTP export | 14 |
+| **C** | Two onsets quantised to the same ½-unit slot; CSMP drops the second (corpus only) | TTP export | 29 |
+
+**A (fixed 2026-12-01, TTP #181):** TTP wrote one `{hybrid}` block numbered over the whole song while CSMP maps block *k* to section *k* — rhythm was lost after the first section (82 of 217 corpus parts). The `sections` chart now passes with no known gap; corpus parts failing any check 129 → 73 (more parts show C, because later sections' rhythm is now parsed).
 
 A failure in a known-gap chart outside its listed checks still fails the run. When a gap is fixed the
 report says the chart now passes: remove its `knownGap` entry in the same change.
