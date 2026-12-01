@@ -2852,9 +2852,8 @@ the workflow, the sidecar/result formats and the gates; `references/baselines.js
   `parseMusicXML` → `scoreToCSMPN` into CSMP's real `parseCSMPN` / `parseHybridChartFromCSMPN` / `buildSchedule` /
   `voiceChord`, across 4/4, 3/4, 6/8, 12/8, 2/2, a meter change and sections (timing within 1 ms). **Run it before
   finishing any change on either side of the CSMPN hand-off.** Known gaps (registered, still to fix):
-  **A** TTP writes one `{hybrid}` block numbered over the whole song, CSMP maps block *k* to section *k* → rhythm lost
-  after the first section (82 of 217 corpus parts); **B** meter changes lost (one `Time:` per chart; CSMP bars and
-  scheduler use one meter); **C** onsets colliding on the ½-unit grid are dropped (14 parts). Negative control: TTP
+  ~~**A**~~ fixed 2026-12-01 (TTP #181: one `{hybrid}` block per section; section warnings 82 → 0 of 217 corpus parts); **B** meter changes lost (one `Time:` per chart; CSMP bars and
+  scheduler use one meter); **C** onsets colliding on the ½-unit grid are dropped (29 parts once A was fixed). Negative control: TTP
   before the 2026-12-01 meter fix fails 20 checks.
 - **`.claude/skills/ios-audio-device-check/`** — the real-iPhone checklist to put at the end of every audio PR.
   Fact found while writing it: **Tab-Translator-Pro never sets `navigator.audioSession`**, so its ▶ Play / Check by
