@@ -1,0 +1,369 @@
+{
+  "schema": 1,
+  "designConstants": {
+    "renderSampleRate": 44100,
+    "csmpStartOffsetSec": 0.1,
+    "ttpStartOffsetSec": 0.08,
+    "chromiumCompressorOutputDelayMs": 6,
+    "lookaheadSec": 1.0,
+    "passIntervalMs": 200,
+    "lateDropMs": 50,
+    "compressor": {
+      "thresholdDb": -9,
+      "kneeDb": 6,
+      "ratio": 10,
+      "attackMs": 3,
+      "releaseMs": 150
+    },
+    "csmpMix": {
+      "comp": 0.6,
+      "bass": 0.5,
+      "hat": 0.16,
+      "master": 1.5
+    },
+    "voicing": {
+      "compMidi": [53, 80],
+      "compMaxNotes": 4,
+      "bassMidi": [40, 51]
+    },
+    "playAlongAnalysisRate": 16000,
+    "antiAlias": {
+      "order": 8,
+      "cornerTimesTarget": 0.45,
+      "biquadQ": [2.5629, 0.9, 0.6013, 0.5098]
+    }
+  },
+  "gates": [
+    {
+      "applies": "csmp:*",
+      "metric": "rmsDbfs",
+      "op": ">=",
+      "value": -24,
+      "why": "loud enough to hear on a phone (was -35 before the rebuild)"
+    },
+    {
+      "applies": "ttp:*",
+      "metric": "rmsDbfs",
+      "op": ">=",
+      "value": -24,
+      "why": "loud enough to hear on a phone (was -25 with the triangle voice)"
+    },
+    {
+      "applies": "csmp:*",
+      "metric": "samplePeakDbfs",
+      "op": "<=",
+      "value": -1.0,
+      "why": "headroom: no clipping after the peak catcher"
+    },
+    {
+      "applies": "ttp:*",
+      "metric": "samplePeakDbfs",
+      "op": "<=",
+      "value": -1.0,
+      "why": "headroom: no clipping after the peak catcher"
+    },
+    {
+      "applies": "csmp:*",
+      "metric": "clippedSamples",
+      "op": "==",
+      "value": 0,
+      "why": "no sample at or past full scale"
+    },
+    {
+      "applies": "ttp:*",
+      "metric": "clippedSamples",
+      "op": "==",
+      "value": 0,
+      "why": "no sample at or past full scale"
+    },
+    {
+      "applies": "csmp:*",
+      "metric": "energyAbove300Pct",
+      "op": ">=",
+      "value": 35,
+      "why": "energy where phone speakers play (was 8%)"
+    },
+    {
+      "applies": "ttp:*",
+      "metric": "energyAbove300Pct",
+      "op": ">=",
+      "value": 35,
+      "why": "energy where phone speakers play (was 30%)"
+    },
+    {
+      "applies": "csmp:*",
+      "metric": "onsetRisePhoneMedianDb",
+      "op": ">=",
+      "value": 8,
+      "why": "each strike has an attack (a held pad reads ~0 dB); relative only, so paired with onsetPeakPhoneMedianDbfs"
+    },
+    {
+      "applies": "ttp:*",
+      "metric": "onsetRisePhoneMedianDb",
+      "op": ">=",
+      "value": 8,
+      "why": "each strike has an attack (a held pad reads ~0 dB); relative only, so paired with onsetPeakPhoneMedianDbfs"
+    },
+    {
+      "applies": "csmp:*",
+      "metric": "onsetPeakPhoneMedianDbfs",
+      "op": ">=",
+      "value": -30,
+      "why": "each strike is audible through the phone model (pre-rebuild players: -39 to -44 dBFS)"
+    },
+    {
+      "applies": "ttp:*",
+      "metric": "onsetPeakPhoneMedianDbfs",
+      "op": ">=",
+      "value": -30,
+      "why": "each strike is audible through the phone model (pre-rebuild players: -39 to -44 dBFS)"
+    },
+    {
+      "applies": "probe:*@6x",
+      "metric": "firstPassMs",
+      "op": "<=",
+      "value": 50,
+      "why": "median of 5 cold tabs; one run is noisy (26-55 ms seen)"
+    },
+    {
+      "applies": "probe:*",
+      "metric": "maxLiveSources",
+      "op": "<=",
+      "value": 48,
+      "why": "the lookahead window, not the whole song (7,680 before)"
+    },
+    {
+      "applies": "probe:*",
+      "metric": "liveAfterStop",
+      "op": "==",
+      "value": 0,
+      "why": "stop() leaves nothing scheduled"
+    },
+    {
+      "applies": "playalong:resampler",
+      "metric": "stopband12kDb",
+      "op": "<=",
+      "value": -40,
+      "why": "12 kHz would fold to 4 kHz (also a unit test)"
+    },
+    {
+      "applies": "playalong:resampler",
+      "metric": "stopband15kDb",
+      "op": "<=",
+      "value": -50,
+      "why": "15 kHz would fold to ~1 kHz (also a unit test)"
+    },
+    {
+      "applies": "playalong:resampler",
+      "metric": "passbandMaxDevDb",
+      "op": "<=",
+      "value": 0.5,
+      "why": "100-6000 Hz flat (also a unit test)"
+    },
+    {
+      "applies": "playalong:align",
+      "metric": "*ConfidencePct",
+      "op": ">=",
+      "value": 94,
+      "why": "deterministic take; hi-hat at -60, 0, +6 dB"
+    },
+    {
+      "applies": "playalong:align",
+      "metric": "*ChordsFound",
+      "op": "==",
+      "value": 8,
+      "why": "every chord placed"
+    },
+    {
+      "applies": "playalong:hpss",
+      "metric": "hpssOnConfidencePct",
+      "op": ">=",
+      "value": 94,
+      "why": "deterministic drum-heavy take, HPSS on (app default)"
+    },
+    {
+      "applies": "playalong:hpss",
+      "metric": "hpssOnChordsFoundPct",
+      "op": ">=",
+      "value": 99,
+      "why": "every chord placed"
+    }
+  ],
+  "notGated": {
+    "resample4minStereoMs": "machine-dependent (830-1,084 ms seen on one 4-CPU container, same code): watch the delta, don't gate",
+    "hpssOnRunMs": "machine-dependent",
+    "firstPassMs at 1x and 4x": "reported for context; the 6x median is the gate"
+  },
+  "baselines": {
+    "csmp:chart-12-8-blues": {
+      "rmsDbfs": -21.02,
+      "samplePeakDbfs": -2.03,
+      "clippedSamples": 0,
+      "energyBelow300Pct": 47.2,
+      "energy300to2kPct": 47.8,
+      "energyAbove300Pct": 52.8,
+      "energyAbove2kPct": 5.0,
+      "phoneRmsDbfs": -26.15,
+      "phoneLevelDb": -5.12,
+      "onsetRiseFullMedianDb": 12.3,
+      "onsetRiseFullP10Db": 9.09,
+      "onsetRisePhoneMedianDb": 19.97,
+      "onsetRisePhoneP10Db": 14.3,
+      "strikesMeasured": 104,
+      "onsetPeakFullMedianDbfs": -15.35,
+      "onsetPeakPhoneMedianDbfs": -20.01
+    },
+    "csmp:chart-4-4": {
+      "rmsDbfs": -19.2,
+      "samplePeakDbfs": -2.78,
+      "clippedSamples": 0,
+      "energyBelow300Pct": 57.0,
+      "energy300to2kPct": 38.6,
+      "energyAbove300Pct": 43.0,
+      "energyAbove2kPct": 4.3,
+      "phoneRmsDbfs": -25.24,
+      "phoneLevelDb": -6.04,
+      "onsetRiseFullMedianDb": 8.49,
+      "onsetRiseFullP10Db": 4.31,
+      "onsetRisePhoneMedianDb": 12.35,
+      "onsetRisePhoneP10Db": 6.16,
+      "strikesMeasured": 64,
+      "onsetPeakFullMedianDbfs": -15.4,
+      "onsetPeakPhoneMedianDbfs": -21.24
+    },
+    "csmp:chart-rhythm-block": {
+      "rmsDbfs": -20.11,
+      "samplePeakDbfs": -3.02,
+      "clippedSamples": 0,
+      "energyBelow300Pct": 51.9,
+      "energy300to2kPct": 44.1,
+      "energyAbove300Pct": 48.1,
+      "energyAbove2kPct": 4.0,
+      "phoneRmsDbfs": -26.06,
+      "phoneLevelDb": -5.94,
+      "onsetRiseFullMedianDb": 10.4,
+      "onsetRiseFullP10Db": 8.53,
+      "onsetRisePhoneMedianDb": 12.84,
+      "onsetRisePhoneP10Db": 10.75,
+      "strikesMeasured": 20,
+      "onsetPeakFullMedianDbfs": -14.5,
+      "onsetPeakPhoneMedianDbfs": -19.82
+    },
+    "playalong:align": {
+      "hatMinus60dBConfidencePct": 96.3,
+      "hatMinus60dBChordsFound": 8,
+      "hatMinus60dBMedianStartErrMs": 50,
+      "hatPlus0dBConfidencePct": 96.3,
+      "hatPlus0dBChordsFound": 8,
+      "hatPlus0dBMedianStartErrMs": 50,
+      "hatPlus6dBConfidencePct": 95.6,
+      "hatPlus6dBChordsFound": 8,
+      "hatPlus6dBMedianStartErrMs": 50
+    },
+    "playalong:hpss": {
+      "hpssOnConfidencePct": 94.9,
+      "hpssOffConfidencePct": 87.9,
+      "hpssGainPts": 7,
+      "hpssOnChordsFoundPct": 100,
+      "hpssOnMedianStartErrMs": 50,
+      "hpssOnRunMs": 310
+    },
+    "playalong:resampler": {
+      "stopband12kDb": -46.85,
+      "stopband15kDb": -74.87,
+      "passbandMaxDevDb": 0.16,
+      "resample4minStereoMs": 1084
+    },
+    "probe:chart-120-bars@1x": {
+      "firstPassMs": 4.1,
+      "firstPassMaxMs": 5.2,
+      "maxLiveSources": 24,
+      "liveAfterStop": 0,
+      "clockAdvancedSec": 4.92
+    },
+    "probe:chart-120-bars@4x": {
+      "firstPassMs": 20.1,
+      "firstPassMaxMs": 27.7,
+      "maxLiveSources": 24,
+      "liveAfterStop": 0,
+      "clockAdvancedSec": 4.96
+    },
+    "probe:chart-120-bars@6x": {
+      "firstPassMs": 30.3,
+      "firstPassMaxMs": 53.4,
+      "maxLiveSources": 24,
+      "liveAfterStop": 0,
+      "clockAdvancedSec": 5
+    },
+    "ttp:blue-sky-part1": {
+      "rmsDbfs": -17.83,
+      "samplePeakDbfs": -1.77,
+      "clippedSamples": 0,
+      "energyBelow300Pct": 45.0,
+      "energy300to2kPct": 53.7,
+      "energyAbove300Pct": 55.0,
+      "energyAbove2kPct": 1.3,
+      "phoneRmsDbfs": -22.63,
+      "phoneLevelDb": -4.8,
+      "onsetRiseFullMedianDb": 11.49,
+      "onsetRiseFullP10Db": 8.73,
+      "onsetRisePhoneMedianDb": 11.33,
+      "onsetRisePhoneP10Db": 7.96,
+      "strikesMeasured": 28,
+      "onsetPeakFullMedianDbfs": -11.36,
+      "onsetPeakPhoneMedianDbfs": -16.89
+    }
+  },
+  "recorded": {
+    "date": "2026-12-01",
+    "csmpCommit": "2000979",
+    "chromium": "Chromium 158.0.8127.36",
+    "node": "v22.23.5",
+    "cpus": 4,
+    "cpuModel": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "ttpCommit": "063914b"
+  },
+  "history": {
+    "note": "Same skill run on the code before the rebuild (CSMP 2398730, TTP d978f17): what the gates must catch.",
+    "csmp:chart-4-4": {
+      "rmsDbfs": -35.11,
+      "energyAbove300Pct": 7.9,
+      "onsetRisePhoneMedianDb": 43.68,
+      "onsetPeakPhoneMedianDbfs": -43.98
+    },
+    "csmp:chart-12-8-blues": {
+      "rmsDbfs": -33.74,
+      "energyAbove300Pct": 25.1,
+      "onsetRisePhoneMedianDb": 42.6,
+      "onsetPeakPhoneMedianDbfs": -42.77
+    },
+    "csmp:chart-rhythm-block": {
+      "rmsDbfs": -33.91,
+      "energyAbove300Pct": 7.5,
+      "onsetRisePhoneMedianDb": 43.88,
+      "onsetPeakPhoneMedianDbfs": -41.95
+    },
+    "ttp:blue-sky-part1": {
+      "rmsDbfs": -25.01,
+      "energyAbove300Pct": 30.1,
+      "onsetRisePhoneMedianDb": 14.7,
+      "onsetPeakPhoneMedianDbfs": -39.34
+    },
+    "probe:chart-120-bars@6x": {
+      "firstPassMs": 893.6,
+      "maxLiveSources": null,
+      "liveAfterStop": null
+    },
+    "playalong:align": {
+      "hatPlus0dBConfidencePct": 92.4,
+      "hatPlus6dBConfidencePct": 86.7
+    },
+    "playalong:hpss": {
+      "hpssOnConfidencePct": 87.9
+    },
+    "playalong:resampler": {
+      "stopband12kDb": 0,
+      "stopband15kDb": 0
+    }
+  }
+}

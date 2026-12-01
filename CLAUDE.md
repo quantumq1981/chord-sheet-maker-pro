@@ -36,7 +36,8 @@ The family is **recognize → normalize → finish**:
 - **Pending on a real iPhone/iPad:** print / save as PDF from the Share sheet; Tuner + Play-Along from a
   Tools row (mic / file picker in the same tap); chip editing (Done/blur saves, no zoom); 44 px targets;
   Stage theme in a dark room; restore-backup Undo after the reload.
-- Gates now: **1063 + 486** (2026-12-01, after the ▶ Play rebuild below). Family rules: `docs/FAMILY-DESIGN.md` (same file in all three repos).
+- Gates now: **1065 + 486** (2026-12-01, after the ▶ Play rebuild below). Audio changes: also run the
+  `audio-render-measure` skill (`.claude/skills/audio-render-measure/`, see the end of this file). Family rules: `docs/FAMILY-DESIGN.md` (same file in all three repos).
 
 ---
 
@@ -2824,3 +2825,23 @@ units, lookahead window, late drop, audio session, offline), `tests/audioCapture
 suppression, flat passband, HPSS default; the old test that pinned exact decimation values was the bug),
 `tests/gpCsmpnConverter.test.mjs` (+2). Mutation-tested.
 
+## Audio render & measure skill (2026-12-01)
+
+`.claude/skills/audio-render-measure/` — the measurement harness behind the ▶ Play rebuild, committed so it
+survives container resets. **Run it before and after any change to `audioPlayback.js`, `audioCapture.js`,
+mix gains, the compressor, voicing, scheduler constants or audio-session handling** (and TTP's
+`playScore` / `synthVoice` / `synthBus`):
+`scripts/run.sh <scratch dir> --ttp <Tab-Translator-Pro root>` (~70 s, exit 1 = a gate failed). SKILL.md has
+the workflow, the sidecar/result formats and the gates; `references/baselines.json` is the source of truth.
+- Renders go through Chromium's real Web Audio (`OfflineAudioContext`, the player with `lookahead: Infinity`),
+  analysed in Python/NumPy; a live-AudioContext probe at 1×/4×/6× CDP throttle (median of 5 cold tabs);
+  the Play-Along checks run the app's scripts in Node `vm` with seeded takes (exact repeats).
+- **Negative control:** the same run on the pre-#395 code fails 22 gates (−33.7 to −35.1 dBFS, 7.5–25 % above
+  300 Hz, 894 ms first pass at 6×, resampler 0 dB stopband, Play-Along 86.7 / 87.9 %); current code passes all 42.
+- Findings worth keeping: onset rise is **relative** (the near-silent old player scored 43 dB), so audibility is
+  gated on `onsetPeakPhoneMedianDbfs` (≥ −30; new −16.9…−21.2, old −39…−44); Chromium's DynamicsCompressor
+  delays output ~6 ms, so t0 is read from the player / the first scheduled source, never from the first audible
+  sample; a 4-min resample took 830–1,084 ms for the same code, so runtimes are reported, not gated.
+- Baselines are golden: propose changes with `report.py --write-candidate` and update only with the owner's OK.
+- Proxy caveat (Chromium, a 400 Hz high-pass for the phone speaker; not Safari, a real speaker or the silent
+  switch) goes in every report.

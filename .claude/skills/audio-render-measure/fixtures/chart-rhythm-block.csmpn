@@ -1,0 +1,12 @@
+Title: Hyb
+Time: 4/4
+Tempo: 110
+
+- A
+| C | G | Am | F |
+{hybrid
+b1: 1:q(C)! 2:e 2&:e 3:q 4:e 4&:e
+b2: 1:q(G) 2:qx 3:q 4:qx
+b3: 1:e(Am) 1&:e 2:e 2&:e 3:e 3&:e 4:e 4&:e
+b4: 1:h(F) 3:h
+}
