@@ -2853,7 +2853,9 @@ the workflow, the sidecar/result formats and the gates; `references/baselines.js
   `voiceChord`, across 4/4, 3/4, 6/8, 12/8, 2/2, a meter change and sections (timing within 1 ms). **Run it before
   finishing any change on either side of the CSMPN hand-off.** Known gaps (registered, still to fix):
   ~~**A**~~ fixed 2026-12-01 (TTP #181: one `{hybrid}` block per section; section warnings 82 → 0 of 217 corpus parts); **B** meter changes lost (one `Time:` per chart; CSMP bars and
-  scheduler use one meter); **C** onsets colliding on the ½-unit grid are dropped (29 parts once A was fixed). Negative control: TTP
+  scheduler use one meter); ~~**C**~~ fixed 2026-12-01 (TTP #182: one event per ½-unit slot). ~~**B**~~ fixed 2026-12-01: TTP writes `3:4` before the bar where the meter changes; CSMP keeps it sticky from there in
+  `buildDocSectionMap` (`bar.timeSig`, `meterChange`), and `buildSchedule`, both MusicXML exporters (`<time>`) and the slash-rhythm
+  SVG (`.hrMeter` mark) follow it. Contract corpus: **0 of 217 parts fail**; no known gaps left. Negative control: TTP
   before the 2026-12-01 meter fix fails 20 checks.
 - **`.claude/skills/ios-audio-device-check/`** — the real-iPhone checklist to put at the end of every audio PR.
   Tab-Translator-Pro did not set `navigator.audioSession` (silent with the switch on); fixed in TTP #181 — every TTP

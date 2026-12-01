@@ -624,3 +624,23 @@ test('a song that plays to its end gives the audio session back, with or without
     assert.equal(p.elapsed(), -1, 'not playing any more');
   }
 });
+
+test('meter change: each bar plays for its own meter (contract gap B, 2026-12-01)', () => {
+  const A = loadStack();
+  const src = 'Title: M\nTime: 4/4\nTempo: 120\n\n- A\nC | 3:4 F | G | 4:4 C ||\n';
+  const s = A.buildSchedule(src);
+  // 4/4 = 2 s at 120 bpm, 3/4 = 1.5 s
+  assert.deepEqual(
+    Array.from(s.barStarts, (t) => Math.round(t * 1000) / 1000),
+    [0, 2, 3.5, 5]
+  );
+  assert.equal(Math.round(s.duration * 1000) / 1000, 7);
+  // the 3/4 bars comp 3 pulses each (strikes on the beats of F at 2.0/2.5/3.0 s)
+  const onF = s.strikes
+    .filter((x) => x.t >= 2 - 1e-9 && x.t < 3.5 - 1e-9 && x.vel >= 0.8)
+    .map((x) => x.t);
+  assert.deepEqual(
+    Array.from(onF, (t) => Math.round(t * 1000) / 1000),
+    [2, 2.5, 3]
+  );
+});

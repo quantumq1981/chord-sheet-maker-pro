@@ -141,7 +141,6 @@ const CHARTS = [
       [['C', 0, 2], ['G', 2, 2]],
     ] },
   { id: 'meter-change', note: 'a 4/4 → 3/4 → 4/4 chart', time: [4, 4], tempo: 100,
-    knownGap: { cause: 'B: one Time: per chart — TTP writes no per-bar meter; CSMP bars and scheduler use one meter', checks: ['bar start (s)', 'chart length (s)', 'strike times', 'rhythm position', 'CSMP warning: other'] },
     bars: [
       [['C', 0, 4]],
       { time: [3, 4], events: [['G', 0, 3]] },
@@ -242,22 +241,28 @@ function contract(E, C, score, label, { timing = true } = {}) {
   for (let i = 0; i < nBars; i++) {
     const b = score.bars[i];
     const den = (b.timeSig || score.timeSig)[1];
-    const want = b.events.map((e) => E._csmpnHybridPos(((e.qbeat ?? e.beat) * 4) / den * (den / 4)));
-    const got = (cBars[i].events || []).map((e) => e.beat);
-    const wantNum = want.map((p) => parseInt(p, 10) + (p.endsWith('&') ? 0.5 : 0));
-    if (b.events.length && got.length !== wantNum.length) {
-      fail('rhythm events in bar', i + 1, `${wantNum.length} (${want.join(' ')})`, `${got.length}`, 'TTP export / CSMP parser');
-      continue;
-    }
-    wantNum.forEach((p, k) => {
-      if (Math.abs(p - got[k]) > 1e-9) fail('rhythm position', i + 1, want[k], got[k], 'TTP export / CSMP parser');
-    });
-    // tuplet flags: TTP writes tN for runs of ≥ 2 same-tuplet events; CSMP must read the same N
+    // What TTP sends: each onset on the ½-unit grid, ONE event per slot (onsets that round to the same slot
+    // merge; a run of one tuplet keeps its shared slots — TTP gap C fix, 2026-12-01).
+    const sent = [];
     b.events.forEach((e, k) => {
       const t = e.tuplet | 0;
       const grouped = t > 1 && ((k > 0 && (b.events[k - 1].tuplet | 0) === t) || (k + 1 < b.events.length && (b.events[k + 1].tuplet | 0) === t));
-      const g = got.length === b.events.length ? (cBars[i].events[k].tuplet | 0) : null;
-      if (grouped && g !== t) fail('tuplet flag', i + 1, `t${t}`, g ? `t${g}` : 'none', 'TTP export / CSMP parser');
+      const pos = E._csmpnHybridPos(((e.qbeat ?? e.beat) * 4) / den * (den / 4));
+      const at = parseInt(pos, 10) + (pos.endsWith('&') ? 0.5 : 0);
+      const last = sent[sent.length - 1];
+      if (last && at <= last.at && !(grouped && last.tup === t)) return;
+      sent.push({ pos, at, tup: grouped ? t : 0 });
+    });
+    const got = (cBars[i].events || []).map((e) => e.beat);
+    if (b.events.length && got.length !== sent.length) {
+      fail('rhythm events in bar', i + 1, `${sent.length} (${sent.map((x) => x.pos).join(' ')})`, `${got.length}`, 'TTP export / CSMP parser');
+      continue;
+    }
+    sent.forEach((x, k) => {
+      if (Math.abs(x.at - got[k]) > 1e-9) fail('rhythm position', i + 1, x.pos, got[k], 'TTP export / CSMP parser');
+      // tuplet flags: TTP writes tN for runs of ≥ 2 same-tuplet events; CSMP must read the same N
+      const g = cBars[i].events[k] ? cBars[i].events[k].tuplet | 0 : 0;
+      if (x.tup && g !== x.tup) fail('tuplet flag', i + 1, `t${x.tup}`, g ? `t${g}` : 'none', 'TTP export / CSMP parser');
     });
   }
 
@@ -371,6 +376,12 @@ if (args.corpus) {
       const r = contract(E, C, score, `${f} #${p}`);
       const checks = [...new Set(r.fails.map((x) => x.check))];
       if (checks.length) corpus.failedParts++;
+      // Gap B (meter changes) explains a failing part only if the part changes meter: count the others.
+      const ts = (b) => String(b.timeSig || score.timeSig);
+      if (checks.length && !score.bars.some((b, i) => i && ts(b) !== ts(score.bars[i - 1]))) {
+        corpus.steadyMeterFails = (corpus.steadyMeterFails || 0) + 1;
+        if (!corpus.steadyExample) corpus.steadyExample = `${r.label}: ${checks.join(', ')}`;
+      }
       for (const c of checks) {
         corpus.byCheck[c] = (corpus.byCheck[c] || 0) + 1;
         if (!corpus.examples[c]) corpus.examples[c] = { part: r.label, ...r.fails.find((x) => x.check === c) };
@@ -409,6 +420,7 @@ for (const id of fixedGaps) out.push('', `✳ ${id} now passes every check liste
 if (corpus) {
   out.push('', `### Corpus: ${corpus.parts} parts from ${corpus.files} files in the TTP root (first 4 pitched parts per file)`, '');
   out.push(`${corpus.failedParts} of ${corpus.parts} parts fail at least one check (${corpus.simplified || 0} melodic parts simplified to one chord per bar first, as the app does).`, '');
+  if (corpus.failedParts) out.push(`${corpus.steadyMeterFails || 0} of those parts keep one meter throughout${corpus.steadyExample ? ` (first: ${corpus.steadyExample})` : ''}.`, '');
   if (Object.keys(corpus.byCheck).length) {
     out.push('| Check | Parts failing | Example |', '|---|---|---|');
     for (const [c, n] of Object.entries(corpus.byCheck).sort((a, b) => b[1] - a[1])) {

@@ -286,7 +286,8 @@
     var pulses = pulseCount(time);
     var pulseQu = quPerBar / pulses;
     var compound = isCompound(time);
-    var swing = compound || /swing|shuffle|blues|jazz|boogie/i.test(hy.style || '');
+    var styleSwing = /swing|shuffle|blues|jazz|boogie/i.test(hy.style || '');
+    var swing = compound || styleSwing;
     var offFrac = swing ? 0.66 : 0.5; // where the off-beat lands within the beat
 
     var strikes = [];
@@ -326,6 +327,16 @@
       for (var bi = 0; bi < bars.length; bi++) {
         var bar = bars[bi];
         barNo++;
+        // Each bar in its own meter (a mid-song change: the bar model carries bar.timeSig, sticky).
+        var bt = bar.timeSig || time;
+        quPerBar = meterQuarterUnits(bt);
+        quPerPos = quPerBar / meterNumerator(bt);
+        pulses = pulseCount(bt);
+        pulseQu = quPerBar / pulses;
+        compound = isCompound(bt);
+        swing = compound || styleSwing;
+        offFrac = swing ? 0.66 : 0.5;
+        barDur = quPerBar * spq;
         if (tmap) {
           // fractional on purpose: a tempo map's 117.6 rounded to 117 drifts off the recording
           spq = 60 / Math.max(30, Math.min(300, +tempoAtBar(tmap, barNo, bpm) || bpm));

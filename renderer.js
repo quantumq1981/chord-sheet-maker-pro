@@ -20,12 +20,12 @@ let _rbPendingTimeSig = null;
  * as that letter — not as an auto-assigned letter plus a second box repeating it.
  * Returns the letter text, or null for a named section ("Verse", "Bridge").
  */
-function rehearsalLetterFromLabel(text){
+function rehearsalLetterFromLabel(text) {
   const t = String(text || '').trim();
   return /^[A-Z](?:\d{1,2}|['′])?$/.test(t) ? t : null;
 }
 
-function renderTimeSig(timeStr){
+function renderTimeSig(timeStr) {
   // Render time signature as stacked fraction-style
   const m = (timeStr || '').match(/^(\d+)\/(\d+)$/);
   if (!m) return `<div class="timeSig">${escapeHtml(timeStr)}</div>`;
@@ -35,7 +35,7 @@ function renderTimeSig(timeStr){
   </div>`;
 }
 
-function renderDoc(doc){
+function renderDoc(doc) {
   validationWarnings = [];
   rehearsalLetterIndex = 0;
   // Publish chord-diagram definitions for the beat renderer (chordProcessing.js).
@@ -46,7 +46,7 @@ function renderDoc(doc){
   const realBook = fbSettings.chartStyle === 'realbook';
   // Real Book: the time signature is drawn at the start of the first bar row.
   _rbPendingTimeSig = realBook && doc.time ? doc.time : null;
-  if (realBook && (doc.title || doc.composer || doc.style || doc.tempo)){
+  if (realBook && (doc.title || doc.composer || doc.style || doc.tempo)) {
     // iGigBook header: composer left, title centred, style (and tempo) right.
     // The key is not printed — the chart itself shows it.
     const right = [doc.style, doc.tempo ? `♩=${doc.tempo}` : ''].filter(Boolean).join(' ');
@@ -56,14 +56,16 @@ function renderDoc(doc){
         <div class="songTitle">${escapeHtml(doc.title || '')}</div>
         <div class="rbStyle">${escapeHtml(right)}</div>
       </div>`;
-  } else if (doc.title || doc.style || doc.key || doc.time || doc.tempo || doc.composer){
+  } else if (doc.title || doc.style || doc.key || doc.time || doc.tempo || doc.composer) {
     // ChordSheet.com style: annotation line in parentheses above title
     const metaBits = [];
     if (doc.style) metaBits.push(doc.style);
     if (doc.key) metaBits.push(`Key of ${doc.key}`);
     const metaStr = metaBits.length ? metaBits.join(', ') : '';
     const metaLine = metaStr ? `<div class="headerMeta">(${escapeHtml(metaStr)})</div>` : '';
-    const composerLine = doc.composer ? `<div class="headerComposer">${escapeHtml(doc.composer)}</div>` : '';
+    const composerLine = doc.composer
+      ? `<div class="headerComposer">${escapeHtml(doc.composer)}</div>`
+      : '';
     const tempoLine = doc.tempo ? `<div class="tempoLine">♩=${escapeHtml(doc.tempo)}</div>` : '';
     const timeSig = doc.time ? renderTimeSig(doc.time) : '';
     html += `
@@ -80,36 +82,36 @@ function renderDoc(doc){
       </div>`;
   }
 
-  for (const block of doc.blocks){
-    if (block.type === 'pagebreak'){
+  for (const block of doc.blocks) {
+    if (block.type === 'pagebreak') {
       html += `<div class="pageBreak"></div>`;
       continue;
     }
-    if (block.type === 'marker'){
+    if (block.type === 'marker') {
       html += renderSectionMarker(block);
       continue;
     }
-    if (block.type === 'bars'){
+    if (block.type === 'bars') {
       html += renderBars(block.tokens, block.indent || 0, block.diagrams || false);
       continue;
     }
-    if (block.type === 'notation'){
+    if (block.type === 'notation') {
       const id = `vt${++_vtBlockId}`;
       html += `<div class="notation-block" id="${escapeHtml(id)}" data-vt="${escapeHtml(block.content)}"></div>`;
       continue;
     }
   }
 
-  if (!doc.blocks.length){
+  if (!doc.blocks.length) {
     html += `<div style="color:#666; font-size:14px; text-align:center; padding: 40px 10px;">
       Import a file or paste CSMPN to preview.
     </div>`;
   }
 
   // Page footer
-  if (fbSettings.footer === 'visible' && doc.blocks.length){
-    const now = new Date().toISOString().slice(0,10);
-    const pageBreaks = doc.blocks.filter(b => b.type === 'pagebreak').length;
+  if (fbSettings.footer === 'visible' && doc.blocks.length) {
+    const now = new Date().toISOString().slice(0, 10);
+    const pageBreaks = doc.blocks.filter((b) => b.type === 'pagebreak').length;
     const totalPages = pageBreaks + 1;
     html += `<div class="sheetFooter">
       <span>ChordSheet CSMPN Builder</span>
@@ -118,7 +120,7 @@ function renderDoc(doc){
     </div>`;
   }
 
-  if (validationWarnings.length){
+  if (validationWarnings.length) {
     const warnMsg = validationWarnings.join('\n');
     setStatus(warnMsg, 'warning');
   }
@@ -126,21 +128,21 @@ function renderDoc(doc){
   return html;
 }
 
-function renderSectionMarker(block){
+function renderSectionMarker(block) {
   const t = escapeHtml(block.text || '');
 
   // chordsheet.com three-column text row (does not consume a rehearsal letter).
-  if (block.columns){
+  if (block.columns) {
     const [l, c, r] = block.columns.map((s) => escapeHtml(s || ''));
     return `<div class="sectionColumns"><span class="colL">${l}</span><span class="colC">${c}</span><span class="colR">${r}</span></div>`;
   }
 
-  if (block.marker === '-' || block.marker === ':' || block.marker === '='){
+  if (block.marker === '-' || block.marker === ':' || block.marker === '=') {
     // Fake book style: rehearsal letter + section name. A label that already is a
     // letter ("= A") is the letter; the auto sequence continues after it.
     const own = rehearsalLetterFromLabel(block.text);
     let letter;
-    if (own){
+    if (own) {
       letter = own;
       const idx = REHEARSAL_LETTERS.indexOf(own[0]);
       if (idx >= 0) rehearsalLetterIndex = idx + 1;
@@ -149,7 +151,7 @@ function renderSectionMarker(block){
       rehearsalLetterIndex++;
     }
     const letterHtml = letter ? `<span class="rehearsalLetter">${escapeHtml(letter)}</span>` : '';
-    if (fbSettings.chartStyle === 'realbook'){
+    if (fbSettings.chartStyle === 'realbook') {
       // Boxed letter in the left gutter; a section name, if any, as small text.
       const name = own ? '' : `<span class="rbSectionName">${t}</span>`;
       return `<div class="sectionBlock rbSection">${letterHtml}${name}</div>`;
@@ -158,10 +160,10 @@ function renderSectionMarker(block){
     return `<div class="sectionBlock">${letterHtml}${labelHtml}</div>`;
   }
 
-  if (block.marker === ';'){
+  if (block.marker === ';') {
     return `<div class="annotation">${t}</div>`;
   }
-  if (block.marker === '#'){
+  if (block.marker === '#') {
     return `<div class="annotation"><span style="font-size:0.85em">#</span> ${t}</div>`;
   }
   return '';
@@ -176,11 +178,14 @@ function renderSectionMarker(block){
  * single pathological bar would starve the rest of the row, and the min-content
  * floor in the template already guarantees it cannot collide regardless.
  */
-function barGridWeight(bar){
+function barGridWeight(bar) {
   const raw = ((bar && typeof bar === 'object' ? bar.token : bar) || '').trim();
   if (!raw) return 1;
   // Beats within a bar are `_`-joined; `[A B_C]` groups also space-separate.
-  const parts = raw.replace(/^\[|\]$/g, '').split(/[_\s]+/).filter(Boolean).length;
+  const parts = raw
+    .replace(/^\[|\]$/g, '')
+    .split(/[_\s]+/)
+    .filter(Boolean).length;
   return Math.max(1, Math.min(parts, 4));
 }
 
@@ -194,7 +199,7 @@ function barGridWeight(bar){
  * (overflow-x:auto), so an over-full row scrolls rather than overprinting.
  */
 const _gridTemplateCache = {};
-function buildGridTemplate(bars){
+function buildGridTemplate(bars) {
   // Accepts the row's bars (per-row weighting) or a plain count, which yields
   // the uniform template the export path used before weighting existed.
   const weights =
@@ -204,7 +209,7 @@ function buildGridTemplate(bars){
   const key = weights.join(',');
   if (_gridTemplateCache[key]) return _gridTemplateCache[key];
   const cols = ['14px'];
-  for (let i = 0; i < weights.length; i++){
+  for (let i = 0; i < weights.length; i++) {
     cols.push(`minmax(min-content, ${weights[i]}fr)`);
     cols.push('14px');
   }
@@ -213,7 +218,7 @@ function buildGridTemplate(bars){
   return result;
 }
 
-function renderBars(tokens, indent, diagrams){
+function renderBars(tokens, indent, diagrams) {
   _csDiagramThroughout = !!diagrams;
   const bars = parseBarStructures(tokens);
   const bpr = fbSettings.barsPerRow;
@@ -223,11 +228,11 @@ function renderBars(tokens, indent, diagrams){
   let html = `<div class="barsBlock"${indentStyle}>`;
   let activeEnding = null;
 
-  for (let i = 0; i < bars.length; i += bpr){
+  for (let i = 0; i < bars.length; i += bpr) {
     const row = bars.slice(i, i + bpr);
 
     // Pad to barsPerRow
-    while (row.length < bpr){
+    while (row.length < bpr) {
       row.push({ token: '', leftBar: 'single', rightBar: 'single', pad: true });
     }
     // An ending bracket stops at the last real bar, not across the padding.
@@ -238,19 +243,19 @@ function renderBars(tokens, indent, diagrams){
     let startIndex = currentLabel ? 0 : null;
 
     row.forEach((bar, idx) => {
-      if (bar.endingLabel){
-        if (currentLabel !== null && idx > 0){
+      if (bar.endingLabel) {
+        if (currentLabel !== null && idx > 0) {
           segments.push({ label: currentLabel, start: startIndex, end: idx - 1 });
         }
         currentLabel = bar.endingLabel.replace('.', '').trim();
         startIndex = idx;
       }
     });
-    if (currentLabel !== null && startIndex !== null && startIndex <= lastReal){
+    if (currentLabel !== null && startIndex !== null && startIndex <= lastReal) {
       segments.push({ label: currentLabel, start: startIndex, end: lastReal });
     }
     activeEnding = currentLabel;
-    if (row.some((bar) => ['repeat-end', 'final'].includes(bar.rightBar))){
+    if (row.some((bar) => ['repeat-end', 'final'].includes(bar.rightBar))) {
       activeEnding = null;
     }
 
@@ -258,8 +263,8 @@ function renderBars(tokens, indent, diagrams){
     // bar in THIS row carries, not just on the bars-per-row setting.
     // Real Book opening time signature: a child of .barsBlock (not of the row,
     // whose overflow-x:auto would clip it), drawn in the left gutter.
-    if (_rbPendingTimeSig){
-      if (!row[0]?.timeSig){
+    if (_rbPendingTimeSig) {
+      if (!row[0]?.timeSig) {
         html += `<span class="rbTimeSig">${renderInlineTimeSig(_rbPendingTimeSig)}</span>`;
       }
       _rbPendingTimeSig = null;
@@ -283,27 +288,31 @@ function renderBars(tokens, indent, diagrams){
   return html;
 }
 
-function renderMeasure(bar, alignClass){
+function renderMeasure(bar, alignClass) {
   const cls = alignClass || '';
   // Accept either a bar object (with token/timeSig) or a plain string (back-compat).
   const isObj = bar && typeof bar === 'object';
   const raw = ((isObj ? bar.token : bar) || '').trim();
   // chordsheet.com per-bar time signature ("2:4 A") renders before the chords.
-  const tsHtml = (isObj && bar.timeSig)
-    ? `<span class="measureTimeSig">${renderInlineTimeSig(bar.timeSig)}</span>`
-    : '';
-  if(!raw){
+  const tsHtml =
+    isObj && bar.timeSig
+      ? `<span class="measureTimeSig">${renderInlineTimeSig(bar.timeSig)}</span>`
+      : '';
+  if (!raw) {
     // A row's padding cell is marked so the Play bar highlight skips it.
     const padCls = isObj && bar.pad ? ' isPad' : '';
     return `<div class="measure${cls}${padCls}">${tsHtml}<div class="beats"><span class="beat"></span></div></div>`;
   }
-  const beats = raw.split('_').map(s => s.trim()).filter(Boolean);
+  const beats = raw
+    .split('_')
+    .map((s) => s.trim())
+    .filter(Boolean);
   const beatHtml = (beats.length ? beats : [raw]).map((b) => renderBeatContent(b)).join('');
   return `<div class="measure${cls}">${tsHtml}<div class="beats">${beatHtml}</div></div>`;
 }
 
 // Compact stacked numerator/denominator for a per-bar time signature.
-function renderInlineTimeSig(timeStr){
+function renderInlineTimeSig(timeStr) {
   const m = (timeStr || '').match(/^(\d+)\/(\d+)$/);
   if (!m) return escapeHtml(timeStr || '');
   return `<span class="tsNum">${escapeHtml(m[1])}</span><span class="tsDen">${escapeHtml(m[2])}</span>`;
@@ -313,30 +322,30 @@ function renderInlineTimeSig(timeStr){
 // Pure inline SVG for iOS Safari print-to-PDF stability.
 // No Unicode music glyphs, no CSS gradients — all notation as SVG primitives.
 
-const HR_PAGE_W  = 760;
-const HR_MARGIN  = 20;
-const HR_CLEF_W  = 48; // clef glyph + key-signature accidentals
+const HR_PAGE_W = 760;
+const HR_MARGIN = 20;
+const HR_CLEF_W = 48; // clef glyph + key-signature accidentals
 const HR_BAR_PAD = 7;
 const HR_CHORD_H = 28;
-const HR_PM_H    = 14;
-const HR_LG      = 8;
+const HR_PM_H = 14;
+const HR_LG = 8;
 const HR_STAFF_H = 32;
-const HR_MID     = 16;
+const HR_MID = 16;
 const HR_STEM_TY = -14;
 const HR_TAB_SEP = 12;
-const HR_TAB_LG  = 8;
-const HR_TAB_H   = 40;
-const HR_SYS_BOT   = 22;
-const HR_SLBL_H    = 20;
-const HR_CUE_H     = 14;
-const HR_TUPLET_H  = 14;
-const HR_END_H     = 16; // reserved band above the chord area for 1st/2nd ending brackets
+const HR_TAB_LG = 8;
+const HR_TAB_H = 40;
+const HR_SYS_BOT = 22;
+const HR_SLBL_H = 20;
+const HR_CUE_H = 14;
+const HR_TUPLET_H = 14;
+const HR_END_H = 16; // reserved band above the chord area for 1st/2nd ending brackets
 
 const HR_DIAG_STRING_GAP = 9;
-const HR_DIAG_FRET_GAP   = 10;
-const HR_DIAG_STRINGS    = 6;
-const HR_DIAG_FRETS      = 4;
-const HR_DIAG_W          = (HR_DIAG_STRINGS - 1) * HR_DIAG_STRING_GAP;
+const HR_DIAG_FRET_GAP = 10;
+const HR_DIAG_STRINGS = 6;
+const HR_DIAG_FRETS = 4;
+const HR_DIAG_W = (HR_DIAG_STRINGS - 1) * HR_DIAG_STRING_GAP;
 
 function _hrFont() {
   return (
@@ -357,9 +366,9 @@ function _hrMusicFontStyle() {
   const css = typeof window !== 'undefined' && window.MUSIC_FONT_FACE;
   return css ? `<defs><style type="text/css">${css}</style></defs>` : '';
 }
-const HR_DIAG_H          = HR_DIAG_FRETS * HR_DIAG_FRET_GAP;
-const HR_DIAG_OUTER_W    = HR_DIAG_W + 22;
-const HR_DIAG_OUTER_H    = HR_DIAG_H + 46;
+const HR_DIAG_H = HR_DIAG_FRETS * HR_DIAG_FRET_GAP;
+const HR_DIAG_OUTER_W = HR_DIAG_W + 22;
+const HR_DIAG_OUTER_H = HR_DIAG_H + 46;
 
 function hrL(x1, y1, x2, y2, col, w) {
   return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${w}"/>`;
@@ -368,16 +377,23 @@ function hrL(x1, y1, x2, y2, col, w) {
 function hrHead(cx, cy, dur, col, muted) {
   if (muted) {
     const r = 4.5;
-    return `<line x1="${cx-r}" y1="${cy-r}" x2="${cx+r}" y2="${cy+r}" stroke="${col}" stroke-width="1.8" stroke-linecap="round"/>` +
-           `<line x1="${cx+r}" y1="${cy-r}" x2="${cx-r}" y2="${cy+r}" stroke="${col}" stroke-width="1.8" stroke-linecap="round"/>`;
+    return (
+      `<line x1="${cx - r}" y1="${cy - r}" x2="${cx + r}" y2="${cy + r}" stroke="${col}" stroke-width="1.8" stroke-linecap="round"/>` +
+      `<line x1="${cx + r}" y1="${cy - r}" x2="${cx - r}" y2="${cy + r}" stroke="${col}" stroke-width="1.8" stroke-linecap="round"/>`
+    );
   }
-  const W = 9, H = 5.5, lean = 5;
+  const W = 9,
+    H = 5.5,
+    lean = 5;
   const pts = (dx) =>
-    `${cx-W+lean+dx},${cy-H} ${cx+W+lean+dx},${cy-H} ${cx+W-lean+dx},${cy+H} ${cx-W-lean+dx},${cy+H}`;
+    `${cx - W + lean + dx},${cy - H} ${cx + W + lean + dx},${cy - H} ${cx + W - lean + dx},${cy + H} ${cx - W - lean + dx},${cy + H}`;
   if (dur === 'w')
-    return `<polygon points="${pts(0)}" fill="none" stroke="${col}" stroke-width="1.3"/>` +
-           `<polygon points="${pts(4)}" fill="none" stroke="${col}" stroke-width="1.3"/>`;
-  if (dur === 'h') return `<polygon points="${pts(0)}" fill="none" stroke="${col}" stroke-width="1.3"/>`;
+    return (
+      `<polygon points="${pts(0)}" fill="none" stroke="${col}" stroke-width="1.3"/>` +
+      `<polygon points="${pts(4)}" fill="none" stroke="${col}" stroke-width="1.3"/>`
+    );
+  if (dur === 'h')
+    return `<polygon points="${pts(0)}" fill="none" stroke="${col}" stroke-width="1.3"/>`;
   return `<polygon points="${pts(0)}" fill="${col}"/>`;
 }
 
@@ -389,13 +405,13 @@ function hrFlags(cx, stemTopY, n, col) {
   let s = '';
   for (let i = 0; i < n; i++) {
     const y = stemTopY + i * 7;
-    s += `<path d="M${cx+6},${y} Q${cx+17},${y+5} ${cx+10},${y+11}" stroke="${col}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
+    s += `<path d="M${cx + 6},${y} Q${cx + 17},${y + 5} ${cx + 10},${y + 11}" stroke="${col}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
   }
   return s;
 }
 
 function hrBeam(x1, x2, y, col) {
-  return `<rect x="${x1+6}" y="${y-2}" width="${x2-x1}" height="3.5" fill="${col}" rx="0.5"/>`;
+  return `<rect x="${x1 + 6}" y="${y - 2}" width="${x2 - x1}" height="3.5" fill="${col}" rx="0.5"/>`;
 }
 
 function hrTupletBracket(x1, x2, topY, n, col) {
@@ -411,20 +427,24 @@ function hrTupletBracket(x1, x2, topY, n, col) {
 function hrRest(cx, cy, dur, col) {
   switch (dur) {
     case 'w':
-      return `<rect x="${cx-7}" y="${cy-2}" width="14" height="5" fill="${col}"/>` +
-             hrL(cx - 9, cy - 2, cx + 9, cy - 2, col, 1);
+      return (
+        `<rect x="${cx - 7}" y="${cy - 2}" width="14" height="5" fill="${col}"/>` +
+        hrL(cx - 9, cy - 2, cx + 9, cy - 2, col, 1)
+      );
     case 'h':
-      return `<rect x="${cx-7}" y="${cy-7}" width="14" height="5" fill="${col}"/>` +
-             hrL(cx - 9, cy - 2, cx + 9, cy - 2, col, 1);
+      return (
+        `<rect x="${cx - 7}" y="${cy - 7}" width="14" height="5" fill="${col}"/>` +
+        hrL(cx - 9, cy - 2, cx + 9, cy - 2, col, 1)
+      );
     case 'q':
       return (
-        `<path d="M${cx-4},${cy-12} L${cx+5},${cy-7} L${cx-3},${cy-1} Q${cx+7},${cy+5} ${cx},${cy+9}" ` +
+        `<path d="M${cx - 4},${cy - 12} L${cx + 5},${cy - 7} L${cx - 3},${cy - 1} Q${cx + 7},${cy + 5} ${cx},${cy + 9}" ` +
         `stroke="${col}" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
       );
     default:
       return (
-        `<circle cx="${cx}" cy="${cy-3}" r="2.2" fill="${col}"/>` +
-        `<path d="M${cx},${cy-1} Q${cx+7},${cy+3} ${cx+2},${cy+9}" stroke="${col}" stroke-width="1.5" fill="none" stroke-linecap="round"/>` +
+        `<circle cx="${cx}" cy="${cy - 3}" r="2.2" fill="${col}"/>` +
+        `<path d="M${cx},${cy - 1} Q${cx + 7},${cy + 3} ${cx + 2},${cy + 9}" stroke="${col}" stroke-width="1.5" fill="none" stroke-linecap="round"/>` +
         hrL(cx + 2, cy + 9, cx + 2, cy + 13, col, 1.5)
       );
   }
@@ -447,7 +467,7 @@ function hrClef(x, y, col) {
 // Treble-clef accidental y-offsets from staff top (sharp order F C G D A E B).
 // Staff geometry (HR_STAFF_H=32, HR_LG=8) matches the slash panel, so these port directly.
 const HR_SHARP_Y = [0, 12, -4, 8, 20, 4, 16];
-const HR_FLAT_Y  = [16, 4, 20, 8, 24, 12, 28];
+const HR_FLAT_Y = [16, 4, 20, 8, 24, 12, 28];
 
 // Fifths count for the visual key signature; delegates to the shared MusicXML core.
 function hrKeySigFromKey(keyStr) {
@@ -517,9 +537,20 @@ function hrEndingNumber(label) {
 
 // Integer (1–15) → Roman numeral, for capo markers.
 function hrToRoman(n) {
-  const pairs = [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  const pairs = [
+    [10, 'X'],
+    [9, 'IX'],
+    [5, 'V'],
+    [4, 'IV'],
+    [1, 'I'],
+  ];
   let s = '';
-  for (const [v, r] of pairs) { while (n >= v) { s += r; n -= v; } }
+  for (const [v, r] of pairs) {
+    while (n >= v) {
+      s += r;
+      n -= v;
+    }
+  }
   return s;
 }
 
@@ -541,8 +572,9 @@ function hrTabLabel(marginX, tabY, col) {
   const cx = marginX + HR_CLEF_W / 2;
   const mid = HR_TAB_H / 2;
   return ['T', 'A', 'B']
-    .map((ch, i) =>
-      `<text x="${cx}" y="${tabY + mid - 12 + i * 12}" font-size="9" font-weight="bold" fill="${col}" text-anchor="middle" font-family='${_hrFont()}'>${ch}</text>`,
+    .map(
+      (ch, i) =>
+        `<text x="${cx}" y="${tabY + mid - 12 + i * 12}" font-size="9" font-weight="bold" fill="${col}" text-anchor="middle" font-family='${_hrFont()}'>${ch}</text>`
     )
     .join('');
 }
@@ -551,22 +583,25 @@ function hrFret(fret, str, cx, tabY, col, bg) {
   if (fret === '-' || fret == null) return '';
   const ly = tabY + (str - 1) * HR_TAB_LG;
   if (fret === 'x' || fret === 'X')
-    return `<text x="${cx}" y="${ly+3}" font-size="7" fill="${col}" text-anchor="middle" font-family="sans-serif">x</text>`;
-  const t = String(fret), tw = t.length > 1 ? 12 : 9;
+    return `<text x="${cx}" y="${ly + 3}" font-size="7" fill="${col}" text-anchor="middle" font-family="sans-serif">x</text>`;
+  const t = String(fret),
+    tw = t.length > 1 ? 12 : 9;
   return (
     `<rect x="${cx - tw / 2}" y="${ly - 4}" width="${tw}" height="8" fill="${bg}"/>` +
-    `<text x="${cx}" y="${ly+3}" font-size="7" fill="${col}" text-anchor="middle" font-family="sans-serif">${escapeHtml(t)}</text>`
+    `<text x="${cx}" y="${ly + 3}" font-size="7" fill="${col}" text-anchor="middle" font-family="sans-serif">${escapeHtml(t)}</text>`
   );
 }
 
 function hrParseVoicing(shapeStr) {
-  return String(shapeStr || '').split(',').map((s) => {
-    const t = s.trim();
-    if (t === 'x' || t === 'X') return 'x';
-    if (t === '-') return '-';
-    const n = parseInt(t, 10);
-    return isNaN(n) ? '-' : n;
-  });
+  return String(shapeStr || '')
+    .split(',')
+    .map((s) => {
+      const t = s.trim();
+      if (t === 'x' || t === 'X') return 'x';
+      if (t === '-') return '-';
+      const n = parseInt(t, 10);
+      return isNaN(n) ? '-' : n;
+    });
 }
 
 function hrChordDiagram(name, voicing, ox, oy, fg) {
@@ -574,11 +609,13 @@ function hrChordDiagram(name, voicing, ox, oy, fg) {
   s += `<text x="${ox + HR_DIAG_OUTER_W / 2}" y="${oy + 11}" font-size="10" font-weight="bold" fill="${fg}" text-anchor="middle" font-family='${_hrFont()}'>${escapeHtml(name)}</text>`;
   const disp = voicing ? [...voicing].reverse() : Array(HR_DIAG_STRINGS).fill('-');
   let minFret = Infinity;
-  for (const f of disp) { if (typeof f === 'number' && f > 0 && f < minFret) minFret = f; }
-  const atNut    = !isFinite(minFret) || minFret <= 1;
+  for (const f of disp) {
+    if (typeof f === 'number' && f > 0 && f < minFret) minFret = f;
+  }
+  const atNut = !isFinite(minFret) || minFret <= 1;
   const baseFret = atNut ? 0 : minFret - 1;
   const gridX = ox + 10;
-  const nutY  = oy + 22;
+  const nutY = oy + 22;
   s += `<line x1="${gridX}" y1="${nutY}" x2="${gridX + HR_DIAG_W}" y2="${nutY}" stroke="${fg}" stroke-width="${atNut ? 3 : 1}"/>`;
   if (!atNut)
     s += `<text x="${gridX + HR_DIAG_W + 3}" y="${nutY + 5}" font-size="7" fill="${fg}" font-family='${_hrFont()}'>${baseFret + 1}fr</text>`;
@@ -589,7 +626,7 @@ function hrChordDiagram(name, voicing, ox, oy, fg) {
   for (let fi = 1; fi <= HR_DIAG_FRETS; fi++)
     s += `<line x1="${gridX}" y1="${nutY + fi * HR_DIAG_FRET_GAP}" x2="${gridX + HR_DIAG_W}" y2="${nutY + fi * HR_DIAG_FRET_GAP}" stroke="${fg}" stroke-width="0.8"/>`;
   for (let di = 0; di < HR_DIAG_STRINGS; di++) {
-    const sx   = gridX + di * HR_DIAG_STRING_GAP;
+    const sx = gridX + di * HR_DIAG_STRING_GAP;
     const fret = di < disp.length ? disp[di] : '-';
     if (fret === 'x') {
       s += `<text x="${sx}" y="${nutY - 3}" font-size="7" font-weight="bold" fill="${fg}" text-anchor="middle" font-family='${_hrFont()}'>x</text>`;
@@ -654,11 +691,13 @@ let _hrChordSeq = 0;
 // unavailable (e.g. minimal test contexts) or the token isn't a chord
 // (`%`, `N.C.`, empty).
 function hrFormatChord(chord) {
-  const raw = (chord == null ? '' : String(chord));
+  const raw = chord == null ? '' : String(chord);
   if (typeof parseChordToken !== 'function') return raw;
   const parsed = parseChordToken(raw);
   if (!parsed) return raw;
-  return (parsed.root || '') + (parsed.quality || '') + (parsed.bass ? '/' + parsed.bass : '') || raw;
+  return (
+    (parsed.root || '') + (parsed.quality || '') + (parsed.bass ? '/' + parsed.bass : '') || raw
+  );
 }
 
 function hrChordText(x, y, cc, chord, anchor) {
@@ -669,15 +708,23 @@ function hrChordText(x, y, cc, chord, anchor) {
 }
 
 function hrBar(bar, barLeft, staffY, barW, fg, cc, bg) {
-  const events  = Array.isArray(bar?.events) ? bar.events : [];
-  const tabs    = Array.isArray(bar?.tabEvents) ? bar.tabEvents : [];
+  const events = Array.isArray(bar?.events) ? bar.events : [];
+  const tabs = Array.isArray(bar?.tabEvents) ? bar.tabEvents : [];
   const timeSig = bar?.timeSig || '4/4';
-  const ul      = barLeft + HR_BAR_PAD;
-  const uw      = barW - HR_BAR_PAD * 2;
-  const cy      = staffY + HR_MID;
+  // A mid-song meter change: the new time signature in the staff at the bar's start, and the beats after it.
+  const tsm = bar?.meterChange ? /^(\d+)\/(\d+)$/.exec(timeSig) : null;
+  const meterW = tsm ? 13 : 0;
+  const ul = barLeft + HR_BAR_PAD + meterW;
+  const uw = barW - HR_BAR_PAD * 2 - meterW;
+  const cy = staffY + HR_MID;
   const stemTopY = staffY + HR_STEM_TY;
-  const tabY    = staffY + HR_STAFF_H + HR_TAB_SEP;
+  const tabY = staffY + HR_STAFF_H + HR_TAB_SEP;
   let s = '';
+  if (tsm) {
+    const mx = barLeft + HR_BAR_PAD / 2 + meterW / 2;
+    const ff = `font-family='${_hrFont()}' font-weight="bold" font-size="15" text-anchor="middle" fill="${fg}"`;
+    s += `<text class="hrMeter" x="${mx}" y="${staffY + 14}" ${ff}>${tsm[1]}</text><text x="${mx}" y="${staffY + 30}" ${ff}>${tsm[2]}</text>`;
+  }
 
   if (!events.length) {
     // Zero-rhythm case: one slash per visual beat. Compound meters collapse to
@@ -685,7 +732,12 @@ function hrBar(bar, barLeft, staffY, barW, fg, cc, bg) {
     const vb = hrVisualBeats(timeSig);
     const dotted = hrIsCompoundMeter(timeSig);
     if (bar.chordToken) {
-      const parts = String(bar.chordToken).replace(/[!~]$/, '').trim().split('_').map(p => p.trim()).filter(Boolean);
+      const parts = String(bar.chordToken)
+        .replace(/[!~]$/, '')
+        .trim()
+        .split('_')
+        .map((p) => p.trim())
+        .filter(Boolean);
       parts.forEach((chord, pi) => {
         const cx = ul + (pi / parts.length) * uw;
         s += hrChordText(cx, staffY - 12, cc, chord, 'start');
@@ -713,12 +765,19 @@ function hrBar(bar, barLeft, staffY, barW, fg, cc, bg) {
   const beamOf = new Array(events.length).fill(-1);
   let gi = 0;
   for (let i = 0; i < events.length; ) {
-    if (events[i].type !== 'slash' || !['e', 's'].includes(events[i].duration)) { i++; continue; }
+    if (events[i].type !== 'slash' || !['e', 's'].includes(events[i].duration)) {
+      i++;
+      continue;
+    }
     const isTuplet = events[i].tuplet > 0;
-    const tupletN  = events[i].tuplet;
-    const beatGrp  = Math.floor(events[i].beat);
+    const tupletN = events[i].tuplet;
+    const beatGrp = Math.floor(events[i].beat);
     let j = i + 1;
-    while (j < events.length && events[j].type === 'slash' && ['e', 's'].includes(events[j].duration)) {
+    while (
+      j < events.length &&
+      events[j].type === 'slash' &&
+      ['e', 's'].includes(events[j].duration)
+    ) {
       if (isTuplet) {
         if (events[j].tuplet !== tupletN) break;
       } else {
@@ -726,7 +785,10 @@ function hrBar(bar, barLeft, staffY, barW, fg, cc, bg) {
       }
       j++;
     }
-    if (j - i >= 2) { for (let k = i; k < j; k++) beamOf[k] = gi; gi++; }
+    if (j - i >= 2) {
+      for (let k = i; k < j; k++) beamOf[k] = gi;
+      gi++;
+    }
     i = j;
   }
   const xs = events.map((ev) => hrBeatX(ev.beat, timeSig, ul, uw));
@@ -743,7 +805,10 @@ function hrBar(bar, barLeft, staffY, barW, fg, cc, bg) {
       if (!events[si] || !events[ei]) continue;
       const pmY = staffY - 2;
       const x1 = xs[si];
-      const x2 = Math.min(xs[ei] + events[ei].beats * posPerQuarter * beatW, barLeft + barW - HR_BAR_PAD);
+      const x2 = Math.min(
+        xs[ei] + events[ei].beats * posPerQuarter * beatW,
+        barLeft + barW - HR_BAR_PAD
+      );
       s += `<text x="${x1}" y="${pmY - 3}" font-size="8" fill="${fg}" font-family='${_hrFont()}' font-style="italic">P.M.</text>`;
       s += `<line x1="${x1 + 22}" y1="${pmY - 3}" x2="${x2}" y2="${pmY - 3}" stroke="${fg}" stroke-width="1" stroke-dasharray="3,2"/>`;
       s += hrL(x2, pmY - 6, x2, pmY, fg, 1);
@@ -751,9 +816,12 @@ function hrBar(bar, barLeft, staffY, barW, fg, cc, bg) {
   }
 
   const beamGroups = {};
-  beamOf.forEach((g, i) => { if (g >= 0) (beamGroups[g] = beamGroups[g] || []).push(i); });
+  beamOf.forEach((g, i) => {
+    if (g >= 0) (beamGroups[g] = beamGroups[g] || []).push(i);
+  });
   for (const idxs of Object.values(beamGroups)) {
-    const bx1 = xs[idxs[0]], bx2 = xs[idxs[idxs.length - 1]];
+    const bx1 = xs[idxs[0]],
+      bx2 = xs[idxs[idxs.length - 1]];
     s += hrBeam(bx1, bx2, stemTopY, fg);
     if (events[idxs[0]].duration === 's') s += hrBeam(bx1, bx2, stemTopY + 6, fg);
   }
@@ -766,14 +834,16 @@ function hrBar(bar, barLeft, staffY, barW, fg, cc, bg) {
     const bracketY = staffY - 38;
     for (let ti = 0; ti < events.length; ) {
       const n = events[ti].tuplet || 0;
-      if (!n) { ti++; continue; }
+      if (!n) {
+        ti++;
+        continue;
+      }
       let tj = ti + 1;
       while (tj < events.length && events[tj].tuplet === n) tj++;
       // Split into sub-groups of n events each and render a bracket per sub-group
       for (let tk = ti; tk < tj; tk += n) {
         const grpEnd = Math.min(tk + n - 1, tj - 1);
-        if (grpEnd > tk)
-          s += hrTupletBracket(xs[tk], xs[grpEnd] + 9, bracketY, n, fg);
+        if (grpEnd > tk) s += hrTupletBracket(xs[tk], xs[grpEnd] + 9, bracketY, n, fg);
       }
       ti = tj;
     }
@@ -782,7 +852,12 @@ function hrBar(bar, barLeft, staffY, barW, fg, cc, bg) {
   // Render bar-level chord token when no per-event chord is set; split multi-chord tokens
   if (!anyEvChord && bar.chordToken) {
     const nb2 = Number(String(timeSig).split('/')[0]) || 4;
-    const parts2 = String(bar.chordToken).replace(/[!~]$/, '').trim().split('_').map(p => p.trim()).filter(Boolean);
+    const parts2 = String(bar.chordToken)
+      .replace(/[!~]$/, '')
+      .trim()
+      .split('_')
+      .map((p) => p.trim())
+      .filter(Boolean);
     const step2 = nb2 / parts2.length;
     parts2.forEach((chord, pi) => {
       const cx = hrBeatX(1 + pi * step2, timeSig, ul, uw);
@@ -792,7 +867,13 @@ function hrBar(bar, barLeft, staffY, barW, fg, cc, bg) {
 
   events.forEach((ev, i) => {
     if (!ev.chord) return;
-    s += hrChordText(xs[i], staffY - 12, cc, String(ev.chord).replace(/[!~]$/, '').trim(), 'middle');
+    s += hrChordText(
+      xs[i],
+      staffY - 12,
+      cc,
+      String(ev.chord).replace(/[!~]$/, '').trim(),
+      'middle'
+    );
   });
 
   events.forEach((ev, i) => {
@@ -815,7 +896,11 @@ function hrBar(bar, barLeft, staffY, barW, fg, cc, bg) {
 
   tabs.forEach((te) => {
     const tx = hrBeatX(te.beat, timeSig, ul, uw);
-    String(te.shape || '').split(',').forEach((fret, si) => { s += hrFret(fret.trim(), si + 1, tx, tabY, fg, bg); });
+    String(te.shape || '')
+      .split(',')
+      .forEach((fret, si) => {
+        s += hrFret(fret.trim(), si + 1, tx, tabY, fg, bg);
+      });
   });
 
   return s;
@@ -883,7 +968,13 @@ function paginateUnits(units, opts) {
     // Repeat clef + key-sig at the top of a page that begins mid-section.
     const hdr = makeHeader(contKey, y);
     page.placed.push({
-      unit: { kind: 'pageHeader', height: hdr.height, sectionIndex, sectionFirst: false, draw: hdr.draw },
+      unit: {
+        kind: 'pageHeader',
+        height: hdr.height,
+        sectionIndex,
+        sectionFirst: false,
+        draw: hdr.draw,
+      },
       originY: y,
     });
     y += hdr.height;
@@ -896,7 +987,9 @@ function paginateUnits(units, opts) {
     // own page, do not silently overflow onto a shared page.
     if (u.kind === 'system' && u.height > usable) {
       if (hasContent()) closePage();
-      warn(`unit exceeds usable page height (${u.height} > ${usable}px); isolated on page ${page.index}`);
+      warn(
+        `unit exceeds usable page height (${u.height} > ${usable}px); isolated on page ${page.index}`
+      );
       page.placed.push({ unit: u, originY: y });
       y += u.height;
       continue;
@@ -944,7 +1037,9 @@ function _hrMakePageHeader(fg) {
 // mutated other than reading fbSettings.
 function _hybridBuildModel(sourceText) {
   const hybrid =
-    typeof parseHybridChartFromCSMPN === 'function' ? parseHybridChartFromCSMPN(sourceText || '') : null;
+    typeof parseHybridChartFromCSMPN === 'function'
+      ? parseHybridChartFromCSMPN(sourceText || '')
+      : null;
   if (!hybrid || !Array.isArray(hybrid.sections) || hybrid.sections.length === 0) return null;
 
   const fg = fbSettings.fgColor || '#111111';
@@ -977,7 +1072,10 @@ function _hybridBuildModel(sourceText) {
     for (let i = 0; i < sec.bars.length; i += bpr) {
       const rowBars = sec.bars.slice(i, i + bpr);
       systems.push({
-        sec, rowBars, firstRow, secIdx,
+        sec,
+        rowBars,
+        firstRow,
+        secIdx,
         lastRow: i + bpr >= sec.bars.length,
         hasTab: rowBars.some((b) => b.tabEvents?.length > 0),
         hasPM: rowBars.some((b) => b.pm?.bar || b.pm?.spans?.length > 0),
@@ -996,7 +1094,9 @@ function _hybridBuildModel(sourceText) {
   for (const sec of hybrid.sections) {
     for (const bar of sec.bars) {
       if (bar.tabEvents?.length > 0 && bar.chordToken) {
-        const name = String(bar.chordToken).replace(/[!~x]$/, '').trim();
+        const name = String(bar.chordToken)
+          .replace(/[!~x]$/, '')
+          .trim();
         if (name && !allVoicings.has(name))
           allVoicings.set(name, hrParseVoicing(bar.tabEvents[0].shape));
       }
@@ -1004,7 +1104,9 @@ function _hybridBuildModel(sourceText) {
   }
   const hasDiagrams = allVoicings.size > 0;
   const diagMaxPerRow = Math.max(1, Math.floor((HR_PAGE_W - HR_MARGIN * 2) / HR_DIAG_OUTER_W));
-  const diagAreaH = hasDiagrams ? Math.ceil(allVoicings.size / diagMaxPerRow) * HR_DIAG_OUTER_H + 12 : 0;
+  const diagAreaH = hasDiagrams
+    ? Math.ceil(allVoicings.size / diagMaxPerRow) * HR_DIAG_OUTER_H + 12
+    : 0;
 
   const { title, composer, key, time: docTime, tempo, style, capo } = hybrid;
   const keySigCount = hrKeySigFromKey(key);
@@ -1042,7 +1144,8 @@ function _hybridBuildModel(sourceText) {
     });
   }
 
-  const metaHeight = 12 + (title ? 30 : 0) + (metaParts.length ? 20 : 0) + (title || composer ? 4 : 0);
+  const metaHeight =
+    12 + (title ? 30 : 0) + (metaParts.length ? 20 : 0) + (title || composer ? 4 : 0);
   units.push({
     kind: 'meta',
     height: metaHeight,
@@ -1097,7 +1200,10 @@ function _hybridBuildModel(sourceText) {
         let s = '';
         const barW = staffW / sys.rowBars.length;
         const staffY =
-          HR_CHORD_H + (sys.hasPM ? HR_PM_H : 0) + (sys.hasTuplet ? HR_TUPLET_H : 0) + (sys.hasEnding ? HR_END_H : 0);
+          HR_CHORD_H +
+          (sys.hasPM ? HR_PM_H : 0) +
+          (sys.hasTuplet ? HR_TUPLET_H : 0) +
+          (sys.hasEnding ? HR_END_H : 0);
         const tabY = staffY + HR_STAFF_H + HR_TAB_SEP;
         const blBot = sys.hasTab ? tabY + HR_TAB_H : staffY + HR_STAFF_H;
 
@@ -1310,15 +1416,28 @@ function renderHybridPageSvgs(sourceText) {
 // visual beat, with repeat barlines, volta endings, and section rehearsal marks.
 
 // MusicXML primitives — delegated to the shared core (musicXmlCore.js).
-function hrChordKind(quality) { return mxChordKind(quality); }
-function hrKeyMode(keyStr) { return mxKeyMode(keyStr); }
-function hrHarmonyOne(text, offsetDivs) { return mxHarmony(text, offsetDivs); }
-function hrMusicXmlDoc(title, composer, measureXml) { return mxScoreDoc(title, composer, measureXml); }
+function hrChordKind(quality) {
+  return mxChordKind(quality);
+}
+function hrKeyMode(keyStr) {
+  return mxKeyMode(keyStr);
+}
+function hrHarmonyOne(text, offsetDivs) {
+  return mxHarmony(text, offsetDivs);
+}
+function hrMusicXmlDoc(title, composer, measureXml) {
+  return mxScoreDoc(title, composer, measureXml);
+}
 
 // One <harmony> per chord in a bar token (split on '_'); offset spaces multiple
 // chords evenly across the measure.
 function hrHarmonyXml(chordToken, beats, divisions) {
-  const parts = String(chordToken || '').replace(/[!~]$/, '').trim().split('_').map((s) => s.trim()).filter(Boolean);
+  const parts = String(chordToken || '')
+    .replace(/[!~]$/, '')
+    .trim()
+    .split('_')
+    .map((s) => s.trim())
+    .filter(Boolean);
   let xml = '';
   parts.forEach((text, ci) => {
     const offset = Math.round((ci / Math.max(parts.length, 1)) * beats * divisions);
@@ -1333,11 +1452,12 @@ function hrBarlineXml(bar, prevEnding, nextEl) {
   const curEl = bar.endingLabel || null;
   const lBar = bar.leftBar || 'single';
   const rBar = bar.rightBar || 'single';
-  const endStart = (curEl && curEl !== prevEnding) ? hrEndingNumber(curEl) : null;
-  const endStop = (curEl && nextEl !== curEl) ? hrEndingNumber(curEl) : null;
+  const endStart = curEl && curEl !== prevEnding ? hrEndingNumber(curEl) : null;
+  const endStop = curEl && nextEl !== curEl ? hrEndingNumber(curEl) : null;
   let left = '';
   if (lBar === 'repeat-start')
-    left += '\n      <barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>';
+    left +=
+      '\n      <barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>';
   if (endStart)
     left += `\n      <barline location="left"><ending number="${endStart}" type="start"/></barline>`;
   let right = '';
@@ -1368,8 +1488,10 @@ function hrTempoChangeXml(hybrid, bar) {
 }
 
 function hrBuildMusicXml(sourceText) {
-  const hybrid = (typeof parseHybridChartFromCSMPN === 'function')
-    ? parseHybridChartFromCSMPN(sourceText || '') : null;
+  const hybrid =
+    typeof parseHybridChartFromCSMPN === 'function'
+      ? parseHybridChartFromCSMPN(sourceText || '')
+      : null;
   if (!hybrid || !Array.isArray(hybrid.sections) || hybrid.sections.length === 0) return null;
   // Duration-aware path when the chart has notated rhythm; otherwise the generic
   // one-slash-per-beat lead-sheet export.
@@ -1378,11 +1500,17 @@ function hrBuildMusicXml(sourceText) {
 
 // Generic slash chart: one quarter slash notehead per visual beat (divisions=1).
 function hrBuildSlashMusicXml(hybrid) {
-  const timeSig = hybrid.time || '4/4';
-  const bpm = hrVisualBeats(timeSig);
-  const timeParts = timeSig.match(/^(\d+)\s*\/\s*(\d+)$/) || ['4/4', '4', '4'];
-  const beats = timeParts[1];
-  const beatType = timeParts[2];
+  // Each bar in its own meter (bar.timeSig is sticky in the bar model); a <time> where it changes.
+  let timeSig, bpm, beats, beatType;
+  const setMeter = (ts) => {
+    timeSig = ts || hybrid.time || '4/4';
+    bpm = hrVisualBeats(timeSig);
+    const timeParts = timeSig.match(/^(\d+)\s*\/\s*(\d+)$/) || ['4/4', '4', '4'];
+    beats = timeParts[1];
+    beatType = timeParts[2];
+  };
+  setMeter(hybrid.time);
+  let prevMeter = timeSig;
   const divisions = 1;
   const keySig = hrKeySigFromKey(hybrid.key);
   const keyMode = hrKeyMode(hybrid.key);
@@ -1397,17 +1525,23 @@ function hrBuildSlashMusicXml(hybrid) {
     for (let bi = 0; bi < sec.bars.length; bi++) {
       const bar = sec.bars[bi];
       num++;
+      setMeter(bar.timeSig);
 
       let attrs = '';
+      if (num > 1 && timeSig !== prevMeter)
+        attrs = `\n      <attributes><time><beats>${beats}</beats><beat-type>${beatType}</beat-type></time></attributes>`;
+      prevMeter = timeSig;
       if (num === 1) {
-        attrs = `\n      <attributes><divisions>${divisions}</divisions>` +
+        attrs =
+          `\n      <attributes><divisions>${divisions}</divisions>` +
           `<key><fifths>${keySig}</fifths><mode>${keyMode}</mode></key>` +
           `<time><beats>${beats}</beats><beat-type>${beatType}</beat-type></time>` +
           `<clef><sign>G</sign><line>2</line></clef>` +
           `<measure-style><slash type="start" use-stems="no"/></measure-style></attributes>`;
         const t1 = hrTempoAt(hybrid, 1);
         if (t1) {
-          attrs += `\n      <direction placement="above"><direction-type><metronome parentheses="no">` +
+          attrs +=
+            `\n      <direction placement="above"><direction-type><metronome parentheses="no">` +
             `<beat-unit>quarter</beat-unit><per-minute>${escapeHtml(String(Math.round(+t1) || t1))}</per-minute>` +
             `</metronome></direction-type><sound tempo="${escapeHtml(String(t1))}"/></direction>`;
         }
@@ -1415,8 +1549,9 @@ function hrBuildSlashMusicXml(hybrid) {
 
       let rehearsalXml = '';
       if (bi === 0 && label && !isNav) {
-        const enclosure = (sec.markerType === ':' || sec.markerType === '=') ? 'square' : 'none';
-        rehearsalXml = `\n      <direction placement="above"><direction-type>` +
+        const enclosure = sec.markerType === ':' || sec.markerType === '=' ? 'square' : 'none';
+        rehearsalXml =
+          `\n      <direction placement="above"><direction-type>` +
           `<rehearsal enclosure="${enclosure}" default-y="40">${escapeHtml(label)}</rehearsal>` +
           `</direction-type></direction>`;
       }
@@ -1427,7 +1562,7 @@ function hrBuildSlashMusicXml(hybrid) {
       for (let b = 0; b < bpm; b++)
         notesXml += `\n      <note><pitch><step>B</step><octave>4</octave></pitch><duration>${divisions}</duration><type>quarter</type><notehead>slash</notehead></note>`;
 
-      const nextEl = bi + 1 < sec.bars.length ? (sec.bars[bi + 1].endingLabel || null) : null;
+      const nextEl = bi + 1 < sec.bars.length ? sec.bars[bi + 1].endingLabel || null : null;
       const { left, right, nextPrev } = hrBarlineXml(bar, prevEnding, nextEl);
       prevEnding = nextPrev;
 
@@ -1452,12 +1587,27 @@ function hrTupletNormal(n) {
 // every event as a plain quarter slash with no tuplet/time-modification.
 function hrBuildHybridMusicXml(hybrid) {
   const divisions = 12; // 1 quarter = 12 divisions (triplet-friendly)
-  const Q = divisions;  // divisions per quarter note
-  const timeSig = hybrid.time || '4/4';
-  const tp = timeSig.match(/^(\d+)\s*\/\s*(\d+)$/) || ['', '4', '4'];
-  const tsBeats = parseInt(tp[1] || '4', 10);
-  const tsBeatType = parseInt(tp[2] || '4', 10);
-  const totalDivs = Math.round((tsBeats * 4 * Q) / tsBeatType);
+  const Q = divisions; // divisions per quarter note
+  // Each bar in its own meter (bar.timeSig is sticky in the bar model); a <time> where it changes.
+  let timeSig, tsBeats, tsBeatType, totalDivs, beatNoteType, beatNoteDiv;
+  const setMeter = (ts) => {
+    timeSig = ts || hybrid.time || '4/4';
+    const tp = timeSig.match(/^(\d+)\s*\/\s*(\d+)$/) || ['', '4', '4'];
+    tsBeats = parseInt(tp[1] || '4', 10);
+    tsBeatType = parseInt(tp[2] || '4', 10);
+    totalDivs = Math.round((tsBeats * 4 * Q) / tsBeatType);
+    beatNoteType =
+      tsBeatType === 8
+        ? 'eighth'
+        : tsBeatType === 2
+          ? 'half'
+          : tsBeatType === 1
+            ? 'whole'
+            : 'quarter';
+    beatNoteDiv = Math.round((4 * Q) / tsBeatType);
+  };
+  setMeter(hybrid.time);
+  let prevMeter = timeSig;
   const keySig = hrKeySigFromKey(hybrid.key);
   const keyMode = hrKeyMode(hybrid.key);
 
@@ -1476,8 +1626,6 @@ function hrBuildHybridMusicXml(hybrid) {
     }
     return xml;
   };
-  const beatNoteType = tsBeatType === 8 ? 'eighth' : tsBeatType === 2 ? 'half' : tsBeatType === 1 ? 'whole' : 'quarter';
-  const beatNoteDiv = Math.round((4 * Q) / tsBeatType);
 
   let measureXml = '';
   let num = 0;
@@ -1489,17 +1637,23 @@ function hrBuildHybridMusicXml(hybrid) {
     for (let bi = 0; bi < sec.bars.length; bi++) {
       const bar = sec.bars[bi];
       num++;
+      setMeter(bar.timeSig);
 
       let attrs = '';
+      if (num > 1 && timeSig !== prevMeter)
+        attrs = `\n      <attributes><time><beats>${tsBeats}</beats><beat-type>${tsBeatType}</beat-type></time></attributes>`;
+      prevMeter = timeSig;
       if (num === 1) {
-        attrs = `\n      <attributes><divisions>${divisions}</divisions>` +
+        attrs =
+          `\n      <attributes><divisions>${divisions}</divisions>` +
           `<key><fifths>${keySig}</fifths><mode>${keyMode}</mode></key>` +
           `<time><beats>${tsBeats}</beats><beat-type>${tsBeatType}</beat-type></time>` +
           `<clef><sign>G</sign><line>2</line></clef>` +
           `<measure-style><slash type="start" use-stems="yes"/></measure-style></attributes>`;
         const t1 = hrTempoAt(hybrid, 1);
         if (t1) {
-          attrs += `\n      <direction placement="above"><direction-type><metronome parentheses="no">` +
+          attrs +=
+            `\n      <direction placement="above"><direction-type><metronome parentheses="no">` +
             `<beat-unit>quarter</beat-unit><per-minute>${escapeHtml(String(Math.round(+t1) || t1))}</per-minute>` +
             `</metronome></direction-type><sound tempo="${escapeHtml(String(t1))}"/></direction>`;
         }
@@ -1507,8 +1661,9 @@ function hrBuildHybridMusicXml(hybrid) {
 
       let directionsXml = '';
       if (bi === 0 && label && !isNav) {
-        const enclosure = (sec.markerType === ':' || sec.markerType === '=') ? 'square' : 'none';
-        directionsXml += `\n      <direction placement="above"><direction-type>` +
+        const enclosure = sec.markerType === ':' || sec.markerType === '=' ? 'square' : 'none';
+        directionsXml +=
+          `\n      <direction placement="above"><direction-type>` +
           `<rehearsal enclosure="${enclosure}" default-y="40">${escapeHtml(label)}</rehearsal>` +
           `</direction-type></direction>`;
       }
@@ -1534,7 +1689,7 @@ function hrBuildHybridMusicXml(hybrid) {
           harmonyXml = hrHarmonyXml(bar.chordToken, tsBeats, divisions);
 
         let pos = 0;
-        let tIdx = 0;        // running position within the current tuplet group
+        let tIdx = 0; // running position within the current tuplet group
         let prevTuplet = 0;
         for (let ei = 0; ei < evs.length; ei++) {
           const ev = evs[ei];
@@ -1551,7 +1706,10 @@ function hrBuildHybridMusicXml(hybrid) {
           // placed contiguously after the group's first note.
           if (!(N && groupPos !== 0)) {
             const evDiv = beatDiv(ev.beat);
-            if (evDiv > pos) { notesXml += restFill(evDiv - pos); pos = evDiv; }
+            if (evDiv > pos) {
+              notesXml += restFill(evDiv - pos);
+              pos = evDiv;
+            }
           }
 
           let divs = baseDivs;
@@ -1573,11 +1731,17 @@ function hrBuildHybridMusicXml(hybrid) {
           } else {
             const head = ev.muted ? 'x' : 'slash';
             const accent = ev.accent ? '<articulations><accent/></articulations>' : '';
-            const notations = (accent || tupletNot) ? `<notations>${accent}${tupletNot}</notations>` : '';
+            const notations =
+              accent || tupletNot ? `<notations>${accent}${tupletNot}</notations>` : '';
             notesXml += `\n      <note><pitch><step>B</step><octave>4</octave></pitch><duration>${divs}</duration><type>${type}</type>${timeMod}<notehead>${head}</notehead>${notations}</note>`;
           }
           pos += divs; // alignment already advanced pos to the event's beat slot
-          if (N) { tIdx++; prevTuplet = N; } else { prevTuplet = 0; }
+          if (N) {
+            tIdx++;
+            prevTuplet = N;
+          } else {
+            prevTuplet = 0;
+          }
         }
         if (pos < totalDivs) notesXml += restFill(totalDivs - pos);
       } else {
@@ -1586,7 +1750,7 @@ function hrBuildHybridMusicXml(hybrid) {
           notesXml += `\n      <note><pitch><step>B</step><octave>4</octave></pitch><duration>${beatNoteDiv}</duration><type>${beatNoteType}</type><notehead>slash</notehead></note>`;
       }
 
-      const nextEl = bi + 1 < sec.bars.length ? (sec.bars[bi + 1].endingLabel || null) : null;
+      const nextEl = bi + 1 < sec.bars.length ? sec.bars[bi + 1].endingLabel || null : null;
       const { left, right, nextPrev } = hrBarlineXml(bar, prevEnding, nextEl);
       prevEnding = nextPrev;
 
@@ -1597,11 +1761,11 @@ function hrBuildHybridMusicXml(hybrid) {
   return hrMusicXmlDoc(hybrid.title, hybrid.composer, measureXml);
 }
 
-function updatePreview(){
+function updatePreview() {
   // Determine the text to render. When the user has disabled lyrics via settings,
   // filter out comment lines starting with ';'. Otherwise use the raw source.
   const original = sourceEl.value || '';
-  const text = (fbSettings.includeLyrics === false) ? filterLyricsLines(original) : original;
+  const text = fbSettings.includeLyrics === false ? filterLyricsLines(original) : original;
   const keyMatch = text.match(/^Key:\s*(.+)$/im);
   const key = keyMatch ? keyMatch[1].trim() : '';
   notationPreference = detectNotationPreferenceFromKeyOrText(key, text);
@@ -1611,7 +1775,7 @@ function updatePreview(){
   // slash/rhythm engine. Charts with {hybrid} blocks show notated rhythm; plain
   // charts show even slash noteheads (the zero-rhythm case). renderHybridDoc()
   // falls back to the fake-book renderer only when there is no chart content.
-  if (fbSettings.hybridRhythmMode){
+  if (fbSettings.hybridRhythmMode) {
     previewEl.innerHTML = renderHybridDoc(text);
   } else {
     const doc = parseCSMPN(text);
@@ -1623,16 +1787,25 @@ function updatePreview(){
 
   // Apply custom colors to the rendered sheet
   const sheetEl = document.querySelector('.sheet');
-  if (sheetEl){
-    sheetEl.style.background = typeof themedSheetColor === 'function' ? themedSheetColor('bg', fbSettings.bgColor, '#ffffff') : (fbSettings.bgColor || '#ffffff');
-    sheetEl.style.color = typeof themedSheetColor === 'function' ? themedSheetColor('fg', fbSettings.fgColor, '#111111') : (fbSettings.fgColor || '#111111');
+  if (sheetEl) {
+    sheetEl.style.background =
+      typeof themedSheetColor === 'function'
+        ? themedSheetColor('bg', fbSettings.bgColor, '#ffffff')
+        : fbSettings.bgColor || '#ffffff';
+    sheetEl.style.color =
+      typeof themedSheetColor === 'function'
+        ? themedSheetColor('fg', fbSettings.fgColor, '#111111')
+        : fbSettings.fgColor || '#111111';
     // Slash-Rhythm View's printed pages (.print-page-container) are already
     // exact physical-page boxes with their own card styling — .sheet's own
     // padding/max-width (sized for the fake-book HTML mode) would double up
     // and overflow them. Only applied when the render actually produced page
     // cards (renderHybridDoc() falls back to the fake-book HTML renderer for
     // an empty/invalid chart even when Slash-Rhythm View is on).
-    sheetEl.classList.toggle('sheet--paginated', previewEl.innerHTML.includes('print-page-container'));
+    sheetEl.classList.toggle(
+      'sheet--paginated',
+      previewEl.innerHTML.includes('print-page-container')
+    );
   }
 }
 
@@ -1658,21 +1831,19 @@ if (typeof window !== 'undefined') {
      {vt C4/q^ C4/q | D4/8[staccato,lyric="Hi"] E4/8[text="rit."]}
      {vt tempo="Allegro" C4/q[chord="Cmaj7", dyn="mf"]}
 ========================================================= */
-function getVtUtils(){
+function getVtUtils() {
   return window.VTNotationUtils || null;
 }
 
-function getMeasureCapacityFromTimeSig(timeSig){
+function getMeasureCapacityFromTimeSig(timeSig) {
   const m = String(timeSig || '4/4').match(/^(\d+)\/(\d+)$/);
   if (!m) return 4;
   return Number(m[1]) * (4 / Number(m[2]));
 }
 
-function makeStaveNoteFromEvent(VF, clef, event){
+function makeStaveNoteFromEvent(VF, clef, event) {
   const isRest = event.type === 'rest';
-  const keys = isRest
-    ? ['b/4']
-    : event.pitches.map((pitch) => pitch.vexKey);
+  const keys = isRest ? ['b/4'] : event.pitches.map((pitch) => pitch.vexKey);
 
   const note = new VF.StaveNote({
     clef,
@@ -1681,7 +1852,7 @@ function makeStaveNoteFromEvent(VF, clef, event){
     auto_stem: true,
   });
 
-  if (!isRest){
+  if (!isRest) {
     event.pitches.forEach((pitch, index) => {
       if (pitch.accidental) note.addModifier(new VF.Accidental(pitch.accidental), index);
     });
@@ -1689,17 +1860,16 @@ function makeStaveNoteFromEvent(VF, clef, event){
 
   for (let i = 0; i < (event.dots || 0); i += 1) {
     if (typeof note.addDotToAll === 'function') note.addDotToAll();
-    else if (typeof VF.Dot?.buildAndAttach === 'function') VF.Dot.buildAndAttach([note], { all: true });
+    else if (typeof VF.Dot?.buildAndAttach === 'function')
+      VF.Dot.buildAndAttach([note], { all: true });
   }
 
   const modifierPosition = VF.Modifier?.Position || { ABOVE: 3, BELOW: 4 };
   const addAnnotation = (text, vertical) => {
     if (!text) return;
     note.addModifier(
-      new VF.Annotation(String(text))
-        .setVerticalJustification(vertical)
-        .setFont('Arial', 11, ''),
-      0,
+      new VF.Annotation(String(text)).setVerticalJustification(vertical).setFont('Arial', 11, ''),
+      0
     );
   };
 
@@ -1713,24 +1883,29 @@ function makeStaveNoteFromEvent(VF, clef, event){
   addAnnotation(lyricText, modifierPosition.BELOW);
 
   for (const articulation of event.modifiers?.articulations || []) {
-    const code = articulation && ({ staccato: 'a.', accent: 'a>', tenuto: 'a-', marcato: 'a^', fermata: 'a@a' }[articulation]);
+    const code =
+      articulation &&
+      { staccato: 'a.', accent: 'a>', tenuto: 'a-', marcato: 'a^', fermata: 'a@a' }[articulation];
     if (!code) continue;
     note.addModifier(new VF.Articulation(code).setPosition(modifierPosition.ABOVE), 0);
   }
 
   if (event.modifiers?.grace?.length) {
-    const graceNotes = event.modifiers.grace.map((graceEvent) => new VF.GraceNote({
-      keys: graceEvent.pitches.map((pitch) => pitch.vexKey),
-      duration: graceEvent.duration,
-      slash: false,
-    }));
+    const graceNotes = event.modifiers.grace.map(
+      (graceEvent) =>
+        new VF.GraceNote({
+          keys: graceEvent.pitches.map((pitch) => pitch.vexKey),
+          duration: graceEvent.duration,
+          slash: false,
+        })
+    );
     note.addModifier(new VF.GraceNoteGroup(graceNotes, false), 0);
   }
 
   return note;
 }
 
-function canTieEvents(firstEvent, secondEvent){
+function canTieEvents(firstEvent, secondEvent) {
   if (!firstEvent || !secondEvent) return false;
   if (firstEvent.type === 'rest' || secondEvent.type === 'rest') return false;
   if ((firstEvent.pitches?.length || 0) !== (secondEvent.pitches?.length || 0)) return false;
@@ -1740,7 +1915,7 @@ function canTieEvents(firstEvent, secondEvent){
   });
 }
 
-function makeTieSpec(VF, firstNote, secondNote, firstEvent, secondEvent){
+function makeTieSpec(VF, firstNote, secondNote, firstEvent, secondEvent) {
   const count = Math.max(firstEvent.pitches?.length || 1, secondEvent.pitches?.length || 1);
   return new VF.StaveTie({
     first_note: firstNote,
@@ -1750,7 +1925,7 @@ function makeTieSpec(VF, firstNote, secondNote, firstEvent, secondEvent){
   });
 }
 
-function drawEnhancedVexFlowBlock(el, parsed){
+function drawEnhancedVexFlowBlock(el, parsed) {
   const VF = Vex.Flow;
   const containerWidth = Math.min(el.offsetWidth || 600, 960);
   const barsPerRow = Math.max(1, Math.min(4, parsed.measures.length || 1));
@@ -1758,13 +1933,15 @@ function drawEnhancedVexFlowBlock(el, parsed){
   const rowHeight = 160;
   const height = 40 + rowCount * rowHeight;
   const factory = new VF.Factory({
-    renderer: { elementId: el.id, type: 'svg', width: containerWidth, height }
+    renderer: { elementId: el.id, type: 'svg', width: containerWidth, height },
   });
   const context = factory.getContext();
   const leftPad = 12;
   const topPad = 18;
   const staffWidth = Math.max(120, Math.floor((containerWidth - leftPad * 2) / barsPerRow) - 8);
-  const [numBeats, beatValue] = String(parsed.timeSig || '4/4').split('/').map(Number);
+  const [numBeats, beatValue] = String(parsed.timeSig || '4/4')
+    .split('/')
+    .map(Number);
   const allNotes = [];
   const ties = [];
 
@@ -1790,12 +1967,16 @@ function drawEnhancedVexFlowBlock(el, parsed){
     stave.setContext(context).draw();
 
     const notes = measure.events.map((event) => makeStaveNoteFromEvent(VF, parsed.clef, event));
-    const voice = new VF.Voice({ num_beats: numBeats || 4, beat_value: beatValue || 4 }).setStrict(false);
+    const voice = new VF.Voice({ num_beats: numBeats || 4, beat_value: beatValue || 4 }).setStrict(
+      false
+    );
     voice.addTickables(notes);
     new VF.Formatter().joinVoices([voice]).format([voice], staffWidth - 30);
     voice.draw(context, stave);
 
-    const beams = VF.Beam.generateBeams(notes, { groups: [new VF.Fraction(numBeats || 4, beatValue || 4)] });
+    const beams = VF.Beam.generateBeams(notes, {
+      groups: [new VF.Fraction(numBeats || 4, beatValue || 4)],
+    });
     beams.forEach((beam) => beam.setContext(context).draw());
 
     allNotes.push({ notes, events: measure.events });
@@ -1845,19 +2026,19 @@ function drawEnhancedVexFlowBlock(el, parsed){
   }
 }
 
-function renderLegacyVexFlowBlock(el, content){
+function renderLegacyVexFlowBlock(el, content) {
   const VF = Vex.Flow;
   let noteStr = (content || '').trim();
   let timeSig = '4/4';
   const timeSigMatch = noteStr.match(/^\[(\d+\/\d+)\]\s*/);
-  if (timeSigMatch){
+  if (timeSigMatch) {
     timeSig = timeSigMatch[1];
     noteStr = noteStr.slice(timeSigMatch[0].length).trim();
   }
 
   let clef = 'treble';
   const clefMatch = noteStr.match(/^(treble|bass|alto|tenor)\s*:\s*/i);
-  if (clefMatch){
+  if (clefMatch) {
     clef = clefMatch[1].toLowerCase();
     noteStr = noteStr.slice(clefMatch[0].length).trim();
   }
@@ -1869,21 +2050,24 @@ function renderLegacyVexFlowBlock(el, content){
   const staveWidth = containerWidth - 40;
   const height = 160;
   const factory = new VF.Factory({
-    renderer: { elementId: el.id, type: 'svg', width: containerWidth, height }
+    renderer: { elementId: el.id, type: 'svg', width: containerWidth, height },
   });
   const score = factory.EasyScore();
   const system = factory.System({ x: 10, y: 10, width: staveWidth });
-  system.addStave({ voices: [score.voice(score.notes(noteStr))] }).addClef(clef).addTimeSignature(timeSig);
+  system
+    .addStave({ voices: [score.voice(score.notes(noteStr))] })
+    .addClef(clef)
+    .addTimeSignature(timeSig);
   factory.draw();
 }
 
-function renderVexFlowBlock(el){
+function renderVexFlowBlock(el) {
   const content = el.dataset.vt || '';
-  if (!content){
+  if (!content) {
     el.innerHTML = '<div class="notation-error">Empty notation block.</div>';
     return;
   }
-  if (typeof Vex === 'undefined' || !Vex.Flow){
+  if (typeof Vex === 'undefined' || !Vex.Flow) {
     el.innerHTML = '<div class="notation-error">VexFlow not loaded — check CDN connection.</div>';
     return;
   }
@@ -1899,14 +2083,14 @@ function renderVexFlowBlock(el){
     try {
       el.innerHTML = '';
       renderLegacyVexFlowBlock(el, content);
-    } catch(e){
+    } catch (e) {
       el.innerHTML = `<div class="notation-error">Notation error: ${escapeHtml(String(enhancedError.message || enhancedError))}</div>`;
       console.warn('VexFlow render error:', e);
     }
   }
 }
 
-function renderAllNotationBlocks(){
+function renderAllNotationBlocks() {
   const blocks = previewEl.querySelectorAll('.notation-block[data-vt]');
-  blocks.forEach(el => renderVexFlowBlock(el));
+  blocks.forEach((el) => renderVexFlowBlock(el));
 }
