@@ -53,11 +53,47 @@ test('downmix passes a mono track through, and survives no channels at all', () 
 
 // ── Resample ─────────────────────────────────────────────────────────────────
 
-test('resample halves the sample count when halving the rate', () => {
-  const src = Float32Array.from([0, 1, 2, 3, 4, 5, 6, 7]);
-  const out = ac.resample(src, 32000, 16000);
-  assert.equal(out.length, 4);
-  assert.deepEqual(Array.from(out), [0, 2, 4, 6]);
+test('resample halves the sample count when halving the rate, and keeps DC', () => {
+  const out = ac.resample(new Float32Array(3200).fill(0.5), 32000, 16000);
+  assert.equal(out.length, 1600);
+  assert.ok(Math.abs(out[1500] - 0.5) < 1e-4, `DC passes the anti-alias filter, got ${out[1500]}`);
+});
+
+// Downsampling used to be plain decimation (48 k → 16 k is exactly 3:1): a 15 kHz
+// hi-hat folded to 1 kHz at 0 dB, into the chroma band the Play-Along aligner reads.
+const toneRms = (f, from, to) => {
+  const x = new Float32Array(from * 2);
+  for (let i = 0; i < x.length; i++) x[i] = 0.5 * Math.sin((2 * Math.PI * f * i) / from);
+  const y = ac.resample(x, from, to);
+  let s = 0,
+    n = 0;
+  for (let i = Math.floor(y.length / 4); i < y.length; i++, n++) s += y[i] * y[i]; // skip the filter's settling
+  return 20 * Math.log10(Math.sqrt(s / n) / (0.5 / Math.SQRT2));
+};
+
+test('downsampling to 16 kHz suppresses what would alias into the chroma band', () => {
+  for (const from of [48000, 44100]) {
+    assert.ok(
+      toneRms(12000, from, 16000) < -40,
+      `12 kHz from ${from} folds to 4 kHz: must be < −40 dB`
+    );
+    assert.ok(
+      toneRms(15000, from, 16000) < -50,
+      `15 kHz from ${from} folds to ~1 kHz: must be < −50 dB`
+    );
+  }
+});
+
+test('the anti-alias filter leaves the analysis band flat', () => {
+  for (const f of [100, 1000, 4000, 6000]) {
+    const db = toneRms(f, 48000, 16000);
+    assert.ok(Math.abs(db) < 0.5, `${f} Hz should pass within ±0.5 dB, got ${db.toFixed(2)}`);
+  }
+});
+
+test('upsampling only interpolates (no filter)', () => {
+  const out = ac.resample(Float32Array.from([0, 1, 0, -1]), 8000, 16000);
+  assert.equal(out[2], 1);
 });
 
 test('resample interpolates rather than dropping samples', () => {
@@ -520,4 +556,27 @@ test('supported() is false without Web Audio rather than throwing', () => {
 test('audioCapture ships — it is in the deploy copy list', () => {
   const ci = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8').replace(/\\\n/g, ' ');
   assert.ok(/cp [^\n]*\baudioCapture\.js\b/s.test(ci), 'audioCapture.js in the cp step');
+});
+
+test('Play-Along aligns on drum-suppressed (HPSS) chroma by default, with an opt-out', async () => {
+  let seen = null;
+  const engine = {
+    scoreEventTimes: () => ({ events: [], duration: 4 }),
+    alignPcmToScore: (_m, _sr, _score, o) => {
+      seen = o;
+      return { segments: [], confidence: 0.9 };
+    },
+  };
+  const A = loadWith({
+    parseHybridChartFromCSMPN: () => ({
+      time: '4/4',
+      sections: [{ bars: [{ chordToken: 'C' }, { chordToken: 'G' }] }],
+    }),
+    RecognitionBridge: { loadEngine: async () => engine },
+  });
+  const pcm = { mono: new Float32Array(16000), sampleRate: 16000 };
+  await A.alignReference(pcm, '| C | G |', {});
+  assert.equal(seen && seen.hpss, true, 'hpss on by default');
+  await A.alignReference(pcm, '| C | G |', { hpss: false });
+  assert.equal(seen.hpss, false, 'and can be turned off');
 });

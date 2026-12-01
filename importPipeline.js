@@ -3304,12 +3304,16 @@ function parseHybridBarLine(raw, barTime, warnings){
     out.pm.spans.push({ startIndex: pmOpen, endIndex: Math.max(pmOpen, out.events.length - 1) });
   }
   out.events.sort((a, b) => a.beat - b.beat);
+  // Positions count the meter's own unit (eighths in 6/8, halves in 2/2); durations
+  // (`beats`) are quarters. Convert before comparing, or 2/2 drops a quarter on
+  // "1&" as overlapping and 12/8 lets overlapping quarters through.
+  const posPerQuarter = (Number(String(barTime || '4/4').split('/')[1]) || 4) / 4;
   for (let i = 1; i < out.events.length; i++) {
     const prev = out.events[i - 1];
     // Tuplet notes within the same tuplet group legitimately occupy sub-beat positions;
     // skip duration-span overlap check so they are not incorrectly dropped.
     if (prev.tuplet > 0 && out.events[i].tuplet === prev.tuplet) continue;
-    if (out.events[i].beat < prev.beat + prev.beats) {
+    if (out.events[i].beat < prev.beat + prev.beats * posPerQuarter - 1e-9) {
       warnings.push(
         `Event at beat ${out.events[i].beat} overlaps with ${prev.duration} at beat ${prev.beat}; dropping later event.`,
       );

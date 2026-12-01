@@ -188,6 +188,44 @@ test('_gpDurToLetter: sixteenth → s', () => {
 
 // ── Hybrid position helper ────────────────────────────────────────────────────
 
+test('_cumQToHybridPos counts the meter unit: eighths in 12/8, halves in 2/2 (default quarters)', () => {
+  assert.equal(_cumQToHybridPos(1.5, 8), '4', 'dotted quarter = eighth 4');
+  assert.equal(_cumQToHybridPos(3, 8), '7');
+  assert.equal(_cumQToHybridPos(4.5, 8), '10');
+  assert.equal(_cumQToHybridPos(1, 2), '1&', 'a quarter into a 2/2 bar = half 1&');
+  assert.equal(_cumQToHybridPos(2, 2), '2');
+  assert.equal(_cumQToHybridPos(3, 2), '2&');
+  assert.equal(_cumQToHybridPos(1, 4), '2');
+  assert.equal(_cumQToHybridPos(1), '2', 'no meter = quarters, as before');
+});
+
+test('_buildCsmpnFromScore: a 12/8 bar of dotted quarters lands on eighths 1 4 7 10', () => {
+  const dq = (name) => ({ chord: { name }, duration: 4, dots: 1, isRest: false, notes: [] });
+  const mb = {
+    keySignature: 0,
+    keySignatureType: 0,
+    timeSignatureNumerator: 12,
+    timeSignatureDenominator: 8,
+    section: null,
+  };
+  const score = makeScore({
+    masterBars: [mb],
+    tracks: [
+      {
+        isPercussion: false,
+        staves: [
+          {
+            tuning: [64, 59, 55, 50, 45, 40],
+            bars: [makeMockBar([dq('G'), dq('C'), dq('D'), dq('G')])],
+          },
+        ],
+      },
+    ],
+  });
+  const csmpn = _buildCsmpnFromScore(score, { includeTab: false, includeHybrid: true });
+  assert.match(csmpn, /1:q\(G\) 4:q\(C\) 7:q\(D\) 10:q\(G\)/, csmpn);
+});
+
 test('_cumQToHybridPos: 0.0 → "1"', () => {
   assert.equal(_cumQToHybridPos(0), '1');
 });
