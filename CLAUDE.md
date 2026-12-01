@@ -2845,3 +2845,19 @@ the workflow, the sidecar/result formats and the gates; `references/baselines.js
 - Baselines are golden: propose changes with `report.py --write-candidate` and update only with the owner's OK.
 - Proxy caveat (Chromium, a 400 Hz high-pass for the phone speaker; not Safari, a real speaker or the silent
   switch) goes in every report.
+
+## Contract + iOS device-check skills (2026-12-01)
+
+- **`.claude/skills/ttp-csmp-contract/`** — `node scripts/contract.mjs --ttp <TTP root> [--corpus]`: TTP's real
+  `parseMusicXML` → `scoreToCSMPN` into CSMP's real `parseCSMPN` / `parseHybridChartFromCSMPN` / `buildSchedule` /
+  `voiceChord`, across 4/4, 3/4, 6/8, 12/8, 2/2, a meter change and sections (timing within 1 ms). **Run it before
+  finishing any change on either side of the CSMPN hand-off.** Known gaps (registered, still to fix):
+  **A** TTP writes one `{hybrid}` block numbered over the whole song, CSMP maps block *k* to section *k* → rhythm lost
+  after the first section (82 of 217 corpus parts); **B** meter changes lost (one `Time:` per chart; CSMP bars and
+  scheduler use one meter); **C** onsets colliding on the ½-unit grid are dropped (14 parts). Negative control: TTP
+  before the 2026-12-01 meter fix fails 20 checks.
+- **`.claude/skills/ios-audio-device-check/`** — the real-iPhone checklist to put at the end of every audio PR.
+  Fact found while writing it: **Tab-Translator-Pro never sets `navigator.audioSession`**, so its ▶ Play / Check by
+  ear are expected to be silent with the silent switch on.
+- `audio-render-measure/report.py`: missing gated metrics under wildcard gates now fail; `--write-candidate` keeps
+  baselines a partial run didn't measure (Codex review of #396).
