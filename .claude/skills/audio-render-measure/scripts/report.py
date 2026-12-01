@@ -91,9 +91,12 @@ def evaluate(results, cfg):
         for g in gates:
             if not fnmatch.fnmatchcase(rid, g["applies"]):
                 continue
-            names = [m for m in metrics if fnmatch.fnmatchcase(m, g["metric"])] or (
-                [] if any(ch in g["metric"] for ch in "*?[") else [g["metric"]]
-            )
+            # Expected names come from the baseline too, so a gated metric that a run
+            # failed to report shows as MISSING instead of silently dropping its check.
+            if any(ch in g["metric"] for ch in "*?["):
+                names = sorted({m for m in list(metrics) + list(b) if fnmatch.fnmatchcase(m, g["metric"])})
+            else:
+                names = [g["metric"]]
             for m in names:
                 cur = metrics.get(m)
                 if cur is None:
@@ -153,7 +156,12 @@ def markdown(rows_by_id, failures, not_run, cfg):
 
 def candidate(results, cfg):
     new = json.loads(json.dumps(cfg))
-    new["baselines"] = {rid: r.get("metrics", {}) for rid, r in sorted(results.items())}
+    # Merge: ids this run did not measure keep their golden values (a partial run with
+    # --only or without --ttp must not delete them).
+    merged = dict(new.get("baselines", {}))
+    for rid, r in results.items():
+        merged[rid] = r.get("metrics", {})
+    new["baselines"] = dict(sorted(merged.items()))
     ctx = {}
     for r in results.values():
         c = r.get("context", {})
