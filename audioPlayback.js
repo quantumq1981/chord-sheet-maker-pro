@@ -161,6 +161,59 @@
     return 440 * Math.pow(2, (m - 69) / 12);
   }
 
+  /*
+   * PLAYBACK REGISTER. chordToMidi above is the theory view (bass an octave
+   * under a root-position voicing in C2..B3) and its tests pin that. It is the
+   * wrong register to PLAY on a phone: measured on the old synth, 92 % of the
+   * output's energy sat below 300 Hz, which a phone speaker barely reproduces,
+   * so a chart came out as a quiet hum with no audible attack. voiceChord moves
+   * the same pitch classes to where a guitar or keys player comps:
+   *   comp — root placed in F3..E4 (MIDI 53..64), so the voicing spans roughly
+   *          175 Hz..1 kHz fundamentals, the band small speakers do reproduce;
+   *          with 5+ tones the root is dropped (the bass already plays it) and
+   *          then a perfect 5th, keeping at most four notes — a rootless comp
+   *          voicing instead of a cluster.
+   *   bass — the slash bass, else the root, in E2..Eb3 (MIDI 40..51), the
+   *          bottom octave of a bass guitar's practical range.
+   * Returns null for tokens with no playable root ("%", "N.C.", rests).
+   */
+  var COMP_LOW = 53; // F3
+  var BASS_LOW = 40; // E2
+  function voiceChord(token) {
+    var full = chordToMidi(token);
+    if (!full.length) return null;
+    var bassPc = ((full[0] % 12) + 12) % 12;
+    var rootMidi = full[1];
+    var rootPc = ((rootMidi % 12) + 12) % 12;
+    var intervals = [];
+    for (var i = 1; i < full.length; i++) intervals.push(full[i] - rootMidi);
+    if (intervals.length >= 5)
+      intervals = intervals.filter(function (iv) {
+        return iv !== 0;
+      });
+    if (intervals.length >= 5)
+      intervals = intervals.filter(function (iv) {
+        return iv !== 7;
+      });
+    var root = COMP_LOW + ((rootPc - (COMP_LOW % 12) + 12) % 12);
+    var comp = intervals.map(function (iv) {
+      return root + iv;
+    });
+    var bass = BASS_LOW + ((bassPc - (BASS_LOW % 12) + 12) % 12);
+    // The chord's own fifth (b5 in dim/m7b5, #5 in aug), for a root–fifth bass line.
+    var fifthIv = 7;
+    for (var j = 0; j < intervals.length; j++) {
+      var iv = ((intervals[j] % 12) + 12) % 12;
+      if (iv === 6 || iv === 7 || iv === 8) {
+        fifthIv = iv;
+        if (iv === 7) break;
+      }
+    }
+    var fifthPc = (rootPc + fifthIv) % 12;
+    var fifth = BASS_LOW + ((fifthPc - (BASS_LOW % 12) + 12) % 12);
+    return { comp: comp, bass: bass, fifth: fifth, rootPc: rootPc, bassPc: bassPc };
+  }
+
   // ── Timing ────────────────────────────────────────────────────────────────
   // Quarter-units per bar: simple = num*(4/den); compound (×/8) stays num*4/den
   // too (12/8 → 6, 6/8 → 3, 9/8 → 4.5), matching the renderer's bar capacity.
@@ -237,9 +290,26 @@
     var offFrac = swing ? 0.66 : 0.5; // where the off-beat lands within the beat
 
     var strikes = [];
+    var bass = []; // { t, dur, midi, vel } — one bass note at a time (root, fifth, slash bass)
+    var hats = []; // { t, vel } — the pulse, so the groove is heard even under sustained chords
     var barStarts = []; // seconds at which each bar starts, in chart order (Phase 6 bar highlight)
     var t = 0;
     var lastChords = [];
+
+    // A bass note lasts until the next one starts (legato, a hair short so
+    // repeated notes re-articulate); the last one rings to the end of its bar.
+    function pushBass(at, midi, vel) {
+      if (bass.length) {
+        var prev = bass[bass.length - 1];
+        if (!prev.dur) prev.dur = Math.max(0.08, (at - prev.t) * 0.92); // kept if a rest bar already ended it
+      }
+      bass.push({ t: at, dur: 0, midi: midi, vel: vel });
+    }
+    function closeBass(at) {
+      if (!bass.length) return;
+      var prev = bass[bass.length - 1];
+      if (!prev.dur) prev.dur = Math.max(0.08, (at - prev.t) * 0.92);
+    }
 
     function splitChords(token) {
       return String(token || '')
@@ -271,25 +341,52 @@
           return e && e.type !== 'rest';
         });
 
+        var bassAtBarStart = bass.length;
+        // The pulse runs through every bar (rests and N.C. included: time keeps going).
+        for (var hp = 0; hp < pulses; hp++) {
+          hats.push({ t: t + hp * pulseQu * spq, vel: hp === 0 ? 0.8 : 0.6 });
+          hats.push({ t: t + (hp + offFrac) * pulseQu * spq, vel: 0.35 });
+        }
+
         if (events.length) {
+          var lastBassTok = null;
+          var named = null; // the last hit in this bar that named its chord: { tok, frac }
           for (var ei = 0; ei < events.length; ei++) {
             var e = events[ei];
             var offsetQu = (e.beat - 1) * quPerPos;
             var frac = quPerBar ? offsetQu / quPerBar : 0;
+            // An unnamed hit keeps the chord a hit named since the bar's chord last
+            // changed (`3:q(F) 4:q` → the 4 is F, not the bar's first chord).
+            var segIdx = Math.min(chords.length - 1, Math.floor(frac * chords.length));
+            var segStart = chords.length ? segIdx / chords.length : 0;
             var chTok =
               e.chord ||
-              chords[Math.min(chords.length - 1, Math.floor(frac * chords.length))] ||
+              (named && named.frac >= segStart - 1e-9 ? named.tok : null) ||
+              chords[segIdx] ||
               chords[0];
-            var midi = chordToMidi(chTok);
-            if (midi.length)
-              strikes.push({
-                t: t + offsetQu * spq,
-                dur: Math.max(0.09, (e.beats || quPerPos) * spq),
-                midi: midi,
-                chord: chTok,
-                accent: !!e.accent,
-                vel: e.accent ? 1 : 0.82,
-              });
+            if (e.chord) named = { tok: e.chord, frac: frac };
+            var v = voiceChord(chTok);
+            var at = t + offsetQu * spq;
+            if (!v) {
+              // A hit on N.C. (or anything unplayable) silences the bass there; the
+              // next playable hit re-attacks it even if it is the same chord.
+              closeBass(at);
+              lastBassTok = null;
+              continue;
+            }
+            strikes.push({
+              t: at,
+              dur: Math.max(0.09, (e.beats || quPerPos) * spq),
+              midi: v.comp,
+              chord: chTok,
+              accent: !!e.accent,
+              muted: !!e.muted,
+              vel: e.accent ? 1 : 0.82,
+            });
+            // Bass on the bar's first hit and on every chord change after it.
+            if (ei === 0 || chTok !== lastBassTok)
+              pushBass(at, v.bass, e.accent || ei === 0 ? 1 : 0.85);
+            lastBassTok = chTok;
           }
         } else if (chords.length) {
           // No notated rhythm → default groove: a strum on each beat pulse plus a
@@ -300,32 +397,57 @@
           for (var p = 0; p < pulses; p++) {
             var beatQu = p * pulseQu;
             var onCh = chordAtFrac(quPerBar ? beatQu / quPerBar : 0);
-            var onMidi = chordToMidi(onCh);
-            if (onMidi.length)
+            var onV = voiceChord(onCh);
+            if (onV)
               strikes.push({
                 t: t + beatQu * spq,
                 dur: Math.max(0.12, pulseQu * offFrac * spq * 0.95),
-                midi: onMidi,
+                midi: onV.comp,
                 chord: onCh,
                 vel: p === 0 ? 1 : 0.8, // downbeat accent
               });
             var offQu = beatQu + pulseQu * offFrac;
             var offCh = chordAtFrac(quPerBar ? offQu / quPerBar : 0);
-            var offMidi = chordToMidi(offCh);
-            if (offMidi.length)
+            var offV = voiceChord(offCh);
+            if (offV)
               strikes.push({
                 t: t + offQu * spq,
                 dur: Math.max(0.1, pulseQu * (1 - offFrac) * spq * 0.95),
-                midi: offMidi,
+                midi: offV.comp,
                 chord: offCh,
                 vel: 0.5, // softer off-beat → groove, not a metronome
               });
           }
+          // Bass: the root (or slash bass) where each chord starts; a chord that
+          // lasts four pulses or more also gets its fifth halfway — the two-feel
+          // a bass player defaults to (1 and 3 in 4/4, pulses 1 and 3 in 12/8).
+          var segPulses = pulses / chords.length;
+          for (var ci = 0; ci < chords.length; ci++) {
+            var bv = voiceChord(chords[ci]);
+            var segStartQu = (ci * quPerBar) / chords.length;
+            if (!bv) {
+              closeBass(t + segStartQu * spq); // an N.C. segment (`C_N.C.`) ends the bass where it starts
+              continue;
+            }
+            pushBass(t + segStartQu * spq, bv.bass, ci === 0 ? 1 : 0.9);
+            if (segPulses >= 4)
+              pushBass(t + (segStartQu + (segPulses / 2) * pulseQu) * spq, bv.fifth, 0.8);
+          }
         }
+        // A bar with nothing playable (N.C., a rest bar) silences the bass at its bar line.
+        if (bass.length === bassAtBarStart) closeBass(t);
         t += barDur;
       }
     }
-    return { tempo: bpm, duration: t, strikes: strikes, barStarts: barStarts };
+    closeBass(t);
+    return {
+      tempo: bpm,
+      duration: t,
+      strikes: strikes,
+      bass: bass,
+      hats: hats,
+      barStarts: barStarts,
+    };
   }
 
   /** Index of the bar sounding at `sec` (the last bar start <= sec); -1 before
@@ -343,22 +465,102 @@
   }
 
   // ── Web Audio runtime (browser only) ──────────────────────────────────────
-  function createPlayer() {
+  /*
+   * How this is built, and why (measured against the player it replaced):
+   *
+   *  - LOOKAHEAD SCHEDULING. Nothing here is live, so latency is relaxed: a pump
+   *    creates, every TICK ms, the notes due within the next LOOKAHEAD seconds
+   *    on the audio clock ("A Tale of Two Clocks"). The old player created every
+   *    voice up front against a clock read BEFORE that loop: 7,680 nodes for a
+   *    120-bar chart, 0.55–0.84 s of main-thread work at 4–6× CPU throttling, so
+   *    the first strikes were scheduled in the past and sounded together. Now at
+   *    most ~1 s of notes exist at once, and a note the pump reaches too late
+   *    (a throttled background tab) is skipped instead of piling up.
+   *  - TIMBRE + REGISTER. The old voice was a triangle wave (harmonics fall at
+   *    1/n²) in C2..B3: 92 % of its energy was below 300 Hz and its RMS was
+   *    −35 dBFS, which a phone speaker plays as a faint hum with no attack. The
+   *    comp is now a sawtooth (all harmonics) through a low-pass whose cutoff
+   *    falls after the attack — a pluck — voiced in F3..F#5 (voiceChord); the
+   *    bass is a filtered sawtooth in E2..Eb3 whose upper harmonics carry its
+   *    pitch on speakers that cannot reproduce the fundamental; a noise hi-hat
+   *    marks the pulse. Native OscillatorNodes are band-limited in Chromium and
+   *    WebKit, and nothing here is nonlinear, so there is nothing to oversample.
+   *  - GAIN STAGING. Per-part buses → a DynamicsCompressor used as a peak
+   *    catcher → master. Target (measured with the offline render): peaks near
+   *    −3 dBFS, RMS near −18 dBFS — the level of other audio on the device.
+   *  - iOS SILENT SWITCH. Safari's default audio session type is "ambient",
+   *    which the ring/silent switch mutes; playing sets navigator.audioSession
+   *    .type = "playback" (where the API exists) and stop() restores it, so the
+   *    tuner's microphone session is not left changed.
+   */
+  var MIX = { comp: 0.6, bass: 0.5, hat: 0.16, master: 1.5 };
+
+  function createPlayer(opts) {
+    opts = opts || {};
+    var LOOKAHEAD = opts.lookahead != null ? opts.lookahead : 1.0; // seconds scheduled ahead
+    var TICK = 200; // ms between pumps
+    var LATE = 0.05; // a note this far past due is dropped, not started late
     var ctx = null;
-    var master = null;
-    var nodes = [];
+    var buses = null;
+    var noise = null;
+    var live = []; // sources scheduled or sounding
+    var pumpTimer = null;
     var endTimer = null;
-    var playToken = 0; // bumped by stop()/new play() to cancel a pending start
+    var playToken = 0; // bumped by stop()/new play() to cancel pending work
     var startedAt = null; // ctx time of the schedule's 0 s, once playing
+    var prevSession = null;
+
+    function claimSession() {
+      try {
+        var as = typeof navigator !== 'undefined' && navigator.audioSession;
+        if (as && as.type !== 'playback') {
+          prevSession = as.type;
+          as.type = 'playback';
+        }
+      } catch (_e) {
+        /* best effort */
+      }
+    }
+    function releaseSession() {
+      try {
+        var as = typeof navigator !== 'undefined' && navigator.audioSession;
+        if (as && prevSession != null) as.type = prevSession;
+      } catch (_e) {
+        /* best effort */
+      }
+      prevSession = null;
+    }
 
     function ensureCtx() {
       if (!ctx) {
         var AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return null;
         ctx = new AC();
-        master = ctx.createGain();
-        master.gain.value = 0.22;
+        var master = ctx.createGain();
+        master.gain.value = MIX.master;
+        var limit = ctx.createDynamicsCompressor();
+        limit.threshold.value = -9;
+        limit.knee.value = 6;
+        limit.ratio.value = 10;
+        limit.attack.value = 0.003;
+        limit.release.value = 0.15;
+        limit.connect(master);
         master.connect(ctx.destination);
+        buses = {};
+        ['comp', 'bass', 'hat'].forEach(function (k) {
+          var g = ctx.createGain();
+          g.gain.value = MIX[k];
+          g.connect(limit);
+          buses[k] = g;
+        });
+        // One second of white noise, shared by every hi-hat hit.
+        noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+        var nd = noise.getChannelData(0);
+        var seed = 22222;
+        for (var i = 0; i < nd.length; i++) {
+          seed = (seed * 1103515245 + 12345) & 0x7fffffff; // deterministic LCG: the same hats every play
+          nd[i] = seed / 0x3fffffff - 1;
+        }
         // iOS Safari unlock: starting a 1-sample silent buffer from inside the
         // user gesture is what actually lets the context produce output —
         // resume() on its own is unreliable on iOS.
@@ -381,45 +583,157 @@
       return ctx;
     }
 
-    function voice(midi, startT, durT, vel) {
+    function track(src) {
+      live.push(src);
+      src.onended = function () {
+        var i = live.indexOf(src);
+        if (i >= 0) live.splice(i, 1);
+      };
+    }
+
+    // Comp note: sawtooth → low-pass that closes after the attack (a pluck).
+    function pluck(midi, at, dur, vel, muted) {
       var f = midiToFreq(midi);
       var osc = ctx.createOscillator();
-      osc.type = 'triangle';
+      osc.type = 'sawtooth';
       osc.frequency.value = f;
+      var lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = 0.8;
+      var top = Math.min(9000, f * (muted ? 4 : 14));
+      var floor = Math.min(top, Math.max(600, f * 3));
+      lp.frequency.setValueAtTime(top, at);
+      lp.frequency.setTargetAtTime(floor, at + 0.004, muted ? 0.02 : 0.08);
       var g = ctx.createGain();
-      var peak = 0.34 * (vel == null ? 0.8 : vel);
-      var end = startT + durT;
-      g.gain.setValueAtTime(0.0001, startT);
-      g.gain.linearRampToValueAtTime(peak, startT + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0006, end);
-      osc.connect(g);
-      g.connect(master);
-      osc.start(startT);
-      osc.stop(end + 0.05);
-      nodes.push(osc);
+      var peak = 0.2 * vel;
+      var len = muted ? Math.min(dur, 0.07) : dur;
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(peak, at + 0.004);
+      g.gain.setTargetAtTime(0, at + 0.004, 0.16); // the pluck's decay: −27 dB after 0.5 s
+      g.gain.setTargetAtTime(0, at + len, 0.03); // release at the note's end
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(buses.comp);
+      osc.start(at);
+      osc.stop(at + len + 0.25);
+      track(osc);
+    }
+
+    // Bass note: sawtooth → low-pass. Its harmonics (2f..8f) carry the pitch on
+    // a phone speaker that cannot play an 82 Hz fundamental.
+    function bassNote(midi, at, dur, vel) {
+      var f = midiToFreq(midi);
+      var osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.value = f;
+      var lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = 1.1;
+      lp.frequency.setValueAtTime(Math.min(2400, f * 16), at);
+      lp.frequency.setTargetAtTime(Math.max(420, f * 6), at + 0.005, 0.12);
+      var g = ctx.createGain();
+      var peak = 0.32 * vel;
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(peak, at + 0.006);
+      g.gain.setTargetAtTime(peak * 0.25, at + 0.006, 0.3);
+      g.gain.setTargetAtTime(0, at + dur, 0.04);
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(buses.bass);
+      osc.start(at);
+      osc.stop(at + dur + 0.3);
+      track(osc);
+    }
+
+    var hatN = 0;
+    function hat(at, vel) {
+      var src = ctx.createBufferSource();
+      src.buffer = noise;
+      var hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 7000;
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0.9 * vel, at);
+      g.gain.setTargetAtTime(0, at + 0.002, 0.016);
+      src.connect(hp);
+      hp.connect(g);
+      g.connect(buses.hat);
+      var off = (hatN++ * 0.137) % 0.8;
+      src.start(at, off, 0.15);
+      track(src);
+    }
+
+    function fire(ev, t0) {
+      var at = t0 + ev.t;
+      if (at < ctx.currentTime - LATE) return; // reached too late: drop it
+      if (ev.kind === 'hat') hat(at, ev.vel);
+      else if (ev.kind === 'bass') bassNote(ev.midi, at, ev.dur, ev.vel);
+      else {
+        var strumStep = 0.012; // a downstroke: low string first
+        for (var i = 0; i < ev.midi.length; i++)
+          pluck(ev.midi[i], at + i * strumStep, ev.dur, ev.vel, ev.muted);
+      }
+    }
+
+    function eventsOf(schedule) {
+      var evs = [];
+      (schedule.strikes || []).forEach(function (s) {
+        evs.push({
+          t: s.t,
+          kind: 'comp',
+          midi: s.midi,
+          dur: s.dur,
+          vel: s.vel == null ? (s.accent ? 1 : 0.8) : s.vel,
+          muted: !!s.muted,
+        });
+      });
+      (schedule.bass || []).forEach(function (b) {
+        evs.push({ t: b.t, kind: 'bass', midi: b.midi, dur: b.dur, vel: b.vel });
+      });
+      if (opts.hats !== false)
+        (schedule.hats || []).forEach(function (h) {
+          evs.push({ t: h.t, kind: 'hat', vel: h.vel });
+        });
+      evs.sort(function (a, b) {
+        return a.t - b.t;
+      });
+      return evs;
     }
 
     function play(schedule, onEnd) {
       if (!ensureCtx()) return false;
       stop();
+      claimSession();
       var myToken = ++playToken;
       var started = false;
+      var evs = eventsOf(schedule);
 
       function startAll() {
         if (started || myToken !== playToken) return; // superseded by stop()/replay
         started = true;
         // Compute t0 from the clock only once it is actually running — on iOS
         // ctx.currentTime stays 0 while suspended, which would mis-time/drop notes.
-        var t0 = ctx.currentTime + 0.08;
+        var t0 = ctx.currentTime + 0.1;
         startedAt = t0;
-        var strumStep = 0.014; // slight stagger → strum feel
-        schedule.strikes.forEach(function (s) {
-          var vel = s.vel == null ? (s.accent ? 1 : 0.8) : s.vel;
-          for (var i = 0; i < s.midi.length; i++) {
-            voice(s.midi[i], t0 + s.t + i * strumStep, s.dur, vel);
-          }
-        });
-        if (onEnd) endTimer = setTimeout(onEnd, (schedule.duration + 0.4) * 1000);
+        var i = 0;
+        (function pump() {
+          if (myToken !== playToken) return;
+          var horizon = ctx.currentTime - t0 + LOOKAHEAD;
+          while (i < evs.length && evs[i].t <= horizon) fire(evs[i++], t0);
+          pumpTimer = i < evs.length ? setTimeout(pump, TICK) : null;
+        })();
+        // The end of the song releases what play() claimed, as stop() does, whether
+        // or not the caller wants to hear about it.
+        endTimer = setTimeout(
+          function () {
+            endTimer = null;
+            if (myToken !== playToken) return;
+            startedAt = null;
+            releaseSession();
+            if (onEnd) onEnd();
+          },
+          (schedule.duration + 0.5) * 1000
+        );
       }
 
       if (ctx.state !== 'running' && ctx.resume) {
@@ -438,23 +752,34 @@
     }
 
     function stop() {
-      playToken++; // invalidate any pending startAll
+      playToken++; // invalidate any pending start or pump
       startedAt = null;
+      if (pumpTimer) {
+        clearTimeout(pumpTimer);
+        pumpTimer = null;
+      }
       if (endTimer) {
         clearTimeout(endTimer);
         endTimer = null;
       }
-      nodes.forEach(function (n) {
+      live.forEach(function (n) {
         try {
+          n.onended = null;
           n.stop();
         } catch (_) {
           /* already stopped */
         }
       });
-      nodes = [];
+      live = [];
+      releaseSession();
     }
 
-    return { play: play, stop: stop, ensureCtx: ensureCtx, elapsed: elapsed };
+    /** Sources currently scheduled or sounding (tests: the lookahead bounds this). */
+    function liveCount() {
+      return live.length;
+    }
+
+    return { play: play, stop: stop, ensureCtx: ensureCtx, elapsed: elapsed, liveCount: liveCount };
   }
 
   var api = {
@@ -462,6 +787,7 @@
     qualityIntervals: qualityIntervals,
     chordToMidi: chordToMidi,
     midiToFreq: midiToFreq,
+    voiceChord: voiceChord,
     meterQuarterUnits: meterQuarterUnits,
     buildSchedule: buildSchedule,
     barAt: barAt,

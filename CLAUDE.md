@@ -36,7 +36,7 @@ The family is **recognize → normalize → finish**:
 - **Pending on a real iPhone/iPad:** print / save as PDF from the Share sheet; Tuner + Play-Along from a
   Tools row (mic / file picker in the same tap); chip editing (Done/blur saves, no zoom); 44 px targets;
   Stage theme in a dark room; restore-backup Undo after the reload.
-- Gates now: **1044 + 486**. Family rules: `docs/FAMILY-DESIGN.md` (same file in all three repos).
+- Gates now: **1063 + 486** (2026-12-01, after the ▶ Play rebuild below). Family rules: `docs/FAMILY-DESIGN.md` (same file in all three repos).
 
 ---
 
@@ -2772,3 +2772,55 @@ Plan + details: `docs/UI-REDESIGN-HANDOFF.md` Phase 6; rules: `docs/FAMILY-DESIG
 - Guards: `tests/toast.test.mjs`, `tests/theme.test.mjs`, `tests/icons.test.mjs`, `tests/uiShell.test.mjs`
   (Phase 6 block), `tests/libraryList.test.mjs`, `tests/backupRestore.test.mjs`, `tests/audioPlayback.test.mjs`.
 - Gates: 1044 + 486. Chromium 390 / 820 / 1366 px, Desk + Stage. **iOS Safari device check pending.**
+
+## ▶ Play rebuilt + Play-Along resampler + {hybrid} units (2026-12-01)
+
+**Report:** "▶ Play just gives a sort of humming and never follows a MIDI pattern." Measured before
+changing anything (offline render of the real `createPlayer` in Chromium; analysis = spectrum, onset
+rise, and a phone-speaker model = 4th-order high-pass at 400 Hz). Old synth on a 4/4 chart: **RMS
+−35 dBFS, peak −17 dBFS, 92 % of the energy below 300 Hz** (triangle waves, comp C3–B3, bass C2–B2) →
+≈ −51 dBFS through the phone model: a faint hum. Separately, every voice was created up front against
+a clock read before the loop: 7,680 nodes for a 120-bar chart, 0.55–0.84 s at 4–6× CPU throttle, so the
+first strikes were scheduled in the past.
+
+**`audioPlayback.js` now:**
+- `voiceChord(token)` (pure) → `{ comp, bass, fifth }`: comp root in F3..E4 (≤ 4 notes; a 5+-tone chord
+  drops the root, then a perfect 5th — rootless), bass E2..Eb3. `chordToMidi` is unchanged (theory view,
+  its tests pin it).
+- `buildSchedule` adds `bass` (root on 1, the chord's own fifth on 3 when a chord lasts ≥ 4 pulses; root
+  at each chord change; hybrid bars: first hit + each change; an N.C./rest bar ends the bass at its bar
+  line) and `hats` (every pulse + off-beat, swung like the comp). Strike `midi` is the comp voicing; an
+  unnamed hybrid hit keeps the chord a hit named since the bar's chord last changed (it used to fall back
+  to the bar's first chord). Hybrid `x` → `muted` strike.
+- Runtime: band-limited sawtooth → low-pass closing after the attack (pluck), filtered-saw bass, noise
+  hi-hat, per-part buses → DynamicsCompressor (peak catcher) → master; **lookahead scheduler** (1 s ahead,
+  200 ms tick, a note reached > 50 ms late is dropped); `navigator.audioSession.type = 'playback'` while
+  playing (Safari's default `ambient` is muted by the silent switch), restored on stop.
+  `createPlayer({ lookahead: Infinity })` schedules everything (offline render); `liveCount()` for tests.
+- **Measured after:** 4/4 RMS −19.2 dBFS, peak −2.8 dBFS, energy > 300 Hz 8 → 43 %, phone-model level
+  +25 dB vs before, onset rise 8.5 dB (12.3 through the phone model); 12/8 and hybrid charts −20/−21 dBFS.
+  First pump 4.2 ms (135 ms before) and 31.5 ms at 6× throttle (840 ms); ≤ 24 sources alive.
+- Device check remaining: iPhone speaker + silent switch; the levels are a model, not a phone.
+
+**Play-Along (`audioCapture.js`):** `resample` was plain decimation at 48→16 kHz (a 15 kHz tone came out
+at 0 dB, folded to 1 kHz into the chroma band). Now an 8th-order Butterworth anti-alias low-pass (4 fused
+biquads at 0.45 × target rate) runs first: 12 kHz −46 dB, 15 kHz −60 dB, 6 kHz −0.2 dB; 4-min stereo in
+0.83 s (Node). `decodeToPcm` filters L and R once and averages them for mono (linear). `alignReference`
+now asks the engine for HPSS chroma by default (`hpss: false` opts out). Synthetic A/B (chords + loud
+hi-hat): match confidence 86.3 → 95.2 % from the filter, 87.9 → 94.9 % from HPSS on a drum-heavy 4-min
+take (+0.17 s); timing unchanged (50 ms median, bounded by the 0.25 s hop).
+
+**`{hybrid}` position units:** the spec says positions are "meter-dependent up to numerator" (eighths in
+12/8, halves in 2/2) and the parser/renderer/scaffolder/audio read them that way, but CSMP's Guitar Pro
+importer and TTP's exporter wrote QUARTER positions: 6/8 · 12/8 rhythm squeezed into the first half of
+each bar, 2/2 positions 3–4 rejected. Fixed at both writers (`_cumQToHybridPos(cumQ, den)`), and the
+parser's overlap check + the P.M. line now convert `beats` (quarters) to position units (2/2 used to drop
+a quarter on "1&"; 12/8 let overlapping quarters through). Spec line added to
+`docs/hybrid-rhythm-v1-spec.md`. Existing 12/8 charts imported from GP before this fix keep their
+squeezed positions until re-imported.
+
+Tests: `tests/audioPlayback.test.mjs` (+15: register, bass line, meters, N.C., hybrid carry, 2/2 + 12/8
+units, lookahead window, late drop, audio session, offline), `tests/audioCapture.test.mjs` (+4: alias
+suppression, flat passband, HPSS default; the old test that pinned exact decimation values was the bug),
+`tests/gpCsmpnConverter.test.mjs` (+2). Mutation-tested.
+

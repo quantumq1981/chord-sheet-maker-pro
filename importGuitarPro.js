@@ -338,8 +338,16 @@ function _gpDurToLetter(durVal) {
 /**
  * Convert a cumulative quarter-note offset within a measure to a
  * hybrid beat-position string: "1", "2", "1&", "3&", etc.
+ *
+ * Positions count the chart meter's own unit (docs/hybrid-rhythm-v1-spec.md:
+ * "meter-dependent up to numerator") — eighths in 6/8 and 12/8, halves in 2/2 —
+ * which is how the parser, renderer and playback read them. `den` is the meter's
+ * denominator (default 4: positions = quarters, the old behaviour). Writing
+ * quarters in 12/8 squeezed every bar's rhythm into its first half, and in 2/2
+ * positions 3 and 4 were rejected as past the bar.
  */
-function _cumQToHybridPos(cumQ) {
+function _cumQToHybridPos(cumQ, den) {
+  cumQ = cumQ * ((den || 4) / 4) + 1e-9;
   var whole = Math.floor(cumQ);
   var frac = cumQ - whole;
   var beatNum = whole + 1;
@@ -587,6 +595,9 @@ function _buildCsmpnFromScore(score, opts) {
   var measures = []; // [{barContent, hybridLines, sectionText, timeSigNum}]
 
   var prevChordGlobal = null;
+  // {hybrid} positions are read in the chart meter's unit (the header's Time:,
+  // taken from the first bar below), so they are written in it too.
+  var docDen = (masterBars[0] && masterBars[0].timeSignatureDenominator) || 4;
 
   for (var mi = 0; mi < chordBars.length && mi < masterBars.length; mi++) {
     var mb = masterBars[mi];
@@ -637,7 +648,7 @@ function _buildCsmpnFromScore(score, opts) {
       }
 
       // Hybrid event generation
-      var pos = _cumQToHybridPos(cumQ);
+      var pos = _cumQToHybridPos(cumQ, docDen);
       var durLetter = _gpDurToLetter(durVal);
       // Append tN flag so the renderer can draw tuplet brackets (e.g. t3 for triplet).
       var tupletFlag = (tupletNum > 1) ? 't' + tupletNum : '';

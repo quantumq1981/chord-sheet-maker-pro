@@ -735,13 +735,15 @@ function hrBar(bar, barLeft, staffY, barW, fg, cc, bg) {
   if (bar.pm?.spans?.length > 0) {
     const nbPM = Number(String(timeSig).split('/')[0]) || 4;
     const beatW = uw / nbPM;
+    // `beats` is in quarters; a position step is one 1/den note.
+    const posPerQuarter = (Number(String(timeSig).split('/')[1]) || 4) / 4;
     for (const span of bar.pm.spans) {
       const si = Math.max(0, Math.min(span.startIndex, events.length - 1));
       const ei = Math.max(si, Math.min(span.endIndex, events.length - 1));
       if (!events[si] || !events[ei]) continue;
       const pmY = staffY - 2;
       const x1 = xs[si];
-      const x2 = Math.min(xs[ei] + events[ei].beats * beatW, barLeft + barW - HR_BAR_PAD);
+      const x2 = Math.min(xs[ei] + events[ei].beats * posPerQuarter * beatW, barLeft + barW - HR_BAR_PAD);
       s += `<text x="${x1}" y="${pmY - 3}" font-size="8" fill="${fg}" font-family='${_hrFont()}' font-style="italic">P.M.</text>`;
       s += `<line x1="${x1 + 22}" y1="${pmY - 3}" x2="${x2}" y2="${pmY - 3}" stroke="${fg}" stroke-width="1" stroke-dasharray="3,2"/>`;
       s += hrL(x2, pmY - 6, x2, pmY, fg, 1);

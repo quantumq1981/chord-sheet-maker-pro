@@ -33,6 +33,12 @@
 ### Beat
 - `1`, `2`, `3`, `4` (and meter-dependent up to numerator)
 - offbeat: `1&`, `2&`, `3&`, `4&`
+- **Unit = the meter's denominator** (2026-12-01, made explicit after senders got it wrong):
+  quarters in 4/4 and 3/4, **eighths in 6/8, 9/8 and 12/8** (a dotted-quarter pulse
+  is `1 4 7 10` in 12/8), **halves in 2/2** (quarters are `1 1& 2 2&`). `&` is half
+  of that unit. Durations (`w h q e s`) are absolute note values, not position units.
+  Writers: CSMP's Guitar Pro importer (`_cumQToHybridPos(cumQ, den)`) and Tab
+  Translator Pro's CSMPN exporter both convert their quarter-note onsets.
 
 ### Duration
 - slash durations: `w`, `h`, `q`, `e`, `s`

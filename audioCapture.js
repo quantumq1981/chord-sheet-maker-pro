@@ -46,14 +46,64 @@
     return out;
   }
 
+  /*
+   * Anti-alias low-pass for downsampling: an 8th-order Butterworth (four
+   * cascaded RBJ biquads, Q = 1 / (2 sin((2k−1)π/16))) with its −3 dB point at
+   * 0.45 × the target rate.
+   *
+   * WHY. Linear interpolation alone does no anti-aliasing: at 48 kHz → 16 kHz
+   * (3:1) it is plain decimation, and a 15 kHz hi-hat folded to 1 kHz at 0 dB —
+   * measured — straight into the chroma band the Play-Along aligner reads.
+   * Through this filter it folds back at about −50 dB. An IIR rather than a
+   * windowed sinc because the decode runs on the main thread of a phone: four
+   * biquads per input sample, ~0.2 s for a 4-minute song on desktop. Its phase
+   * shift (a fraction of a millisecond of group delay in the chroma band) is
+   * irrelevant to chroma and to alignment at 10 ms frames.
+   */
+  var AA_Q = [2.5629154477, 0.8999762231, 0.6013448869, 0.5097955791];
+  function antiAlias(samples, fromRate, toRate) {
+    var w = (2 * Math.PI * 0.45 * toRate) / fromRate;
+    var cw = Math.cos(w);
+    var sw = Math.sin(w);
+    // RBJ low-pass coefficients for the four sections (b1 = 2·b0, b2 = b0).
+    var c = [];
+    for (var k = 0; k < 4; k++) {
+      var alpha = sw / (2 * AA_Q[k]);
+      var a0 = 1 + alpha;
+      c.push((1 - cw) / 2 / a0, (-2 * cw) / a0, (1 - alpha) / a0);
+    }
+    var b0a = c[0], a1a = c[1], a2a = c[2], b0b = c[3], a1b = c[4], a2b = c[5];
+    var b0c = c[6], a1c = c[7], a2c = c[8], b0d = c[9], a1d = c[10], a2d = c[11];
+    // One pass, the four sections in cascade (direct form I, state in locals).
+    var xa1 = 0, xa2 = 0, ya1 = 0, ya2 = 0, yb1 = 0, yb2 = 0, yc1 = 0, yc2 = 0, yd1 = 0, yd2 = 0;
+    var n = samples.length;
+    var y = new Float32Array(n);
+    for (var i = 0; i < n; i++) {
+      var x0 = samples[i];
+      var a = b0a * (x0 + 2 * xa1 + xa2) - a1a * ya1 - a2a * ya2;
+      xa2 = xa1; xa1 = x0;
+      var b = b0b * (a + 2 * ya1 + ya2) - a1b * yb1 - a2b * yb2;
+      ya2 = ya1; ya1 = a;
+      var cc = b0c * (b + 2 * yb1 + yb2) - a1c * yc1 - a2c * yc2;
+      yb2 = yb1; yb1 = b;
+      var d = b0d * (cc + 2 * yc1 + yc2) - a1d * yd1 - a2d * yd2;
+      yc2 = yc1; yc1 = cc;
+      yd2 = yd1; yd1 = d;
+      y[i] = d;
+    }
+    return y;
+  }
+
   /**
-   * Linear-interpolating resample. Deliberately not a windowed-sinc: the target
-   * is chroma and pitch estimation, both of which read magnitude spectra, and
+   * Resample for analysis (chroma, pitch, alignment). Downsampling low-passes
+   * first (antiAlias above), then interpolates linearly; upsampling only
+   * interpolates. Not a windowed sinc: the consumers read magnitude spectra, and
    * the interpolation error sits far below the noise a real recording carries.
    */
   function resample(samples, fromRate, toRate) {
     if (!samples || !samples.length) return new Float32Array(0);
     if (!fromRate || fromRate === toRate) return samples;
+    if (toRate < fromRate) samples = antiAlias(samples, fromRate, toRate);
     var ratio = fromRate / toRate;
     var outLen = Math.max(1, Math.floor(samples.length / ratio));
     var out = new Float32Array(outLen);
@@ -325,11 +375,21 @@
       var buf = await decodeOrExplain(ctx, arrayBuffer);
       var chans = [];
       for (var c = 0; c < buf.numberOfChannels; c++) chans.push(buf.getChannelData(c));
-      var mono = downmix(chans, buf.length);
+      // Resample each channel once and average them for mono: the anti-alias
+      // filter and the interpolation are linear, so this equals resampling the
+      // downmix, at two filter passes instead of three.
+      var left = resample(chans[0], buf.sampleRate, ANALYSIS_RATE);
+      var right = chans[1] ? resample(chans[1], buf.sampleRate, ANALYSIS_RATE) : left;
+      var mono =
+        chans.length > 2 // surround: every channel goes into the mono analysis track
+          ? resample(downmix(chans, buf.length), buf.sampleRate, ANALYSIS_RATE)
+          : chans[1]
+            ? downmix([left, right], Math.min(left.length, right.length))
+            : left;
       return {
-        mono: resample(mono, buf.sampleRate, ANALYSIS_RATE),
-        left: resample(chans[0] || mono, buf.sampleRate, ANALYSIS_RATE),
-        right: resample(chans[1] || chans[0] || mono, buf.sampleRate, ANALYSIS_RATE),
+        mono: mono,
+        left: left,
+        right: right,
         stereo: buf.numberOfChannels > 1,
         sampleRate: ANALYSIS_RATE,
         durationSec: buf.duration,
@@ -589,6 +649,10 @@
     try {
       var al = engine.alignPcmToScore(pcm.mono, pcm.sampleRate, built.score, {
         hopSec: opts.hopSec || 0.25,
+        // Drum-suppressed chroma (the engine's HPSS): measured on a drum-heavy
+        // 4-min test, match confidence 87.9 → 94.9 % for +0.17 s of work; TTP's
+        // Play-Along runs it too (wider margin on a real recording, 0.103 → 0.137).
+        hpss: opts.hpss !== false,
       });
       if (al && al.segments) {
         out.confidence = al.confidence || 0;
