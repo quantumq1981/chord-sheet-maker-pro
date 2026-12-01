@@ -515,7 +515,7 @@ test('the player schedules ahead in windows, not the whole song at once', () => 
   assert.ok(first > 0 && first <= 20, `first window created ${first} oscillators, not ~1,300`);
   // Advance the clock 1 s and run the next pump: the window moves forward.
   ctx.currentTime = 1.0;
-  const pending = timers.filter((t) => t.fn);
+  const pending = timers.filter((t) => t.fn && t.ms === 200); // the pump (the end-of-song timer is the other one)
   pending[pending.length - 1].fn();
   assert.ok(created.osc - base > first && created.osc - base <= 40, 'the next window, and only it');
   p.stop();
@@ -529,7 +529,7 @@ test('a note the pump reaches too late is dropped, not started late in a pile', 
   p.play(longSchedule(), null);
   const before = created.osc;
   ctx.currentTime = 30; // the tab was throttled for 30 s
-  const pending = timers.filter((t) => t.fn);
+  const pending = timers.filter((t) => t.fn && t.ms === 200); // the pump (the end-of-song timer is the other one)
   pending[pending.length - 1].fn();
   const made = created.osc - before;
   assert.ok(made <= 20, `only the notes still due are created after a stall (${made})`);
@@ -587,4 +587,40 @@ test('12/8: dotted-quarter pulses on eighths 1 4 7 10 play on the pulse; overlap
     [1, 4]
   );
   assert.ok(h.warnings.some((w) => /overlaps/.test(w)));
+});
+
+// ── Codex review on #395 ─────────────────────────────────────────────────────
+
+test('an N.C. segment inside a bar ends the bass where it starts (and a hybrid N.C. hit does too)', () => {
+  const A = loadStackWithTheory();
+  const s = A.buildSchedule('Tempo: 120\nTime: 4/4\n\n- V\n| C_N.C. | G |\n');
+  assert.ok(
+    s.bass[0].t === 0 && s.bass[0].t + s.bass[0].dur <= 1 + 1e-9,
+    `C bass stops by beat 3, got dur ${s.bass[0].dur}`
+  );
+  const h = A.buildSchedule(
+    'Tempo: 120\nTime: 4/4\n\n- V\n| C |\n{hybrid\nb1: 1:q(C) 2:q(N.C.) 3:q(C)\n}'
+  );
+  assert.deepEqual(
+    Array.from(h.bass, (b) => b.t),
+    [0, 1],
+    'C, silence on the N.C. hit, then C re-attacks'
+  );
+  assert.ok(h.bass[0].dur <= 0.5 + 1e-9, 'the first C ends where N.C. begins');
+});
+
+test('a song that plays to its end gives the audio session back, with or without an end callback', () => {
+  for (const withCb of [true, false]) {
+    const { A, timers, navigator } = fakeAudio();
+    const p = A.createPlayer();
+    let ended = 0;
+    p.play(longSchedule(), withCb ? () => ended++ : null);
+    assert.equal(navigator.audioSession.type, 'playback');
+    const end = timers.filter((t) => t.fn && t.ms === (100 + 0.5) * 1000);
+    assert.equal(end.length, 1, `one end-of-song timer (callback: ${withCb})`);
+    end[0].fn();
+    assert.equal(navigator.audioSession.type, 'auto', `session restored (callback: ${withCb})`);
+    assert.equal(ended, withCb ? 1 : 0);
+    assert.equal(p.elapsed(), -1, 'not playing any more');
+  }
 });

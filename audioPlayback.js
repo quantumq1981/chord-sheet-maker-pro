@@ -187,16 +187,27 @@
     var rootPc = ((rootMidi % 12) + 12) % 12;
     var intervals = [];
     for (var i = 1; i < full.length; i++) intervals.push(full[i] - rootMidi);
-    if (intervals.length >= 5) intervals = intervals.filter(function (iv) { return iv !== 0; });
-    if (intervals.length >= 5) intervals = intervals.filter(function (iv) { return iv !== 7; });
+    if (intervals.length >= 5)
+      intervals = intervals.filter(function (iv) {
+        return iv !== 0;
+      });
+    if (intervals.length >= 5)
+      intervals = intervals.filter(function (iv) {
+        return iv !== 7;
+      });
     var root = COMP_LOW + ((rootPc - (COMP_LOW % 12) + 12) % 12);
-    var comp = intervals.map(function (iv) { return root + iv; });
+    var comp = intervals.map(function (iv) {
+      return root + iv;
+    });
     var bass = BASS_LOW + ((bassPc - (BASS_LOW % 12) + 12) % 12);
     // The chord's own fifth (b5 in dim/m7b5, #5 in aug), for a root–fifth bass line.
     var fifthIv = 7;
     for (var j = 0; j < intervals.length; j++) {
       var iv = ((intervals[j] % 12) + 12) % 12;
-      if (iv === 6 || iv === 7 || iv === 8) { fifthIv = iv; if (iv === 7) break; }
+      if (iv === 6 || iv === 7 || iv === 8) {
+        fifthIv = iv;
+        if (iv === 7) break;
+      }
     }
     var fifthPc = (rootPc + fifthIv) % 12;
     var fifth = BASS_LOW + ((fifthPc - (BASS_LOW % 12) + 12) % 12);
@@ -355,8 +366,14 @@
               chords[0];
             if (e.chord) named = { tok: e.chord, frac: frac };
             var v = voiceChord(chTok);
-            if (!v) continue;
             var at = t + offsetQu * spq;
+            if (!v) {
+              // A hit on N.C. (or anything unplayable) silences the bass there; the
+              // next playable hit re-attacks it even if it is the same chord.
+              closeBass(at);
+              lastBassTok = null;
+              continue;
+            }
             strikes.push({
               t: at,
               dur: Math.max(0.09, (e.beats || quPerPos) * spq),
@@ -367,7 +384,8 @@
               vel: e.accent ? 1 : 0.82,
             });
             // Bass on the bar's first hit and on every chord change after it.
-            if (ei === 0 || chTok !== lastBassTok) pushBass(at, v.bass, e.accent || ei === 0 ? 1 : 0.85);
+            if (ei === 0 || chTok !== lastBassTok)
+              pushBass(at, v.bass, e.accent || ei === 0 ? 1 : 0.85);
             lastBassTok = chTok;
           }
         } else if (chords.length) {
@@ -406,8 +424,11 @@
           var segPulses = pulses / chords.length;
           for (var ci = 0; ci < chords.length; ci++) {
             var bv = voiceChord(chords[ci]);
-            if (!bv) continue;
             var segStartQu = (ci * quPerBar) / chords.length;
+            if (!bv) {
+              closeBass(t + segStartQu * spq); // an N.C. segment (`C_N.C.`) ends the bass where it starts
+              continue;
+            }
             pushBass(t + segStartQu * spq, bv.bass, ci === 0 ? 1 : 0.9);
             if (segPulses >= 4)
               pushBass(t + (segStartQu + (segPulses / 2) * pulseQu) * spq, bv.fifth, 0.8);
@@ -419,7 +440,14 @@
       }
     }
     closeBass(t);
-    return { tempo: bpm, duration: t, strikes: strikes, bass: bass, hats: hats, barStarts: barStarts };
+    return {
+      tempo: bpm,
+      duration: t,
+      strikes: strikes,
+      bass: bass,
+      hats: hats,
+      barStarts: barStarts,
+    };
   }
 
   /** Index of the bar sounding at `sec` (the last bar start <= sec); -1 before
@@ -630,7 +658,7 @@
       src.connect(hp);
       hp.connect(g);
       g.connect(buses.hat);
-      var off = ((hatN++ * 0.137) % 0.8);
+      var off = (hatN++ * 0.137) % 0.8;
       src.start(at, off, 0.15);
       track(src);
     }
@@ -642,14 +670,22 @@
       else if (ev.kind === 'bass') bassNote(ev.midi, at, ev.dur, ev.vel);
       else {
         var strumStep = 0.012; // a downstroke: low string first
-        for (var i = 0; i < ev.midi.length; i++) pluck(ev.midi[i], at + i * strumStep, ev.dur, ev.vel, ev.muted);
+        for (var i = 0; i < ev.midi.length; i++)
+          pluck(ev.midi[i], at + i * strumStep, ev.dur, ev.vel, ev.muted);
       }
     }
 
     function eventsOf(schedule) {
       var evs = [];
       (schedule.strikes || []).forEach(function (s) {
-        evs.push({ t: s.t, kind: 'comp', midi: s.midi, dur: s.dur, vel: s.vel == null ? (s.accent ? 1 : 0.8) : s.vel, muted: !!s.muted });
+        evs.push({
+          t: s.t,
+          kind: 'comp',
+          midi: s.midi,
+          dur: s.dur,
+          vel: s.vel == null ? (s.accent ? 1 : 0.8) : s.vel,
+          muted: !!s.muted,
+        });
       });
       (schedule.bass || []).forEach(function (b) {
         evs.push({ t: b.t, kind: 'bass', midi: b.midi, dur: b.dur, vel: b.vel });
@@ -686,7 +722,18 @@
           while (i < evs.length && evs[i].t <= horizon) fire(evs[i++], t0);
           pumpTimer = i < evs.length ? setTimeout(pump, TICK) : null;
         })();
-        if (onEnd) endTimer = setTimeout(onEnd, (schedule.duration + 0.5) * 1000);
+        // The end of the song releases what play() claimed, as stop() does, whether
+        // or not the caller wants to hear about it.
+        endTimer = setTimeout(
+          function () {
+            endTimer = null;
+            if (myToken !== playToken) return;
+            startedAt = null;
+            releaseSession();
+            if (onEnd) onEnd();
+          },
+          (schedule.duration + 0.5) * 1000
+        );
       }
 
       if (ctx.state !== 'running' && ctx.resume) {
