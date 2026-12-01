@@ -281,28 +281,32 @@ function contract(E, C, score, label, { timing = true } = {}) {
       }
     }
     if (Math.abs(sched.duration - ttpTotal) > MS) fail('chart length (s)', null, +ttpTotal.toFixed(4), +sched.duration.toFixed(4), 'both (one Time: per chart)');
+    // Every onset must have a strike within 1 ms of WHERE TTP PUT IT: its position on the
+    // {hybrid} ½-unit grid. An on-grid onset therefore keeps the strict 1 ms check; only an
+    // off-grid onset (a triplet) may differ from its true time, and that is reported as info.
     const ttpEv = E.scoreEventTimes(score, tempo).events.filter((e) => e.midis.length);
     const strikes = sched.strikes.map((s) => s.t);
-    const unmatched = ttpEv.filter((e) => !strikes.some((s) => Math.abs(s - e.start) <= MS));
-    if (unmatched.length) {
-      // Positions are quantised to the {hybrid} ½-unit grid (a fraction ≥ 0.4 rounds up to "&"),
-      // so an off-grid onset (a triplet) can move up to 0.4 of the meter's unit. Info, not failure.
-      const unitSec = (b) => (4 / (score.bars.find((x) => x.number === b)?.timeSig || score.timeSig)[1]) * spq;
-      const quantised = unmatched.filter((e) => strikes.some((s) => Math.abs(s - e.start) <= 0.4 * unitSec(e.bar) + MS));
-      if (quantised.length) {
-        let worst = 0;
-        const bars = [];
-        for (const e of quantised) {
-          let best = Infinity;
-          for (const st of strikes) best = Math.min(best, Math.abs(st - e.start));
-          worst = Math.max(worst, best);
-          if (!bars.includes(e.bar)) bars.push(e.bar);
-        }
-        infos.push(`${quantised.length} onset(s) moved to the {hybrid} ½-unit grid (max ${Math.round(worst * 1000)} ms): bar(s) ${bars.join(', ')}`);
+    const byNumber = new Map(score.bars.map((b, i) => [b.number, i]));
+    const lost = [];
+    let moved = 0;
+    let worst = 0;
+    const movedBars = [];
+    for (const e of ttpEv) {
+      const bi = byNumber.get(e.bar);
+      const den = (score.bars[bi].timeSig || score.timeSig)[1];
+      const unitSec = (4 / den) * spq;
+      const pos = E._csmpnHybridPos((e.start - ttpBarStart[bi]) / unitSec);
+      const p = parseInt(pos, 10) + (pos.endsWith('&') ? 0.5 : 0);
+      const expected = ttpBarStart[bi] + (p - 1) * unitSec;
+      if (!strikes.some((st) => Math.abs(st - expected) <= MS)) lost.push({ ...e, expected });
+      else if (Math.abs(expected - e.start) > MS) {
+        moved++;
+        worst = Math.max(worst, Math.abs(expected - e.start));
+        if (!movedBars.includes(e.bar)) movedBars.push(e.bar);
       }
-      const lost = unmatched.filter((e) => !quantised.includes(e));
-      if (lost.length) fail('strike times', lost[0].bar, `${lost.length} TTP onset(s) with no CSMP strike within 1 ms`, `first at ${lost[0].start.toFixed(3)} s`, 'TTP export / CSMP parser');
     }
+    if (moved) infos.push(`${moved} off-grid onset(s) sent on the {hybrid} ½-unit grid (max ${Math.round(worst * 1000)} ms from the true time): bar(s) ${movedBars.join(', ')}`);
+    if (lost.length) fail('strike times', lost[0].bar, `${lost.length} onset(s) with no CSMP strike within 1 ms of the position TTP sent`, `first expected at ${lost[0].expected.toFixed(3)} s`, 'TTP export / CSMP parser');
   }
 
   // 6. voicing bounds downstream
