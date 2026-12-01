@@ -3620,6 +3620,17 @@ function buildDocSectionMap(text, _doc) {
   return sections.filter((sec) => sec.bars.length > 0);
 }
 
+// Sounding length (quarters) of a hybrid event: its written value, x normal/N inside an N-tuplet
+// (normal = the largest power of 2 not above N: 3->2, 5->4, 6->4, 9->8), as TTP's exporter writes it.
+function hybridSoundingBeats(ev) {
+  const b = ev && ev.beats ? ev.beats : 0;
+  const n = ev && ev.tuplet > 1 ? ev.tuplet : 0;
+  if (!n) return b;
+  let normal = 1;
+  while (normal * 2 <= n) normal *= 2;
+  return (b * normal) / n;
+}
+
 function parseHybridBarLine(raw, barTime, warnings) {
   const out = {
     timeSig: barTime || '4/4',
@@ -3703,7 +3714,9 @@ function parseHybridBarLine(raw, barTime, warnings) {
     // Tuplet notes within the same tuplet group legitimately occupy sub-beat positions;
     // skip duration-span overlap check so they are not incorrectly dropped.
     if (prev.tuplet > 0 && out.events[i].tuplet === prev.tuplet) continue;
-    if (out.events[i].beat < prev.beat + prev.beats * posPerQuarter - 1e-9) {
+    // A tuplet note's written value sounds normal/N of it (a triplet half note lasts 2/3 of a half): compare the
+    // SOUNDING length, or the straight note after a triplet run is dropped as overlapping (2026-12-01).
+    if (out.events[i].beat < prev.beat + hybridSoundingBeats(prev) * posPerQuarter - 1e-9) {
       warnings.push(
         `Event at beat ${out.events[i].beat} overlaps with ${prev.duration} at beat ${prev.beat}; dropping later event.`
       );
