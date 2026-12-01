@@ -2856,7 +2856,7 @@ the workflow, the sidecar/result formats and the gates; `references/baselines.js
   scheduler use one meter); **C** onsets colliding on the ½-unit grid are dropped (29 parts once A was fixed). Negative control: TTP
   before the 2026-12-01 meter fix fails 20 checks.
 - **`.claude/skills/ios-audio-device-check/`** — the real-iPhone checklist to put at the end of every audio PR.
-  Fact found while writing it: **Tab-Translator-Pro never sets `navigator.audioSession`**, so its ▶ Play / Check by
-  ear are expected to be silent with the silent switch on.
+  Tab-Translator-Pro did not set `navigator.audioSession` (silent with the switch on); fixed in TTP #181 — every TTP
+  output player now claims "playback". TTP's own side is gated by its `ttp-export-and-session-guard` skill.
 - `audio-render-measure/report.py`: missing gated metrics under wildcard gates now fail; `--write-candidate` keeps
   baselines a partial run didn't measure (Codex review of #396).

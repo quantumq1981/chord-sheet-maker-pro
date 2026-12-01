@@ -20,7 +20,7 @@ speakers (SE, mini) are the hardest case.
 
 | | Chord Sheet Maker Pro | Tab-Translator-Pro |
 |---|---|---|
-| Audio session | ▶ Play sets `navigator.audioSession.type = "playback"` and restores it on stop and at the natural end (`audioPlayback.js`) | **sets nothing** — ▶ Play and 🎧 Check by ear are expected to be silent with the silent switch on until that is added |
+| Audio session | ▶ Play sets `navigator.audioSession.type = "playback"` and restores it on stop and at the natural end (`audioPlayback.js`) | every output player (▶ Play, 🎧 Check by ear, recording / stem / practice players, the tab view) claims `"playback"` through `openPlaybackContext()` / `claimPlaybackSession()` (engine) and gives it back when the last one stops (TTP #181) |
 | AudioContext | one context per player, reused across plays | a new context per play (`playScore`), closed at the end or on stop |
 | Scheduling | lookahead (1 s ahead, 200 ms passes); a note more than 50 ms late is dropped | everything scheduled up front |
 | Microphone | Tuner | Live chords, Tuner, lyrics capture |
@@ -36,8 +36,8 @@ pitch from MIDI, so the rate doesn't change pitch. 44.1 kHz is only the offline 
 - [ ] Silent switch ON (or Action Button silent mode), media volume ~50 %.
 - [ ] CSMP: tap ▶ Play → it plays through the speaker. Tap ■ → stops. Let a short chart reach its end, then
       open another app that plays a sound: it behaves normally (the session was given back).
-- [ ] TTP: ▶ Play and 🎧 Check by ear with the switch ON → **expected silent today** (no audio session). Record
-      the result; flip the switch OFF and confirm they play.
+- [ ] TTP: with the switch ON, ▶ Play, 🎧 Check by ear, a recording in Audio mode and the tab view's ▶ all play
+      through the speaker. Then open the Tuner: it still hears the microphone (the session was given back).
 
 ### 2. Speaker clarity
 - [ ] Built-in speaker first (no AirPods): a 4/4 chart and a 12/8 or `{hybrid}` chart at ~100 bpm.
@@ -68,7 +68,7 @@ pitch from MIDI, so the rate doesn't change pitch. 44.1 kHz is only the offline 
 
 ```text
 iOS device check: [model] / iOS [version] / Safari [version]
-1. Silent switch + session (CSMP / TTP):  [PASS/FAIL] / [expected silent: yes/no]
+1. Silent switch + session (CSMP / TTP):  [PASS/FAIL] / [PASS/FAIL]
 2. Speaker clarity, pitch, tempo:         [PASS/FAIL]
 3. Lock / background / interruption:      [PASS/FAIL]
 4. Rapid Play/Stop:                       [PASS/FAIL]
