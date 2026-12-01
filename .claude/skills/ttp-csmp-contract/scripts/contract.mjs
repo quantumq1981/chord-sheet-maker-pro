@@ -141,7 +141,6 @@ const CHARTS = [
       [['C', 0, 2], ['G', 2, 2]],
     ] },
   { id: 'meter-change', note: 'a 4/4 → 3/4 → 4/4 chart', time: [4, 4], tempo: 100,
-    knownGap: { cause: 'B: one Time: per chart — TTP writes no per-bar meter; CSMP bars and scheduler use one meter', checks: ['bar start (s)', 'chart length (s)', 'strike times', 'rhythm position', 'CSMP warning: other'] },
     bars: [
       [['C', 0, 4]],
       { time: [3, 4], events: [['G', 0, 3]] },
@@ -421,7 +420,7 @@ for (const id of fixedGaps) out.push('', `✳ ${id} now passes every check liste
 if (corpus) {
   out.push('', `### Corpus: ${corpus.parts} parts from ${corpus.files} files in the TTP root (first 4 pitched parts per file)`, '');
   out.push(`${corpus.failedParts} of ${corpus.parts} parts fail at least one check (${corpus.simplified || 0} melodic parts simplified to one chord per bar first, as the app does).`, '');
-  out.push(`${corpus.steadyMeterFails || 0} of those parts keep one meter throughout${corpus.steadyExample ? ` (first: ${corpus.steadyExample})` : ''} — every other failing part changes meter (gap B).`, '');
+  if (corpus.failedParts) out.push(`${corpus.steadyMeterFails || 0} of those parts keep one meter throughout${corpus.steadyExample ? ` (first: ${corpus.steadyExample})` : ''}.`, '');
   if (Object.keys(corpus.byCheck).length) {
     out.push('| Check | Parts failing | Example |', '|---|---|---|');
     for (const [c, n] of Object.entries(corpus.byCheck).sort((a, b) => b[1] - a[1])) {

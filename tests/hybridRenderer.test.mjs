@@ -563,3 +563,54 @@ test('Slash-Rhythm: alternate half-dim spellings normalize universally (min7b5 �
   assert.ok(out.includes('>Cø7<'), 'Cmin7b5 renders as Cø7');
   assert.ok(out.includes('>Dø7<'), 'D-7b5 renders as Dø7');
 });
+
+// ---- Meter changes (contract gap B, 2026-12-01): a `3:4` token changes the meter from that bar on ----
+const MC =
+  'Title: M\nTime: 4/4\nTempo: 120\n\n- A\nC | G | 3:4 F | C ||\n- B\nAm | 4:4 G ||\n{hybrid\n  bar1: 1:w(C)\n  bar2: 1:w(G)\n  bar3: 1:q(F) 2:q(F) 3:q(F)\n  bar4: 1:h(C) 3:q(C)\n}\n{hybrid\n  bar1: 1:q(Am) 3:q(Am)\n  bar2: 1:w(G)\n}\n';
+
+test('meter change: the bar model carries a sticky per-bar meter across sections', () => {
+  const ctx = loadRenderer();
+  const hy = ctx.parseHybridChartFromCSMPN(MC);
+  const bars = hy.sections.flatMap((s) => s.bars);
+  assert.deepEqual(
+    Array.from(bars, (b) => b.timeSig),
+    ['4/4', '4/4', '3/4', '3/4', '3/4', '4/4']
+  );
+  assert.deepEqual(
+    Array.from(bars, (b) => !!b.meterChange),
+    [false, false, true, false, false, true]
+  );
+  // 3/4 bars accept beat 3 and reject nothing; no warnings anywhere
+  assert.deepEqual(Array.from(hy.warnings), []);
+  assert.equal(bars[2].events.length, 3);
+});
+
+test('meter change: MusicXML writes <time> where the meter changes, measures fill their own meter', () => {
+  const ctx = loadRenderer();
+  const xml = ctx.hrBuildMusicXml(MC);
+  const times = [...xml.matchAll(/<measure number="(\d+)">[\s\S]*?(?=<measure|<\/part>)/g)]
+    .map((m) => {
+      const t = m[0].match(/<time><beats>(\d+)<\/beats><beat-type>(\d+)<\/beat-type><\/time>/);
+      return t ? `${m[1]}:${t[1]}/${t[2]}` : null;
+    })
+    .filter(Boolean);
+  assert.deepEqual(times, ['1:4/4', '3:3/4', '6:4/4']);
+  // measure 3 (3/4) holds 3 quarters = 36 divisions
+  const m3 = xml.match(/<measure number="3">[\s\S]*?<\/measure>/)[0];
+  const divs = [...m3.matchAll(/<duration>(\d+)<\/duration>/g)].reduce((a, d) => a + +d[1], 0);
+  assert.equal(divs, 36);
+  // and a plain chart (no {hybrid}) writes the same changes
+  const plain = ctx.hrBuildMusicXml(MC.replace(/\{hybrid[\s\S]*$/, ''));
+  assert.equal((plain.match(/<time>/g) || []).length, 3);
+});
+
+test('meter change: the slash-rhythm SVG marks the new meter at the bar where it changes', () => {
+  const ctx = loadRenderer();
+  const out = ctx.renderHybridDoc(MC.replace(/\{hybrid[\s\S]*$/, ''));
+  assert.equal((out.match(/class="hrMeter"/g) || []).length, 2);
+  // without a change: no mark
+  assert.equal(
+    (ctx.renderHybridDoc('Title: X\nTime: 4/4\n\n- A\nC | G ||\n').match(/hrMeter/g) || []).length,
+    0
+  );
+});
