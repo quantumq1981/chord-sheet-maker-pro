@@ -13,7 +13,7 @@ The family is **recognize → write → finish** (was "normalize" until 2026-12-
 | Repo | Role in the family | Stage |
 |------|--------------------|-------|
 | **Tab-Translator-Pro** | Recognition front-end — decodes tab / PDF / Guitar Pro (3–8 / GPX) / Power Tab / MusicXML into chord charts; exports CSMPN, CSML, ChordPro, ABC, MusicXML. | **Recognize** |
-| **chord-sheet-maker** | The family's **score & tab editor** (since 2026-12-02; was the converter workbench) — opens MusicXML / MXL / Guitar Pro / Power Tab / ChordPro, draws notation + tab with AlphaTab, plays it, shares Guitar Pro / MIDI / MusicXML / AlphaTex / ChordPro / CSMPN; hand editing (Write) and MIDI input next. | **Write** |
+| **chord-sheet-maker** | The family's **score & tab editor** (since 2026-12-02; was the converter workbench) — opens MusicXML / MXL / Guitar Pro / Power Tab / ChordPro, draws notation + tab with AlphaTab, plays it, edits tab by hand (Write: cursor, fret keypad, lengths, bars, undo), shares Guitar Pro / MIDI / MusicXML / AlphaTex / ChordPro / CSMPN; Write extras and MIDI input next. | **Write** |
 | **chord-sheet-maker-pro** | The finishing app — fake-book layout, Slash-Rhythm View, audio playback, print/PDF, setlists; native CSMPN + ChordSlashML authoring. The stage. | **Finish** |
 
 **Shared rails:**
@@ -2868,3 +2868,8 @@ the workflow, the sidecar/result formats and the gates; `references/baselines.js
 The lab (`chord-sheet-maker`) is now the family's **score & tab editor** ("Write" place; `docs/FAMILY-DESIGN.md` §1, §5 rows W1–W3).
 `icons.js` gained `write` (CORE) plus `pause`, `zoomIn`, `zoomOut`, `expand` (extras); the lab's `src/shell/icons.ts`
 is a verbatim copy of `PATHS` — change both together. No behaviour change in this app.
+
+## Write place icons (2026-12-02)
+
+Chord Sheet Maker's Write place (Phase W2a) added `undo`, `redo`, `left`, `right` to `icons.js` extras (copied verbatim to
+the lab's `src/shell/icons.ts`). `docs/FAMILY-DESIGN.md` §5 now has W2a ✅ and W2b rows. No behaviour change here.
