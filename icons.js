@@ -27,8 +27,14 @@
     loop: 'M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3',
     close: 'M6 6l12 12M18 6 6 18',
     tools: 'M5 12h.01M12 12h.01M19 12h.01',
+    // Chord Sheet Maker's own place (FAMILY-DESIGN §1, added 2026-12-02)
+    write: 'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3',
     // extras
     stop: 'M6 6h12v12H6z',
+    pause: 'M7 5h3v14H7zM14 5h3v14h-3z',
+    zoomIn: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5M8 11h6M11 8v6',
+    zoomOut: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5M8 11h6',
+    expand: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
     print: 'M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z',
     book: 'M4 19V5a2 2 0 0 1 2-2h14v14H6a2 2 0 0 0-2 2zm0 0a2 2 0 0 0 2 2h14M8 7h8',
     mic: 'M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
@@ -40,7 +46,7 @@
     reset: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',
   };
 
-  var CORE = ['open', 'chart', 'listen', 'perform', 'library', 'share', 'settings', 'tuner', 'play', 'loop', 'close', 'tools'];
+  var CORE = ['open', 'chart', 'listen', 'perform', 'library', 'share', 'settings', 'tuner', 'play', 'loop', 'close', 'tools', 'write'];
 
   /** Inline SVG markup for an icon ('' for an unknown name). Decorative: the
    *  button's text or aria-label names it. */
