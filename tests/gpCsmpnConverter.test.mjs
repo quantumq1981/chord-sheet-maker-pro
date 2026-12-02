@@ -962,15 +962,15 @@ test('_fretsToChordName: recognises G7sus4', () => {
   assert.equal(_fretsToChordName(STD, notes), 'G7sus4');
 });
 
-test('_fretsToChordName: recognises Caug7 (C augmented 7)', () => {
-  // C(0), E(4), Ab(8), Bb(10) with C in bass → 'Caug7'
+test('_fretsToChordName: recognises C7#5 (C augmented 7)', () => {
+  // C(0), E(4), Ab(8), Bb(10) with C in bass → 'C7#5' (the family spelling of an augmented 7th)
   const notes = [
     { stringIndex: 5, fret: 8 }, // E+8=48 → pc 0 (C) — lowest, bass
     { stringIndex: 4, fret: 7 }, // A+7=52 → pc 4 (E)
     { stringIndex: 3, fret: 6 }, // D+6=56 → pc 8 (Ab)
     { stringIndex: 2, fret: 3 }, // G+3=58 → pc 10 (Bb)
   ];
-  assert.equal(_fretsToChordName(STD, notes), 'Caug7');
+  assert.equal(_fretsToChordName(STD, notes), 'C7#5');
 });
 
 // ── Phase 3: slash chord detection ───────────────────────────────────────────

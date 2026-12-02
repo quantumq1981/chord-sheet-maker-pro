@@ -18,7 +18,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 function load() {
   const ctx = { window: {}, module: { exports: {} }, console };
   vm.createContext(ctx);
-  for (const f of ['lyricsView.js', 'stageSheets.js']) {
+  for (const f of ['chordGrammar.js', 'lyricsView.js', 'stageSheets.js']) {
     vm.runInContext(readFileSync(join(root, f), 'utf8'), ctx);
   }
   return { stage: ctx.window.StageSheets, lyrics: ctx.window.LyricsView };

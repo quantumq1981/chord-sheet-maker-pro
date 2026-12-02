@@ -12,6 +12,7 @@ const read = (f) => readFileSync(new URL(f, root), 'utf8');
 function loadPL() {
   const ctx = { window: {}, console, module: { exports: {} } };
   vm.createContext(ctx);
+  vm.runInContext(read('chordGrammar.js'), ctx);
   vm.runInContext(read('performanceLyrics.js'), ctx);
   return ctx.window.PerformanceLyrics;
 }

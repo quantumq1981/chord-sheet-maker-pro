@@ -161,7 +161,7 @@ test('round trip: what you set is what you read, for every field', () => {
 
 test('the text still parses with the app parser after an edit', () => {
   const ctx = vm.createContext({ console });
-  for (const f of ['utils.js', 'chordProcessing.js', 'csmpnParser.js']) {
+  for (const f of ['chordGrammar.js', 'utils.js', 'chordProcessing.js', 'csmpnParser.js']) {
     vm.runInContext(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), ctx);
   }
   const parse = vm.runInContext('parseCSMPN', ctx);

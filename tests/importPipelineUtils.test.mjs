@@ -47,6 +47,7 @@ function makeContext(fbOverrides = {}) {
   const load = (name) => readFileSync(root + name, 'utf8');
 
   vm.createContext(context);
+  vm.runInContext(load('chordGrammar.js'), context);
   vm.runInContext(load('utils.js'), context);
   vm.runInContext(load('chordTheory.js'), context);
   vm.runInContext(load('chordProcessing.js'), context);
@@ -352,10 +353,11 @@ describe('_irUnscramble', () => {
 describe('_irConvertChordName', () => {
   it('^7 → maj7', () => assert.equal(ctx._irConvertChordName('A^7'), 'Amaj7'));
   it('^9 → maj9', () => assert.equal(ctx._irConvertChordName('C^9'), 'Cmaj9'));
-  it('^ (bare) → maj', () => assert.equal(ctx._irConvertChordName('G^'), 'Gmaj'));
+  // iReal's bare ^ is its triangle = major 7th; 'Gmaj' would read as a plain G triad
+  it('^ (bare) → maj7', () => assert.equal(ctx._irConvertChordName('G^'), 'Gmaj7'));
   it('-7 → m7', () => assert.equal(ctx._irConvertChordName('D-7'), 'Dm7'));
   it('- (bare) → m', () => assert.equal(ctx._irConvertChordName('E-'), 'Em'));
-  it('-M7 → mM7', () => assert.equal(ctx._irConvertChordName('C-M7'), 'CmM7'));
+  it('-M7 → m(maj7)', () => assert.equal(ctx._irConvertChordName('C-M7'), 'Cm(maj7)'));
   it('h7 → m7b5', () => assert.equal(ctx._irConvertChordName('Bh7'), 'Bm7b5'));
   it('h (bare) → m7b5', () => assert.equal(ctx._irConvertChordName('Bh'), 'Bm7b5'));
   it('o7 → dim7', () => assert.equal(ctx._irConvertChordName('Co7'), 'Cdim7'));

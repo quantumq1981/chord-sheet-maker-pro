@@ -9,6 +9,7 @@ const read = (f) => readFileSync(new URL(f, root), 'utf8');
 function loadChordTheory() {
   const ctx = { window: {}, module: { exports: {} } };
   vm.createContext(ctx);
+  vm.runInContext(read('chordGrammar.js'), ctx);
   vm.runInContext(read('chordTheory.js'), ctx);
   return ctx.window.ChordTheory;
 }
@@ -216,7 +217,7 @@ test('non-chords split to null rather than a bogus root', () => {
 
 test('the 6/9 family lands on the one spelling the pattern table uses', () => {
   for (const s of ['6/9', '69', '6-9', '6add9']) {
-    assert.equal(CT.normalizeChordSuffix(s), '6add9', `${s} should canonicalise`);
+    assert.equal(CT.normalizeChordSuffix(s), '6/9', `${s} should canonicalise`);
   }
   assert.deepEqual(Array.from(CT.intervalsForSuffix('6/9')), [0, 2, 4, 7, 9]);
 });
@@ -245,6 +246,13 @@ test('jazz shorthand glyphs resolve to real qualities', () => {
 });
 
 test('an unknown suffix returns null so callers can choose their own fallback', () => {
-  assert.equal(CT.intervalsForSuffix('13b9#11'), null);
   assert.equal(CT.intervalsForSuffix('wat'), null);
+  assert.equal(CT.intervalsForSuffix('maj7q'), null);
+});
+
+test('the family chord grammar reads altered extended chords (13b9#11: no natural 9 or 11)', () => {
+  assert.deepEqual([...CT.intervalsForSuffix('13b9#11')], [0, 1, 4, 6, 7, 9, 10]);
+  // what is SOUNDED keeps the required tones of a 6+ tone chord: R 3 b7 13 + the alterations
+  assert.deepEqual([...CT.soundingIntervalsForSuffix('13b9#11')], [0, 1, 4, 6, 9, 10]);
+  assert.deepEqual([...CT.soundingIntervalsForSuffix('13')], [0, 4, 9, 10]);
 });

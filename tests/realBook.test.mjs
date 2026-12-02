@@ -46,6 +46,7 @@ function load(fb = {}) {
   ctx.window = ctx;
   vm.createContext(ctx);
   for (const f of [
+    'chordGrammar.js',
     'utils.js',
     'chordProcessing.js',
     'csmpnParser.js',

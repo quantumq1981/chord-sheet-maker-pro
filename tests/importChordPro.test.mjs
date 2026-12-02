@@ -33,6 +33,7 @@ function makeCtx() {
   const root = new URL('../', import.meta.url).pathname;
   const load = (n) => readFileSync(root + n, 'utf8');
   vm.createContext(context);
+  vm.runInContext(load('chordGrammar.js'), context);
   vm.runInContext(load('utils.js'), context);
   vm.runInContext(load('chordProcessing.js'), context);
   vm.runInContext(load('csmpnParser.js'), context);

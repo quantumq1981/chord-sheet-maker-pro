@@ -27,7 +27,7 @@
     { suffix: '7', intervals: [0, 4, 7, 10] }, // dominant 7
     { suffix: 'maj7', intervals: [0, 4, 7, 11] }, // major 7
     { suffix: 'm7', intervals: [0, 3, 7, 10] }, // minor 7
-    { suffix: 'mM7', intervals: [0, 3, 7, 11] }, // minor-major 7
+    { suffix: 'm(maj7)', intervals: [0, 3, 7, 11] }, // minor-major 7 (family spelling)
     { suffix: 'm7b5', intervals: [0, 3, 6, 10] }, // half-diminished
     { suffix: 'dim7', intervals: [0, 3, 6, 9] }, // diminished 7
     { suffix: 'dim', intervals: [0, 3, 6] }, // diminished triad
@@ -39,14 +39,14 @@
     { suffix: 'm6', intervals: [0, 3, 7, 9] }, // minor 6
     { suffix: '9', intervals: [0, 2, 4, 7, 10] }, // dominant 9
     { suffix: '7sus4', intervals: [0, 5, 7, 10] }, // dominant 7 suspended 4
-    { suffix: 'aug7', intervals: [0, 4, 8, 10] }, // augmented 7
+    { suffix: '7#5', intervals: [0, 4, 8, 10] }, // augmented 7 (family spelling)
     { suffix: '7b5', intervals: [0, 4, 6, 10] }, // dominant 7 flat 5
     { suffix: '7#9', intervals: [0, 3, 4, 7, 10] }, // dominant 7 sharp 9 (Hendrix)
     { suffix: '7b9', intervals: [0, 1, 4, 7, 10] }, // dominant 7 flat 9
     { suffix: 'maj9', intervals: [0, 2, 4, 7, 11] }, // major 9
     { suffix: 'm9', intervals: [0, 2, 3, 7, 10] }, // minor 9
     { suffix: '9sus4', intervals: [0, 2, 5, 7, 10] }, // dominant 9 suspended 4
-    { suffix: '6add9', intervals: [0, 2, 4, 7, 9] }, // major 6 add 9
+    { suffix: '6/9', intervals: [0, 2, 4, 7, 9] }, // major 6/9 (family spelling)
   ];
 
   // ── Key signatures & enharmonic spelling ──────────────────────────────────
@@ -365,7 +365,23 @@
   var BASS_RE = /^[A-Ga-g][#b♯♭]?$/;
 
   /** Split a raw chord token into root, quality suffix and slash bass. */
+  // The family chord-name grammar (chordGrammar.js, the same block as Tab-Translator-Pro's
+  // engine). Every reader of a chord NAME goes through it when the page has loaded it.
+  function chordGrammar() {
+    return typeof globalThis !== 'undefined' && globalThis.ChordGrammar ? globalThis.ChordGrammar : null;
+  }
+
   function splitChordToken(token) {
+    var cg = chordGrammar();
+    if (cg) {
+      var g = cg.split(
+        String(token == null ? '' : token)
+          .replace(/[!~]+$/, '')
+          .trim()
+      );
+      if (!g || g.noChord) return null;
+      return { root: g.root, suffix: g.written, bass: g.bass };
+    }
     var t = String(token == null ? '' : token)
       .replace(/[♭]/g, 'b')
       .replace(/[♯]/g, '#')
@@ -389,9 +405,10 @@
    * where prefixes overlap, since these are exact whole-suffix replacements.
    */
   var SUFFIX_ALIASES = {
-    '6/9': '6add9',
-    69: '6add9',
-    '6-9': '6add9',
+    '6/9': '6/9',
+    69: '6/9',
+    '6-9': '6/9',
+    '6add9': '6/9',
     add2: 'add9',
     majadd9: 'add9',
     sus: 'sus4',
@@ -415,10 +432,10 @@
     Maj9: 'maj9',
     M9: 'maj9',
     '^7': 'maj7',
-    'm(maj7)': 'mM7',
-    mmaj7: 'mM7',
-    minmaj7: 'mM7',
-    mmaj: 'mM7',
+    mM7: 'm(maj7)',
+    mmaj7: 'm(maj7)',
+    minmaj7: 'm(maj7)',
+    mmaj: 'm(maj7)',
     min: 'm',
     Min: 'm',
     MIN: 'm',
@@ -433,7 +450,9 @@
     o: 'dim',
     o7: 'dim7',
     '+': 'aug',
-    '+7': 'aug7',
+    '+7': '7#5',
+    aug7: '7#5',
+    '7+5': '7#5',
     aug5: 'aug',
     ø: 'm7b5',
     ø7: 'm7b5',
@@ -473,10 +492,50 @@
   }
 
   /**
+   * Intervals to SOUND for a quality suffix (playback, ABC voicings): the whole chord up
+   * to five tones; a bigger chord (11ths, 13ths, alt) keeps the tones the grammar marks
+   * required, plus up to two of an alt chord's alterations — a 13th is R 3 b7 13, the 9th
+   * and 11th optional, as a player voices it. null when the suffix is not a chord.
+   */
+  function soundingIntervalsForSuffix(suffix) {
+    var cg = chordGrammar();
+    if (!cg) return intervalsForSuffix(suffix);
+    var f = cg.formula(cg.canonicalSuffix(suffix));
+    if (!f) return null;
+    var keep = f.tones;
+    if (keep.length > 5) {
+      var any = f.requireAny ? f.requireAny.slice(0, 2) : [];
+      keep = keep.filter(function (x) {
+        return f.required.indexOf(x.semi) >= 0 || any.indexOf(x.semi) >= 0;
+      });
+    }
+    return keep
+      .map(function (x) {
+        return x.semi;
+      })
+      .sort(function (a, b) {
+        return a - b;
+      });
+  }
+
+  /**
    * Intervals for a quality suffix from the shared table, or null if unknown.
    * Callers own their fallback: playback approximates, notation may decline.
    */
   function intervalsForSuffix(suffix) {
+    var cg = chordGrammar();
+    if (cg) {
+      var f = cg.formula(cg.canonicalSuffix(suffix));
+      return f
+        ? f.tones
+            .map(function (x) {
+              return x.semi;
+            })
+            .sort(function (a, b) {
+              return a - b;
+            })
+        : null;
+    }
     var want = normalizeChordSuffix(suffix);
     for (var i = 0; i < CHORD_PATTERNS.length; i++) {
       if (CHORD_PATTERNS[i].suffix === want) return CHORD_PATTERNS[i].intervals.slice();
@@ -491,6 +550,7 @@
     splitChordToken: splitChordToken,
     normalizeChordSuffix: normalizeChordSuffix,
     intervalsForSuffix: intervalsForSuffix,
+    soundingIntervalsForSuffix: soundingIntervalsForSuffix,
     inferKeyFromChords: inferKeyFromChords,
     keyFifths: keyFifths,
     spellPcForKey: spellPcForKey,

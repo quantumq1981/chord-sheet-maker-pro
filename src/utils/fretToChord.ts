@@ -41,7 +41,7 @@ export const CHORD_PATTERNS: ReadonlyArray<{
   { suffix: '7', intervals: [0, 4, 7, 10] }, // dominant 7
   { suffix: 'maj7', intervals: [0, 4, 7, 11] }, // major 7
   { suffix: 'm7', intervals: [0, 3, 7, 10] }, // minor 7
-  { suffix: 'mM7', intervals: [0, 3, 7, 11] }, // minor-major 7
+  { suffix: 'm(maj7)', intervals: [0, 3, 7, 11] }, // minor-major 7 (family spelling)
   { suffix: 'm7b5', intervals: [0, 3, 6, 10] }, // half-diminished
   { suffix: 'dim7', intervals: [0, 3, 6, 9] }, // diminished 7
   { suffix: 'dim', intervals: [0, 3, 6] }, // diminished triad
@@ -53,14 +53,14 @@ export const CHORD_PATTERNS: ReadonlyArray<{
   { suffix: 'm6', intervals: [0, 3, 7, 9] }, // minor 6
   { suffix: '9', intervals: [0, 2, 4, 7, 10] }, // dominant 9
   { suffix: '7sus4', intervals: [0, 5, 7, 10] }, // dominant 7 suspended 4
-  { suffix: 'aug7', intervals: [0, 4, 8, 10] }, // augmented 7
+  { suffix: '7#5', intervals: [0, 4, 8, 10] }, // augmented 7 (family spelling)
   { suffix: '7b5', intervals: [0, 4, 6, 10] }, // dominant 7 flat 5
   { suffix: '7#9', intervals: [0, 3, 4, 7, 10] }, // dominant 7 sharp 9 (Hendrix)
   { suffix: '7b9', intervals: [0, 1, 4, 7, 10] }, // dominant 7 flat 9
   { suffix: 'maj9', intervals: [0, 2, 4, 7, 11] }, // major 9
   { suffix: 'm9', intervals: [0, 2, 3, 7, 10] }, // minor 9
   { suffix: '9sus4', intervals: [0, 2, 5, 7, 10] }, // dominant 9 suspended 4
-  { suffix: '6add9', intervals: [0, 2, 4, 7, 9] }, // major 6 add 9
+  { suffix: '6/9', intervals: [0, 2, 4, 7, 9] }, // major 6/9 (family spelling)
 ];
 
 // ─── Note names (sharps) ──────────────────────────────────────────────────────

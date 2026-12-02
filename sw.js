@@ -36,6 +36,7 @@ var PRECACHE = [
   './index.html',
   './ui.css',
   './utils.js',
+  './chordGrammar.js',
   './chordTheory.js',
   './chordProcessing.js',
   './csmpnParser.js',

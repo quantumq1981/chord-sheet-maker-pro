@@ -33,6 +33,7 @@ const engine = await import('../recognitionEngine.mjs');
 function loadChordTheory() {
   const ctx = { window: {}, module: { exports: {} } };
   vm.createContext(ctx);
+  vm.runInContext(read('chordGrammar.js'), ctx);
   vm.runInContext(read('chordTheory.js'), ctx);
   return ctx.window.ChordTheory;
 }

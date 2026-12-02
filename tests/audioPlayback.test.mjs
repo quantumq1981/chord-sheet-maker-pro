@@ -10,6 +10,7 @@ const read = (f) => readFileSync(new URL(f, root), 'utf8');
 function loadAudio() {
   const ctx = { window: {}, console, module: { exports: {} } };
   vm.createContext(ctx);
+  vm.runInContext(read('chordGrammar.js'), ctx);
   vm.runInContext(read('audioPlayback.js'), ctx);
   return ctx.window.AudioPlayback;
 }

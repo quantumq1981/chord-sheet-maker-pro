@@ -1912,9 +1912,9 @@ function _irConvertChordName(raw) {
       .replace(/\^13/g, 'maj13')
       .replace(/\^9/g, 'maj9')
       .replace(/\^7/g, 'maj7')
-      .replace(/\^/g, 'maj')
+      .replace(/\^/g, 'maj7') // iReal ^ is the triangle = major 7th (a bare 'maj' would read as a triad)
       // Minor variants (longest specific first)
-      .replace(/^([A-G][b#]?)-M7/, '$1mM7')
+      .replace(/^([A-G][b#]?)-M7/, '$1m(maj7)')
       .replace(/^([A-G][b#]?)-13/, '$1m13')
       .replace(/^([A-G][b#]?)-11/, '$1m11')
       .replace(/^([A-G][b#]?)-9/, '$1m9')
@@ -2532,7 +2532,9 @@ function harmonyToChord(h) {
     diminished: 'dim',
     'diminished-seventh': 'dim7',
     augmented: 'aug',
-    'augmented-seventh': 'aug7',
+    'augmented-seventh': '7#5',
+    'augmented-ninth': '9#5',
+    'major-minor': 'm(maj7)',
     'half-diminished': 'm7b5',
     'major-sixth': '6',
     'minor-sixth': 'm6',
@@ -2551,6 +2553,20 @@ function harmonyToChord(h) {
     none: '',
   };
   if (qual in map) qual = map[qual];
+  // <degree> additions / alterations / omissions (kind dominant + degree 9 alter -1 = 7b9),
+  // spelled so the family chord-name grammar reads them — only when no display text spells them.
+  if (!kindText) {
+    for (const d of h.querySelectorAll ? h.querySelectorAll('degree') : []) {
+      const v = d.querySelector('degree-value')?.textContent?.trim();
+      const a = parseInt(d.querySelector('degree-alter')?.textContent?.trim() || '0', 10) || 0;
+      const t = d.querySelector('degree-type')?.textContent?.trim() || 'add';
+      if (!v) continue;
+      const sign = a > 0 ? '#' : a < 0 ? 'b' : '';
+      if (t === 'subtract') qual += `no${v}`;
+      else if (t === 'alter' || sign) qual += `${sign}${v}`;
+      else qual += `add${v}`;
+    }
+  }
 
   let chord = `${step}${acc}${qual}`;
   if (bassStep) chord += `/${bassStep}${bassAcc}`;
@@ -2589,6 +2605,9 @@ function isChordLikeToken(tok) {
   if (/^r[124]$/i.test(t)) return true;
   const upper = t.toUpperCase();
   if (upper === 'N.C.' || upper === 'NC') return true;
+  // every no-chord spelling of the family grammar (N.C, n.c., N.C.(A7)), before decorators are stripped
+  if (typeof globalThis !== 'undefined' && globalThis.ChordGrammar && globalThis.ChordGrammar.parse(t).noChord && t !== '—')
+    return true;
   if (
     upper === 'FINE' ||
     /^D\.?C\.?/i.test(t) ||
@@ -2600,6 +2619,14 @@ function isChordLikeToken(tok) {
 
   t = stripTokenDecorators(t);
   if (!t) return false;
+
+  // A chord NAME is whatever the family chord-name grammar reads (chordGrammar.js — the
+  // same block as Tab Translator Pro's engine); lowercase root = minor (a, bb, eb7).
+  const cg = typeof globalThis !== 'undefined' ? globalThis.ChordGrammar : null;
+  if (cg) {
+    const p = cg.parse(t);
+    return p.ok || !!p.noChord;
+  }
 
   // Lowercase root = minor (e.g., a, bb, eb7)
   if (/^[a-g]/.test(t)) t = t[0].toUpperCase() + t.slice(1);

@@ -105,7 +105,7 @@ test('the generated CSMPN parses cleanly through CSMP parseCSMPN', () => {
   ctx.window.dispatchEvent = () => {};
   ctx.window.addEventListener = () => {};
   vm.createContext(ctx);
-  for (const f of ['utils.js', 'chordProcessing.js', 'csmpnParser.js'])
+  for (const f of ['chordGrammar.js', 'utils.js', 'chordProcessing.js', 'csmpnParser.js'])
     vm.runInContext(read(f), ctx);
   const doc = ctx.parseCSMPN(csmpn);
   const markers = doc.blocks.filter((b) => b.type === 'marker').length;
