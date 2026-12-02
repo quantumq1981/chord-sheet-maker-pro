@@ -248,3 +248,32 @@ test('the page ships chordGrammar.js before every reader', () => {
   );
   assert.match(read('ug-txt-importer.html'), /chordGrammar\.js/);
 });
+
+test('MusicXML <degree> import keeps the root (an added #11 is Cadd#11, not C#11)', () => {
+  // a minimal element with the two query methods harmonyToChord uses
+  const el = (tags) => ({
+    querySelector: (sel) => {
+      const v = tags[sel];
+      return v == null ? null : { textContent: String(v), getAttribute: () => null };
+    },
+    querySelectorAll: () =>
+      (tags.degrees || []).map((d) => ({
+        querySelector: (q) => (d[q] == null ? null : { textContent: String(d[q]) }),
+      })),
+  });
+  const deg = (v, a, t) => ({ 'degree-value': v, 'degree-alter': a, 'degree-type': t });
+  const cases = [
+    ['major', deg(11, 1, 'add'), 'Cadd#11', [0, 4, 6, 7]],
+    ['major', deg(9, -1, 'add'), 'Caddb9', [0, 1, 4, 7]],
+    ['dominant', deg(9, -1, 'alter'), 'C7(b9)', [0, 1, 4, 7, 10]],
+    ['major', deg(5, 1, 'alter'), 'C(#5)', [0, 4, 8]],
+    ['major', deg(3, 0, 'subtract'), 'Cno3', [0, 7]],
+  ];
+  for (const [kind, d, name, pcs] of cases) {
+    const got = P.harmonyToChord(el({ 'root root-step': 'C', kind, degrees: [d] }));
+    assert.equal(got, name);
+    const g = G.parse(got);
+    assert.equal(g.rootPc, 0, `${got} keeps root C`);
+    assert.deepEqual(plain(g.pcs), pcs, got);
+  }
+});

@@ -2562,9 +2562,11 @@ function harmonyToChord(h) {
       const t = d.querySelector('degree-type')?.textContent?.trim() || 'add';
       if (!v) continue;
       const sign = a > 0 ? '#' : a < 0 ? 'b' : '';
+      // an alteration is written in parentheses and an addition keeps "add", so a sign never
+      // lands next to the root ("C" + "#11" would read as a C# chord)
       if (t === 'subtract') qual += `no${v}`;
-      else if (t === 'alter' || sign) qual += `${sign}${v}`;
-      else qual += `add${v}`;
+      else if (t === 'alter') qual += `(${sign}${v})`;
+      else qual += `add${sign}${v}`;
     }
   }
 
