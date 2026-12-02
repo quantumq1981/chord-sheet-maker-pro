@@ -24,6 +24,7 @@ test('the FAMILY-DESIGN core set is all there', () => {
     'loop',
     'close',
     'tools',
+    'write',
   ]);
   for (const name of I.CORE) assert.ok(I.PATHS[name], name);
 });

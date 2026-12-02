@@ -8,19 +8,19 @@
 These three repositories are **one product family** — a music-chart pipeline that
 shares a common GitHub Pages origin (`quantumq1981.github.io`), a versioned
 same-origin `localStorage` handoff contract, and **CSMPN** as its lingua franca.
-The family is **recognize → normalize → finish**:
+The family is **recognize → write → finish** (was "normalize" until 2026-12-02):
 
 | Repo | Role in the family | Stage |
 |------|--------------------|-------|
 | **Tab-Translator-Pro** | Recognition front-end — decodes tab / PDF / Guitar Pro (3–8 / GPX) / Power Tab / MusicXML into chord charts; exports CSMPN, CSML, ChordPro, ABC, MusicXML. | **Recognize** |
-| **chord-sheet-maker** | MusicXML normalizer & converter workbench — OSMD/AlphaTab in-browser rendering, MusicXML / MXL / Guitar Pro → ChordPro / CSMPN. The lab where parsing matures. | **Normalize** |
+| **chord-sheet-maker** | The family's **score & tab editor** (since 2026-12-02; was the converter workbench) — opens MusicXML / MXL / Guitar Pro / Power Tab / ChordPro, draws notation + tab with AlphaTab, plays it, shares Guitar Pro / MIDI / MusicXML / AlphaTex / ChordPro / CSMPN; hand editing (Write) and MIDI input next. | **Write** |
 | **chord-sheet-maker-pro** | The finishing app — fake-book layout, Slash-Rhythm View, audio playback, print/PDF, setlists; native CSMPN + ChordSlashML authoring. The stage. | **Finish** |
 
 **Shared rails:**
 - **CSMPN** (Chord Sheet Maker Pro Notation) is the canonical interchange text; ChordPro / MusicXML / CSML ride alongside.
 - **Same-origin localStorage handoff** — forward `csm:handoff:v1` (→ Pro, `?import=handoff`) and reverse `ttp:decode:v1` (→ Tab Translator, `?import=decode`, optional `intent: "link"` = open the score ready to link a recording). Versioned; any same-origin sender interoperable. Canonical spec: `chord-sheet-maker/docs/HANDOFF-CONTRACT.md` (up to date as of 2026-10-26: `parts[]`, `Tempo Map:`, `csm:lyrics:v1`).
 - All three are **client-side, iOS-Safari-first, zero-server** static web apps on GitHub Pages.
-- **Shared design rules — `docs/FAMILY-DESIGN.md`** (the same file in all three repos; change all three together). One name per thing (Open · Chart · Listen/Perform · Library, Share, Chart settings, chord sheet, toasts), two themes with one brand orange (Desk `#b8350f` / Stage `#ff6b35`), Share-sheet order, the cross-repo order of work and a checklist for every UI change. Family design canvas: https://claude.ai/artifact/V6cspD2hdxLg4nRr7UEy3Q (private). **Before any UI work in this repo, read it and check the change against the other two apps.**
+- **Shared design rules — `docs/FAMILY-DESIGN.md`** (the same file in all three repos; change all three together). One name per thing (Open · Chart · Listen/Write/Perform · Library, Share, Chart settings, chord sheet, toasts), two themes with one brand orange (Desk `#b8350f` / Stage `#ff6b35`), Share-sheet order, the cross-repo order of work and a checklist for every UI change. Family design canvas: https://claude.ai/artifact/V6cspD2hdxLg4nRr7UEy3Q (private). **Before any UI work in this repo, read it and check the change against the other two apps.**
 
 **This repo is the family's finishing app (the "stage").**
 
@@ -2862,3 +2862,9 @@ the workflow, the sidecar/result formats and the gates; `references/baselines.js
   output player now claims "playback". TTP's own side is gated by its `ttp-export-and-session-guard` skill.
 - `audio-render-measure/report.py`: missing gated metrics under wildcard gates now fail; `--write-candidate` keeps
   baselines a partial run didn't measure (Codex review of #396).
+
+## Chord Sheet Maker becomes the family's writer (2026-12-02)
+
+The lab (`chord-sheet-maker`) is now the family's **score & tab editor** ("Write" place; `docs/FAMILY-DESIGN.md` §1, §5 rows W1–W3).
+`icons.js` gained `write` (CORE) plus `pause`, `zoomIn`, `zoomOut`, `expand` (extras); the lab's `src/shell/icons.ts`
+is a verbatim copy of `PATHS` — change both together. No behaviour change in this app.
