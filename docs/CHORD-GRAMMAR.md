@@ -15,8 +15,8 @@ Both apps read chord names with the **same code**: the block between
 
 | What | SHA-256 |
 |---|---|
-| grammar block (marker line to marker line, inclusive) | `6be0353d0077e78662d053e2fbdb368050e02228c03433fe62325bed958cfe71` |
-| `chord-grammar-cases.json` (identical in both repos) | `fba986ff12d20a11174c784593e8ed7707dcf474cd3a3126b2c26efdeba3736b` |
+| grammar block (marker line to marker line, inclusive) | `3a4cff0b4e8c350beb37c7784fe00de6829603a51d41aaef2528e63712532cbd` |
+| `chord-grammar-cases.json` (identical in both repos) | `129df47184d745c1b93dfeb5d41b50bf74a32a4cb2e6218fca0e51e64ea1c368` |
 
 Each repo's tests fail if its copy does not hash to these values
 (TTP: `tests/chord-grammar.mjs`; CSMP: `tests/chordGrammar.test.mjs`). The ttp-csmp-contract skill
@@ -61,13 +61,13 @@ major 3rd optional; `alt` = R 3 b7 + b9 #9 #11 b13 (any). `required` marks what 
 |---|---|---|
 | `C2` | Cadd9 (C D E G) | worship/Nashville "C2" keeps the 3rd; `Csus2` is the no-3rd chord |
 | `C4` | Csus4 | worship/Nashville "D4" |
-| `C6-9` | C6/9 | older US books use the hyphen as a separator; `C7-9` (after a 7) is still 7b9 |
+| `C6-9`, `Cm6-9` | C6/9, Cm6/9 | older US books use the hyphen as a separator; `C7-9` (after a 7) is still 7b9 |
 | `Cmajadd9` | Cadd9 | "maj" names the triad, not a 7th |
 | `CM13`, `CM9`, `CM7` | major 13 / 9 / 7 | capital M is major; CSMP used to play CM13 as a minor 9 |
 | `C^`, `CΔ` | Cmaj7 | the triangle is the major 7th (iReal `^` too) |
 | `a`, `e7`, `bb` | Am, Em7, Bbm | chordsheet.com authoring rule; strict mode (prose) rejects lowercase |
 | `Go`, `Do` | not chords in strict mode | a bare "o" is dim only in a chart, never in prose |
-| `C7(b9)`, `C7#5`, `C7alt` | 7b9, 7#5, 7alt | CSMP used to play them as plain 7ths/9ths |
+| `C7(b9)`, `C7#5`, `C7+`, `C7alt` | 7b9, 7#5, 7alt | CSMP used to play them as plain 7ths/9ths |
 
 ### Strict mode
 
