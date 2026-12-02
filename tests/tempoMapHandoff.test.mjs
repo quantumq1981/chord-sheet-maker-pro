@@ -31,6 +31,7 @@ function loadStack() {
   ctx.window.addEventListener = () => {};
   vm.createContext(ctx);
   for (const f of [
+    'chordGrammar.js',
     'utils.js',
     'chordProcessing.js',
     'csmpnParser.js',

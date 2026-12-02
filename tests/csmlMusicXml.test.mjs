@@ -22,6 +22,7 @@ function loadCsml() {
     console,
   };
   vm.createContext(ctx);
+  vm.runInContext(read('chordGrammar.js'), ctx);
   vm.runInContext(read('musicXmlCore.js'), ctx);
   vm.runInContext(read('chordSlashMLRenderer.js'), ctx);
   return ctx.window.csml;

@@ -9,6 +9,7 @@ const read = (f) => readFileSync(new URL(f, root), 'utf8');
 function loadLV() {
   const ctx = { window: {}, console, module: { exports: {} } };
   vm.createContext(ctx);
+  vm.runInContext(read('chordGrammar.js'), ctx);
   vm.runInContext(read('lyricsView.js'), ctx);
   return ctx.window.LyricsView;
 }

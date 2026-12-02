@@ -38,7 +38,13 @@ const barSymbols = (score, from, to) =>
 function loadCsmpnParser() {
   const ctx = { window: {}, module: { exports: {} }, console };
   vm.createContext(ctx);
-  for (const f of ['utils.js', 'chordTheory.js', 'chordProcessing.js', 'csmpnParser.js']) {
+  for (const f of [
+    'chordGrammar.js',
+    'utils.js',
+    'chordTheory.js',
+    'chordProcessing.js',
+    'csmpnParser.js',
+  ]) {
     vm.runInContext(readFileSync(join(root, f), 'utf8'), ctx);
   }
   return {

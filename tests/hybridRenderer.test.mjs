@@ -28,6 +28,7 @@ function loadRenderer() {
     console,
   };
   vm.createContext(context);
+  vm.runInContext(read('chordGrammar.js'), context);
   vm.runInContext(read('utils.js'), context);
   vm.runInContext(read('chordProcessing.js'), context);
   vm.runInContext(read('csmpnParser.js'), context);

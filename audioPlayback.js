@@ -42,6 +42,10 @@
      * (11ths, 13ths, odd spellings), so nothing that used to sound goes quiet.
      */
     var ct = typeof window !== 'undefined' && window.ChordTheory;
+    if (ct && typeof ct.soundingIntervalsForSuffix === 'function') {
+      var heard = ct.soundingIntervalsForSuffix(qRaw);
+      if (heard) return heard;
+    }
     if (ct && typeof ct.intervalsForSuffix === 'function') {
       var known = ct.intervalsForSuffix(qRaw);
       if (known) return known;

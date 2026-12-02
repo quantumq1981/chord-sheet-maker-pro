@@ -34,7 +34,13 @@ function load() {
     fbSettings: { barsPerRow: 4, chordAlign: 'left', includeLyrics: true },
   };
   vm.createContext(ctx);
-  for (const f of ['utils.js', 'chordTheory.js', 'chordProcessing.js', 'csmpnParser.js']) {
+  for (const f of [
+    'chordGrammar.js',
+    'utils.js',
+    'chordTheory.js',
+    'chordProcessing.js',
+    'csmpnParser.js',
+  ]) {
     vm.runInContext(read(f), ctx);
   }
   const src = read('renderer.js');

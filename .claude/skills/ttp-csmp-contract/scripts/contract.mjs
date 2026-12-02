@@ -83,13 +83,16 @@ function loadCsmp(root) {
   };
   ctx.window.document = ctx.document;
   vm.createContext(ctx);
-  for (const f of ['utils.js', 'chordTheory.js', 'chordProcessing.js', 'csmpnParser.js', 'musicXmlCore.js', 'renderer.js', 'importPipeline.js', 'audioPlayback.js'])
+  for (const f of ['utils.js', 'chordGrammar.js', 'chordTheory.js', 'chordProcessing.js', 'csmpnParser.js', 'musicXmlCore.js', 'renderer.js', 'importPipeline.js', 'audioPlayback.js'])
     vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
   const pick = (name) => ctx[name] || ctx.window[name];
   const api = {
     parseCSMPN: pick('parseCSMPN'),
     parseHybrid: pick('parseHybridChartFromCSMPN'),
     AP: ctx.window.AudioPlayback,
+    G: ctx.ChordGrammar,
+    mxHarmony: pick('mxHarmony'),
+    isChordLikeToken: pick('isChordLikeToken'),
   };
   for (const [k, v] of Object.entries(api)) if (!v) throw new Error(`CSMP: ${k} not found after loading the scripts`);
   return api;
@@ -390,6 +393,45 @@ if (args.corpus) {
   }
 }
 
+// ---------- chord-name grammar: one grammar, both sides (docs/CHORD-GRAMMAR.md) ----------
+function grammarContract(E, C) {
+  const START = '/* >>> CHORD-NAME GRAMMAR v1 >>>', END = '/* <<< CHORD-NAME GRAMMAR v1 <<< */';
+  const block = (t) => { const a = t.indexOf(START), b = t.indexOf(END); return a < 0 || b < a ? null : t.slice(a, b + END.length); };
+  const rd = (root, f) => (fs.existsSync(path.join(root, f)) ? fs.readFileSync(path.join(root, f), 'utf8') : null);
+  const fails = [];
+  const fail = (check, name, producer, consumer, owner = 'both') => fails.push({ check, bar: name, producer, consumer, owner });
+  const tb = block(rd(args.ttp, 'engine.tsx') || ''), cb = block(rd(args.csmp, 'chordGrammar.js') || '');
+  if (!tb || tb !== cb) fail('grammar-identity', 'chordGrammar.js', 'engine.tsx block', cb ? 'different bytes' : 'missing', 'CSMP: run scripts/sync-chord-grammar.mjs');
+  for (const f of ['chord-grammar-cases.json', 'docs/CHORD-GRAMMAR.md'])
+    if (rd(args.ttp, f) == null || rd(args.ttp, f) !== rd(args.csmp, f)) fail('grammar-identity', f, 'TTP copy', 'CSMP copy differs or missing');
+  if (typeof E.parseChordName !== 'function' || !C.G) {
+    fail('grammar-identity', 'parseChordName', E.parseChordName ? 'exported' : 'not exported by engine.tsx', C.G ? 'loaded' : 'chordGrammar.js not loaded');
+    return { fails, names: 0, cases: 0 };
+  }
+  const cases = JSON.parse(rd(args.ttp, 'chord-grammar-cases.json') || '{"cases":[]}').cases;
+  const J = (x) => JSON.stringify(x);
+  for (const [n] of cases) if (J(E.parseChordName(n)) !== J(C.G.parse(n))) fail('grammar-read', n, J(E.parseChordName(n)).slice(0, 60), J(C.G.parse(n)).slice(0, 60));
+  // every name TTP's engine WRITES (QUALITIES × 12 roots, plain and over a bass) read by CSMP's readers
+  const NOTES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+  const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  let names = 0;
+  for (const q of E.QUALITIES) for (let r = 0; r < 12; r++) for (const bass of [null, NOTES[(r + 7) % 12], NOTES[(r + 2) % 12]]) {
+    const sym = NOTES[r] + q.suffix + (bass ? '/' + bass : ''), t = E.parseChordName(sym);
+    names++;
+    if (!C.isChordLikeToken(sym)) fail('grammar-detect', sym, 'chord', 'not a chord token', 'CSMP');
+    const m = [...C.AP.chordToMidi(sym)];
+    const heard = new Set(m.slice(1).map((x) => (((x - m[1]) % 12) + 12) % 12));
+    if (!m.length || m[0] % 12 !== (t.bassPc ?? t.rootPc) || m[1] % 12 !== t.rootPc || [...heard].some((x) => !t.intervals.includes(x)) || t.formula.required.some((x) => !heard.has(x)))
+      fail('grammar-play', sym, t.pcs.join(' '), m.map((x) => x % 12).join(' '), 'CSMP');
+    const x = C.mxHarmony(sym, 0);
+    const st = /<root-step>([A-G])<\/root-step>(?:<alter>(-?1)<\/alter>)?/.exec(x), bs = /<bass-step>([A-G])<\/bass-step>(?:<bass-alter>(-?1)<\/bass-alter>)?/.exec(x);
+    const rpc = st ? (PC[st[1]] + Number(st[2] || 0) + 12) % 12 : null, bpc = bs ? (PC[bs[1]] + Number(bs[2] || 0) + 12) % 12 : null;
+    if (rpc !== t.rootPc || bpc !== t.bassPc) fail('grammar-musicxml', sym, `root ${t.rootPc} bass ${t.bassPc}`, `root ${rpc} bass ${bpc}`, 'CSMP');
+  }
+  return { fails, names, cases: cases.length };
+}
+const grammar = grammarContract(E, C);
+
 // ---------- report ----------
 const out = [];
 let failures = 0;
@@ -429,6 +471,11 @@ if (corpus) {
     }
   }
 }
+out.push('', `### Chord-name grammar: ${grammar.cases} conformance cases read identically, ${grammar.names} TTP-written names through CSMP's readers`, '');
+if (grammar.fails.length) {
+  failures += grammar.fails.length;
+  table(grammar.fails);
+} else out.push('✅ same grammar block, cases and doc in both checkouts; every name TTP writes is detected, played (root, bass, only chord tones, every required tone) and exported to MusicXML (root, bass) by CSMP as the same chord.');
 out.push('', failures ? `**${failures} contract failure(s) in the canonical charts (beyond the known gaps).**` : '**Canonical charts: no failures beyond the known gaps.**');
 console.log(out.join('\n'));
 if (args.json) fs.writeFileSync(args.json, JSON.stringify({ results, corpus }, null, 2) + '\n');

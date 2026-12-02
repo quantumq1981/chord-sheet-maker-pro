@@ -203,6 +203,7 @@ export async function loadAudioCapture(repo, captureFile = null) {
   vm.createContext(ctx);
   const deps = [
     'utils.js',
+    'chordGrammar.js',
     'chordTheory.js',
     'chordProcessing.js',
     'csmpnParser.js',

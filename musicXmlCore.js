@@ -22,7 +22,50 @@ function mxEsc(s) {
 // Chord quality → MusicXML <kind>. Merged superset of the former hr*/csml*
 // versions (handles ø, m7b5, maj/ma/Δ, °7/dim7/o7, aug7/7#5, minor variants,
 // 6/6-9, dominant extensions, sus2/sus4).
+// The family chord-name grammar (chordGrammar.js) when the page has loaded it.
+function mxGrammar() {
+  return typeof globalThis !== 'undefined' && globalThis.ChordGrammar ? globalThis.ChordGrammar : null;
+}
+
+// Quality suffix → MusicXML <kind>, read from the chord's TONES (family grammar), so every
+// spelling of one chord gets one kind: CM7 / Cmaj7 / CΔ → major-seventh (case matters: Cm7 is
+// minor), Cm(maj7) → major-minor, Cm6 → minor-sixth, C7sus4 → dominant, C5 → power.
+function mxKindFromIntervals(iv) {
+  const has = (x) => iv.indexOf(x) >= 0;
+  const sev = has(11) ? 11 : has(10) ? 10 : null;
+  const third = has(4) ? 4 : has(3) ? 3 : null;
+  if (third === null) {
+    if (sev === 10) return 'dominant';
+    if (sev === 11) return 'major-seventh';
+    if (has(5)) return 'suspended-fourth';
+    if (has(2)) return 'suspended-second';
+    if (iv.length === 2 && has(7)) return 'power';
+    return 'major';
+  }
+  if (third === 3 && has(6) && !has(7)) {
+    if (has(9) && sev === null) return 'diminished-seventh';
+    if (sev === 10) return 'half-diminished';
+    return 'diminished';
+  }
+  if (third === 4 && has(8) && !has(7)) return sev === 10 ? 'augmented-seventh' : 'augmented';
+  if (third === 3) {
+    if (sev === 11) return 'major-minor';
+    if (sev === 10) return 'minor-seventh';
+    if (has(9)) return 'minor-sixth';
+    return 'minor';
+  }
+  if (sev === 11) return 'major-seventh';
+  if (sev === 10) return 'dominant';
+  if (has(9)) return 'major-sixth';
+  return 'major';
+}
+
 function mxChordKind(quality) {
+  const cg = mxGrammar();
+  if (cg) {
+    const f = cg.formula(cg.canonicalSuffix(quality || ''));
+    if (f) return mxKindFromIntervals(f.tones.map((t) => t.semi));
+  }
   if (!quality) return 'major';
   const q = quality.toLowerCase();
   if (q.startsWith('ø') || q === 'm7b5' || q === 'm7♭5') return 'half-diminished';
@@ -75,6 +118,19 @@ function mxKeyMode(keyStr) {
 
 // One <harmony> element for a single chord text at a division offset.
 function mxHarmony(text, offsetDivs) {
+  const cg = mxGrammar();
+  const g = cg ? cg.split(text) : null;
+  if (g && !g.noChord) {
+    const alterOf = (n) => (n.length > 1 ? (n[1] === 'b' ? -1 : 1) : 0);
+    const ra = alterOf(g.root);
+    const bassXml2 =
+      g.bassPc != null
+        ? `<bass><bass-step>${mxEsc(g.bass[0])}</bass-step>${alterOf(g.bass) ? `<bass-alter>${alterOf(g.bass)}</bass-alter>` : ''}</bass>`
+        : '';
+    const off2 = offsetDivs > 0 ? `<offset>${offsetDivs}</offset>` : '';
+    return `\n      <harmony>${off2}<root><root-step>${mxEsc(g.root[0])}</root-step>${ra ? `<alter>${ra}</alter>` : ''}</root><kind>${mxChordKind(g.written)}</kind>${bassXml2}</harmony>`;
+  }
+  if (cg) return '';
   const root = String(text || '').match(/^([A-G])(♭|♯|b|#)?/);
   if (!root) return '';
   const rootStep = root[1];

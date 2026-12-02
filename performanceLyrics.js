@@ -31,6 +31,19 @@
   // A chord token: optional bracket, root A–G, accidental, quality, extensions,
   // optional slash bass. Mirrors the family chord grammar (see lyricsView.js /
   // chordProcessing.js) so the same symbols read as chords everywhere.
+  // A chord token on a lyric page: one optional pair of parentheses around a name the
+  // family chord-name grammar reads in STRICT mode (A–G roots, no bare "o"), or N.C. —
+  // the same names Tab Translator Pro accepts. CHORD_TOKEN_RE is the page-without-grammar
+  // fallback only.
+  function grammarChordToken(tok) {
+    var cg = typeof globalThis !== 'undefined' ? globalThis.ChordGrammar : null;
+    if (!cg) return null;
+    var t = String(tok == null ? '' : tok).trim();
+    var inner = /^\((.*)\)$/.exec(t);
+    if (inner) t = inner[1];
+    var p = cg.parse(t, { strict: true });
+    return p.ok || (!!p.noChord && t !== '—');
+  }
   var CHORD_TOKEN_RE =
     /^\(?(?:N\.C\.|[A-G][#♯b♭]?(?:m|maj|min|Maj|M|dim|aug|sus|add|Δ|°|o|ø)?[0-9]*(?:[#♯b♭+\-][0-9]+)*(?:sus[0-9]*)?(?:add[0-9]+)?(?:\/[A-G][#♯b♭]?)?)\)?$/;
 
@@ -145,6 +158,8 @@
   // ── chord detection / stripping ────────────────────────────────────────────
 
   function isChordToken(tok) {
+    var g = grammarChordToken(tok);
+    if (g !== null) return g;
     return CHORD_TOKEN_RE.test(tok);
   }
 

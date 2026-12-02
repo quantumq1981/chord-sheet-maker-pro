@@ -1,6 +1,6 @@
 ---
 name: ttp-csmp-contract
-description: Cross-repo contract test between Tab-Translator-Pro's chart export (scoreToCSMPN) and Chord Sheet Maker Pro's parser and player — real producer code into real consumer code, across 4/4, 3/4, 6/8, 12/8 and 2/2 plus meter changes and sections, with an optional sweep over TTP's whole score corpus. Use before finishing any change to TTP's CSMPN/{hybrid} export, tempo/meter/key/tuning/capo headers or chord-symbol spelling, or to CSMP's parseCSMPN, parseBarStructures, parseHybridChartFromCSMPN, AudioPlayback.buildSchedule or voiceChord.
+description: Cross-repo contract test between Tab-Translator-Pro's chart export (scoreToCSMPN) and Chord Sheet Maker Pro's parser and player — real producer code into real consumer code, across 4/4, 3/4, 6/8, 12/8 and 2/2 plus meter changes and sections, with an optional sweep over TTP's whole score corpus. Use before finishing any change to TTP's CSMPN/{hybrid} export, tempo/meter/key/tuning/capo headers, chord-symbol spelling or the chord-name grammar block, or to CSMP's chordGrammar.js, parseCSMPN, parseBarStructures, parseHybridChartFromCSMPN, AudioPlayback.buildSchedule or voiceChord.
 ---
 
 # TTP → CSMP contract test
@@ -58,6 +58,14 @@ what TTP's parser makes, not a hand-built object): `meter-4-4` (syncopation, spl
 triplet, an N.C. bar), `meter-3-4`, `meter-6-8`, `meter-12-8`, `meter-2-2`, `meter-change`, `sections`.
 `--corpus` runs every score file in the TTP root (first 4 pitched parts each; a melodic part is
 simplified to one chord per bar first, as the app does) and summarises failures by check — report-only.
+
+7. **Chord-name grammar** (docs/CHORD-GRAMMAR.md, once per run) — the grammar block in TTP's
+   `engine.tsx` and CSMP's `chordGrammar.js` are the same bytes, and `chord-grammar-cases.json` and
+   `docs/CHORD-GRAMMAR.md` are identical in both checkouts; both sides read every conformance case
+   to the same result; every name TTP's engine writes (QUALITIES × 12 roots, plain and over two
+   basses — 864 names) is detected by `isChordLikeToken`, played by `chordToMidi` (root, bass, only
+   chord tones, every required tone) and exported by `mxHarmony` (root, bass) as the same chord.
+   Negative control: TTP from before the grammar (`git archive 5f7e623`) fails 4 identity checks.
 
 ## Known gaps (registered in `contract.mjs`, each with the checks it may fail)
 

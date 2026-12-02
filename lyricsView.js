@@ -29,6 +29,19 @@
   var CSMPN_META_RE =
     /^(Title|Composer|Artist|Style|Time|Tempo|Key|Capo|Album|Year|CCLI)\s*:/i;
   // Chord line heuristic: tokens that look like chord symbols
+  // A chord token on a lyric page: one optional pair of parentheses around a name the
+  // family chord-name grammar reads in STRICT mode (A–G roots, no bare "o"), or N.C. —
+  // the same names Tab Translator Pro accepts. CHORD_TOKEN_RE is the page-without-grammar
+  // fallback only.
+  function grammarChordToken(tok) {
+    var cg = typeof globalThis !== 'undefined' ? globalThis.ChordGrammar : null;
+    if (!cg) return null;
+    var t = String(tok == null ? '' : tok).trim();
+    var inner = /^\((.*)\)$/.exec(t);
+    if (inner) t = inner[1];
+    var p = cg.parse(t, { strict: true });
+    return p.ok || (!!p.noChord && t !== '—');
+  }
   var CHORD_TOKEN_RE =
     /^\(?[A-G][#♯b♭]?(?:m|maj|min|dim|aug|sus|add|Δ|°|ø)?[0-9]*(?:[#♯b♭][0-9]+)*(?:\/[A-G][#♯b♭]?)?\)?$/;
   var UG_SECTION_RE = /^\[([^\]]+)\]$/;
@@ -225,7 +238,10 @@
     var toks = line.trim().split(/\s+/).filter(Boolean);
     if (toks.length === 0) return false;
     var hits = 0;
-    for (var i = 0; i < toks.length; i++) if (CHORD_TOKEN_RE.test(toks[i])) hits++;
+    for (var i = 0; i < toks.length; i++) {
+      var g = grammarChordToken(toks[i]);
+      if (g === null ? CHORD_TOKEN_RE.test(toks[i]) : g) hits++;
+    }
     return hits / toks.length >= 0.7;
   }
 

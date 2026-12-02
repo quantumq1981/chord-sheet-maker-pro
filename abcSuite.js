@@ -240,6 +240,11 @@
 
   // Resolve a chord-quality suffix to interval list using the shared chord DB.
   function lookupIntervals(suffix, patterns) {
+    // The family chord-name grammar (via chordTheory) when the page has it.
+    var ct = typeof globalThis !== 'undefined' && globalThis.ChordTheory;
+    if (ct && typeof ct.soundingIntervalsForSuffix === 'function' && globalThis.ChordGrammar) {
+      return ct.soundingIntervalsForSuffix(suffix);
+    }
     var s = String(suffix || '')
       .replace(/[△Δ]/g, 'maj7')
       .replace(/[°º]/g, 'dim')
@@ -281,6 +286,13 @@
       .replace(/♯/g, '#')
       .trim();
     if (!t || /^(N\.?C\.?|%+)$/i.test(t)) return null;
+    var cg = typeof globalThis !== 'undefined' && globalThis.ChordGrammar;
+    if (cg) {
+      // root / suffix / bass exactly as the family grammar reads them (a = Am, 6/9 is no bass)
+      var g = cg.split(t);
+      if (!g || g.noChord) return null;
+      t = g.root + g.written + (g.bass ? '/' + g.bass : '');
+    }
     var upper = t;
     var bassName = null;
     var slash = t.lastIndexOf('/');

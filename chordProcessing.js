@@ -222,6 +222,24 @@ function transposeChordSimple(ch, semis, pref){
   const prefix = ['$', 'o', 'O'].includes(s[0]) ? s[0] : '';
   const body = prefix ? s.slice(1) : s;
 
+  // Root and slash bass found by the family chord-name grammar (6/9 is not a bass; a
+  // lowercase root is a minor chord and stays lowercase); the suffix is kept as written.
+  const cg = typeof globalThis !== 'undefined' ? globalThis.ChordGrammar : null;
+  if (cg){
+    const g = cg.split(body);
+    if (!g || g.noChord) return s;
+    const lower = /^[a-g]/.test(body);
+    let rest = body.slice(/^[A-Ga-g][#b♯♭]/.test(body) ? 2 : 1);
+    let trBass = '';
+    if (g.bass){
+      rest = rest.replace(/\/[A-Ga-g][#b♯♭]?$/, '');
+      trBass = transposeNote(g.bass, semis, pref);
+    }
+    let trRoot = transposeNote(g.root, semis, pref);
+    if (lower) trRoot = trRoot[0].toLowerCase() + trRoot.slice(1);
+    return `${prefix}${trRoot}${rest}${trBass ? '/' + trBass : ''}`;
+  }
+
   const m = body.match(/^([A-G])([b#]?)(.*?)(?:\/([A-G])([b#]?))?$/);
   if (!m) return s;
 
@@ -550,7 +568,22 @@ function parseChordToken(token){
     return result;
   }
 
-  const match = normalized.match(/^([A-G])([b#]?)(.*?)(?:\/([A-G])([b#]?))?$/);
+  // Root / quality / slash bass exactly as the family chord-name grammar splits them
+  // (chordGrammar.js — the same block Tab Translator Pro reads with): only a trailing
+  // "/" + note letter is a bass, so 6/9 · 7/9 · sus2/4 stay in the quality.
+  const cg = typeof globalThis !== 'undefined' ? globalThis.ChordGrammar : null;
+  const g = cg ? cg.split(normalized) : null;
+  let match = null;
+  if (cg){
+    if (g && !g.noChord){
+      const acc = g.root.slice(1);
+      const bassAcc = g.bass ? g.bass.slice(1) : '';
+      // (the root was upper-cased above, so the lowercase-minor rule is applied below, once)
+      match = [normalized, g.root[0], acc, g.written, g.bass ? g.bass[0] : undefined, bassAcc];
+    }
+  } else {
+    match = normalized.match(/^([A-G])([b#]?)(.*?)(?:\/([A-G])([b#]?))?$/);
+  }
   if (!match){ _chordParseCache.set(cacheKey, null); return null; }
   const root = match[1] + (match[2] || '');
   let quality = match[3] || '';

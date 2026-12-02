@@ -54,7 +54,7 @@ function loadBridge(engineModule = engine) {
   vm.createContext(ctx);
   // The bridge reads window.ChordTheory for harmony recovery — the same oracle
   // the app's own importers use, so recovery is tested through the real thing.
-  for (const f of ['utils.js', 'chordTheory.js']) {
+  for (const f of ['chordGrammar.js', 'utils.js', 'chordTheory.js']) {
     vm.runInContext(readFileSync(join(root, f), 'utf8'), ctx);
   }
   vm.runInContext(stubbedBridgeSource(), ctx);
