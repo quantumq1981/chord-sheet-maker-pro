@@ -1,6 +1,6 @@
 // TTP → CSMP contract test: real producer code into real consumer code, no fixtures in between.
 //
-//   node contract.mjs --ttp <Tab-Translator-Pro root> [--csmp <CSMP root>] [--corpus] [--json <file>]
+//   node contract.mjs --ttp <Tab-Translator-Pro root> [--csmp <CSMP root>] [--csm <chord-sheet-maker root>] [--corpus] [--json <file>]
 //
 // Producer: TTP's own parseMusicXML (canonical charts generated as MusicXML here) or
 // parseGuitarProOrXML (--corpus: every score file in the TTP root), then TTP's scoreToCSMPN.
@@ -29,7 +29,9 @@ function parseArgs(argv) {
       i++;
     }
   }
-  if (!out.ttp) throw new Error('usage: node contract.mjs --ttp <TTP root> [--csmp <root>] [--corpus] [--json <file>]');
+  if (!out.ttp) throw new Error('usage: node contract.mjs --ttp <TTP root> [--csmp <root>] [--csm <chord-sheet-maker root>] [--corpus] [--json <file>]');
+  if (out.csm && !fs.existsSync(path.join(out.csm, 'src/chordGrammar/chordGrammar.js')))
+    throw new Error(`chord-sheet-maker checkout not found at ${out.csm} (no src/chordGrammar/chordGrammar.js)`);
   for (const [name, root, probe] of [
     ['TTP', out.ttp, 'engine.tsx'],
     ['CSMP', out.csmp, 'audioPlayback.js'],
@@ -404,6 +406,13 @@ function grammarContract(E, C) {
   if (!tb || tb !== cb) fail('grammar-identity', 'chordGrammar.js', 'engine.tsx block', cb ? 'different bytes' : 'missing', 'CSMP: run scripts/sync-chord-grammar.mjs');
   for (const f of ['chord-grammar-cases.json', 'docs/CHORD-GRAMMAR.md'])
     if (rd(args.ttp, f) == null || rd(args.ttp, f) !== rd(args.csmp, f)) fail('grammar-identity', f, 'TTP copy', 'CSMP copy differs or missing');
+  if (args.csm) {
+    // chord-sheet-maker (the third copy): same block, cases and doc as TTP
+    const mb = block(rd(args.csm, 'src/chordGrammar/chordGrammar.js') || '');
+    if (!tb || tb !== mb) fail('grammar-identity', 'src/chordGrammar/chordGrammar.js', 'engine.tsx block', mb ? 'different bytes' : 'missing', 'CSM: run scripts/sync-chord-grammar.mjs');
+    for (const f of ['chord-grammar-cases.json', 'docs/CHORD-GRAMMAR.md'])
+      if (rd(args.ttp, f) == null || rd(args.ttp, f) !== rd(args.csm, f)) fail('grammar-identity', f, 'TTP copy', 'CSM copy differs or missing', 'CSM');
+  }
   if (typeof E.parseChordName !== 'function' || !C.G) {
     fail('grammar-identity', 'parseChordName', E.parseChordName ? 'exported' : 'not exported by engine.tsx', C.G ? 'loaded' : 'chordGrammar.js not loaded');
     return { fails, names: 0, cases: 0 };
@@ -475,7 +484,7 @@ out.push('', `### Chord-name grammar: ${grammar.cases} conformance cases read id
 if (grammar.fails.length) {
   failures += grammar.fails.length;
   table(grammar.fails);
-} else out.push('✅ same grammar block, cases and doc in both checkouts; every name TTP writes is detected, played (root, bass, only chord tones, every required tone) and exported to MusicXML (root, bass) by CSMP as the same chord.');
+} else out.push(`✅ same grammar block, cases and doc in ${args.csm ? 'all three checkouts (TTP, CSMP, CSM)' : 'both checkouts'}; every name TTP writes is detected, played (root, bass, only chord tones, every required tone) and exported to MusicXML (root, bass) by CSMP as the same chord.`);
 out.push('', failures ? `**${failures} contract failure(s) in the canonical charts (beyond the known gaps).**` : '**Canonical charts: no failures beyond the known gaps.**');
 console.log(out.join('\n'));
 if (args.json) fs.writeFileSync(args.json, JSON.stringify({ results, corpus }, null, 2) + '\n');
