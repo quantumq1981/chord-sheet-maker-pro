@@ -17,7 +17,7 @@ node .claude/skills/ttp-csmp-contract/scripts/contract.mjs --ttp /home/user/Tab-
 node .claude/skills/ttp-csmp-contract/scripts/contract.mjs --ttp /home/user/Tab-Translator-Pro --corpus   # ~30 s
 ```
 
-Options: `--csmp <root>` (default: this checkout), `--json <file>` (full results incl. each CSMPN text).
+Options: `--csmp <root>` (default: this checkout), `--csm <chord-sheet-maker root>` (adds the third grammar copy to check 7), `--json <file>` (full results incl. each CSMPN text).
 Exit code 1 if a canonical chart fails a check that is not a registered known gap. Both checkouts must
 exist — it stops rather than fall back to cached data. `@xmldom/xmldom` (a test-only dependency) is
 taken from `Tab-Translator-Pro/tests` or the CSMP root.
@@ -61,7 +61,8 @@ simplified to one chord per bar first, as the app does) and summarises failures 
 
 7. **Chord-name grammar** (docs/CHORD-GRAMMAR.md, once per run) — the grammar block in TTP's
    `engine.tsx` and CSMP's `chordGrammar.js` are the same bytes, and `chord-grammar-cases.json` and
-   `docs/CHORD-GRAMMAR.md` are identical in both checkouts; both sides read every conformance case
+   `docs/CHORD-GRAMMAR.md` are identical in both checkouts (with `--csm`, chord-sheet-maker's
+   `src/chordGrammar/chordGrammar.js`, cases and doc too); both sides read every conformance case
    to the same result; every name TTP's engine writes (QUALITIES × 12 roots, plain and over two
    basses — 864 names) is detected by `isChordLikeToken`, played by `chordToMidi` (root, bass, only
    chord tones, every required tone) and exported by `mxHarmony` (root, bass) as the same chord.

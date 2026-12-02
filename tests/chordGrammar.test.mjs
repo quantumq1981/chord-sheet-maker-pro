@@ -6,7 +6,9 @@
  *  3. every chord-name reader on the real page (same script order as index.html) agrees with
  *     the grammar: split, ▶ Play, ABC, MusicXML <harmony>, chart display, transpose, import and
  *     lyric-page chord detection — and every name this app WRITES reads back as its own chord;
- *  4. index.html / the service worker / CI ship chordGrammar.js before its readers.
+ *  4. index.html / the service worker / CI ship chordGrammar.js before its readers;
+ *  5. sibling Tab-Translator-Pro / chord-sheet-maker checkouts (if present) hold the same block,
+ *     cases and doc.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -85,15 +87,28 @@ test('chordGrammar.js is the pinned family block, wrapped', () => {
 });
 
 test('the sibling Tab-Translator-Pro checkout (if present) holds the same block, cases and doc', (t) => {
-  const ttp = new URL('../Tab-Translator-Pro/', root);
-  if (!fs.existsSync(new URL('engine.tsx', ttp)))
-    return t.skip('no sibling checkout — the contract skill checks this');
+  const ttp = ['../Tab-Translator-Pro/', '../tab-translator-pro/']
+    .map((p) => new URL(p, root))
+    .find((u) => fs.existsSync(new URL('engine.tsx', u)));
+  if (!ttp) return t.skip('no sibling checkout — the contract skill checks this');
   assert.equal(
     extractBlock(fs.readFileSync(new URL('engine.tsx', ttp), 'utf8')),
     extractBlock(read('chordGrammar.js'))
   );
   assert.equal(fs.readFileSync(new URL('chord-grammar-cases.json', ttp), 'utf8'), casesText);
   assert.equal(fs.readFileSync(new URL('docs/CHORD-GRAMMAR.md', ttp), 'utf8'), doc);
+});
+
+test('the sibling chord-sheet-maker checkout (if present) holds the same block, cases and doc', (t) => {
+  const csm = new URL('../chord-sheet-maker/', root);
+  if (!fs.existsSync(new URL('src/chordGrammar/chordGrammar.js', csm)))
+    return t.skip('no sibling checkout — the contract skill checks this with --csm');
+  assert.equal(
+    extractBlock(fs.readFileSync(new URL('src/chordGrammar/chordGrammar.js', csm), 'utf8')),
+    extractBlock(read('chordGrammar.js'))
+  );
+  assert.equal(fs.readFileSync(new URL('chord-grammar-cases.json', csm), 'utf8'), casesText);
+  assert.equal(fs.readFileSync(new URL('docs/CHORD-GRAMMAR.md', csm), 'utf8'), doc);
 });
 
 test('the grammar reads every conformance case as written', () => {
