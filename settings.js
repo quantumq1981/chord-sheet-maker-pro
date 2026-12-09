@@ -7,23 +7,23 @@
    Fake Book Settings State
 ========================================================= */
 const fbSettings = {
-  fontSize: 'M',       // M, S, XS
-  barsPerRow: 4,       // 2-8
-  lineSpacing: 8,      // 0, 2, 4, 8, 12, 16
+  fontSize: 'M', // M, S, XS
+  barsPerRow: 4, // 2-8
+  lineSpacing: 8, // 0, 2, 4, 8, 12, 16
   barLines: 'visible', // visible, hidden
-  chordAlign: 'left',  // left, center
+  chordAlign: 'left', // left, center
   chordFontPack: 'default', // default, pori, norfolk, norfolksans
-  maj7Style: 'ma',     // ma, maj, triangle
-  minorStyle: 'm',     // m, min, minus
-  dimStyle: 'degree',  // degree (°), dim
+  maj7Style: 'ma', // ma, maj, triangle
+  minorStyle: 'm', // m, min, minus
+  dimStyle: 'degree', // degree (°), dim
   halfDimStyle: 'slashed', // slashed (ø), m7b5
-  footer: 'visible',   // visible, hidden
+  footer: 'visible', // visible, hidden
   pageOrientation: 'portrait', // portrait, landscape
-  bgColor: '#ffffff',  // sheet background
-  fgColor: '#111111',  // font/foreground color
+  bgColor: '#ffffff', // sheet background
+  fgColor: '#111111', // font/foreground color
   chordColor: '#20201c', // chord color (family ink default)
   headlineFont: 'patrickhand', // font for song title
-  bodyFont: 'helvetica',       // font for body/chords/section headers
+  bodyFont: 'helvetica', // font for body/chords/section headers
   // Whether to render lyrics lines (prefixed with ';') in the chart.
   // Defaults to FALSE so a freshly imported chart lands as a PURE FAKE BOOK chart —
   // chord symbols over bars, which is what the first pass is for. This only affects
@@ -43,7 +43,12 @@ const fbSettings = {
   // Print: 'off' prints at the chosen size; 'onepage' steps font size and line
   // spacing down until the chart fits one page (realBook.js printWithAutoFit).
   printFit: 'off',
+  // Print size: type size on paper only (the screen is unchanged). 'normal' =
+  // as on screen, 'large' = x1.3, 'stage' = x1.6 (readable from a music stand;
+  // rows never split, so the chart runs over more pages). Ignored by Fit on one page.
+  printSize: 'normal',
 };
+const PRINT_SCALE_MAP = { normal: 1, large: 1.3, stage: 1.6 };
 
 const FONT_SCALE_MAP = { M: 1, S: 0.85, XS: 0.72 };
 
@@ -108,24 +113,26 @@ const CHORD_FONT_PACK_MAP = {
   },
 };
 
-function getChordFontPackConfig(pack){
+function getChordFontPackConfig(pack) {
   return CHORD_FONT_PACK_MAP[pack] || CHORD_FONT_PACK_MAP.default;
 }
 
 /* Performance: persist settings to localStorage so users don't reconfigure each visit */
-function saveFBSettings(){
-  try { localStorage.setItem('csmpn_settings', JSON.stringify(fbSettings)); } catch(_){}
+function saveFBSettings() {
+  try {
+    localStorage.setItem('csmpn_settings', JSON.stringify(fbSettings));
+  } catch (_) {}
 }
-function loadFBSettings(){
+function loadFBSettings() {
   try {
     const saved = localStorage.getItem('csmpn_settings');
-    if (saved){
+    if (saved) {
       const parsed = JSON.parse(saved);
-      for (const k of Object.keys(fbSettings)){
+      for (const k of Object.keys(fbSettings)) {
         if (parsed[k] !== undefined) fbSettings[k] = parsed[k];
       }
     }
-  } catch(_){}
+  } catch (_) {}
   // Always sync, not only when something was saved: on a first visit the controls
   // must still show the defaults above (Lyrics Lines used to read "Include" while
   // the setting was false).
@@ -133,9 +140,12 @@ function loadFBSettings(){
 }
 
 /* Push every fbSettings value into its Fake Book Settings control. */
-function syncSettingsUI(){
+function syncSettingsUI() {
   if (typeof document === 'undefined') return;
-  const setEl = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+  const setEl = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val;
+  };
   setEl('setFontSize', fbSettings.fontSize);
   setEl('setBarsPerRow', String(fbSettings.barsPerRow));
   setEl('setLineSpacing', String(fbSettings.lineSpacing));
@@ -160,11 +170,12 @@ function syncSettingsUI(){
   setEl('setStrumPattern', fbSettings.strumPattern || '');
   setEl('setChartStyle', fbSettings.chartStyle || 'standard');
   setEl('setPrintFit', fbSettings.printFit || 'off');
+  setEl('setPrintSize', fbSettings.printSize || 'normal');
   if (typeof _syncStrumPatternVis === 'function') _syncStrumPatternVis();
 }
 
 /* One tap to the Real Book (iGigBook) look — values in realBook.js REAL_BOOK_PRESET. */
-function applyRealBookPreset(){
+function applyRealBookPreset() {
   if (!window.RealBook) return false;
   Object.assign(fbSettings, window.RealBook.applyPreset(fbSettings));
   syncSettingsUI();
@@ -174,18 +185,19 @@ function applyRealBookPreset(){
 
 // A sheet colour left at its default follows the Desk / Stage theme (theme.js);
 // a colour picked in Chart settings is kept as picked.
-function themedSheetColor(kind, value, fallback){
+function themedSheetColor(kind, value, fallback) {
   const T = typeof window !== 'undefined' ? window.Theme : null;
-  return T && typeof T.sheetColor === 'function' ? T.sheetColor(kind, value) : (value || fallback);
+  return T && typeof T.sheetColor === 'function' ? T.sheetColor(kind, value) : value || fallback;
 }
 
-function applyFBSettings(){
+function applyFBSettings() {
   const root = document.documentElement;
   root.style.setProperty('--fb-font-scale', FONT_SCALE_MAP[fbSettings.fontSize] || 1);
   // Same value, for rules that scale it (Real Book on a phone): a property cannot
   // be defined in terms of itself.
   root.style.setProperty('--fb-font-scale-base', FONT_SCALE_MAP[fbSettings.fontSize] || 1);
   root.style.setProperty('--fb-line-spacing', fbSettings.lineSpacing + 'px');
+  root.style.setProperty('--fb-print-scale', PRINT_SCALE_MAP[fbSettings.printSize] || 1);
   root.style.setProperty('--fb-bars-per-row', fbSettings.barsPerRow);
   // A picked chord colour goes in --fb-chord-custom; left at the default, the
   // chord colour comes from --chord-ink (the theme). The two are combined on
@@ -199,7 +211,10 @@ function applyFBSettings(){
   const isAscPack = ['pori', 'norfolk', 'norfolksans'].includes(fbSettings.chordFontPack);
   // Apply font families via CSS custom properties
   const bodyFontStr = BODY_FONT_MAP[fbSettings.bodyFont] || BODY_FONT_MAP.helvetica;
-  root.style.setProperty('--fb-headline-font', HEADLINE_FONT_MAP[fbSettings.headlineFont] || HEADLINE_FONT_MAP.patrickhand);
+  root.style.setProperty(
+    '--fb-headline-font',
+    HEADLINE_FONT_MAP[fbSettings.headlineFont] || HEADLINE_FONT_MAP.patrickhand
+  );
   root.style.setProperty('--fb-body-font', bodyFontStr);
   // For licensed ASC/ASL packs: use the pack's chord font.
   // For the default (free) pack: wire --fb-chord-font to the Body/Chord Font selector
@@ -208,13 +223,13 @@ function applyFBSettings(){
   // the chord font is the user-selected body font (the non-ASC default path).
   root.style.setProperty(
     '--fb-chord-font',
-    (isAscPack ? chordPack.fakeBookChordFont : bodyFontStr) + ', ' + _CHORD_GLYPH,
+    (isAscPack ? chordPack.fakeBookChordFont : bodyFontStr) + ', ' + _CHORD_GLYPH
   );
   window.__SN_NOTATION_FONT_FAMILY = chordPack.notationFont;
   root.style.setProperty('--fb-chord-features', isAscPack ? '"ss01" 1' : 'normal');
   // Apply custom colors to the sheet
   const sheetEl = document.querySelector('.sheet');
-  if (sheetEl){
+  if (sheetEl) {
     sheetEl.style.background = themedSheetColor('bg', fbSettings.bgColor, '#ffffff');
     sheetEl.style.color = themedSheetColor('fg', fbSettings.fgColor, '#111111');
     sheetEl.classList.toggle('realbook', fbSettings.chartStyle === 'realbook');
@@ -226,7 +241,7 @@ function applyFBSettings(){
   // it past the printable area. Only the fake-book HTML mode needs the browser
   // page margin.
   const orientStyle = document.getElementById('dynamicPageStyle');
-  if (orientStyle){
+  if (orientStyle) {
     const pageMargin = fbSettings.hybridRhythmMode ? '0' : '0.5in';
     orientStyle.textContent = `@media print { @page { size: letter ${fbSettings.pageOrientation || 'portrait'}; margin: ${pageMargin}; } }`;
   }
@@ -236,17 +251,22 @@ function applyFBSettings(){
   updatePreview();
 }
 
-function setStatus(msg, type='info'){
+function setStatus(msg, type = 'info') {
   // Back-compat: older call sites passed boolean (true=error)
   if (type === true) type = 'error';
   if (type === false) type = 'info';
 
-  try{
+  try {
     window.__csmpnLog = window.__csmpnLog || [];
-    window.__csmpnLog.push({ t: new Date().toISOString(), type, msg: String(msg), ua: navigator.userAgent });
+    window.__csmpnLog.push({
+      t: new Date().toISOString(),
+      type,
+      msg: String(msg),
+      ua: navigator.userAgent,
+    });
     // Keep last ~500 entries
     if (window.__csmpnLog.length > 500) window.__csmpnLog = window.__csmpnLog.slice(-500);
-  }catch(e){}
+  } catch (e) {}
 
   statusEl.textContent = msg;
   statusEl.classList.remove('err', 'warn');
@@ -264,10 +284,10 @@ function setStatus(msg, type='info'){
  * @param {string} csmpn The chord sheet in CSMPN format.
  * @returns {string} Filtered CSMPN based on fbSettings.includeLyrics.
  */
-function filterLyricsLines(csmpn){
+function filterLyricsLines(csmpn) {
   // Only filter if includeLyrics is explicitly set to false
   if (fbSettings.includeLyrics !== false) return csmpn;
   const lines = String(csmpn || '').split(/\r?\n/);
   // Keep lines that do not begin with ';' after trimming whitespace
-  return lines.filter(l => !l.trim().startsWith(';')).join('\n');
+  return lines.filter((l) => !l.trim().startsWith(';')).join('\n');
 }
