@@ -1264,8 +1264,13 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
     .sheetHeader{ break-after:avoid; }
     /* Prevent orphaned section labels — section header always stays with its first row of bars */
     .sectionBlock{ break-after:avoid; }
-    /* Keep each row of bars intact — no mid-row page splits */
-    .barlineRow{ break-inside:avoid; }
+    /* Keep each row of bars intact — no mid-row page splits. WebKit (iOS
+       Safari) does not honour break-inside:avoid on a grid box, so the row is
+       made inline-level: a line box is never split across pages. */
+    .barlineRow{ break-inside:avoid; page-break-inside:avoid; display:inline-grid !important; width:100%; vertical-align:top; }
+    .sectionBlock{ break-inside:avoid; page-break-inside:avoid; }
+    /* Print size (Chart settings / Share): bigger type on paper only. */
+    body:not(.printFitting) .sheet{ --fb-font-scale:calc(var(--fb-font-scale-base, 1) * var(--fb-print-scale, 1)); }
   }
 
   /* ===== Import Diagnostics Panel ===== */
@@ -3022,6 +3027,14 @@ Tempo: 130
         </select>
       </div>
       <div class="field">
+        <label>Print Size</label>
+        <select id="setPrintSize" title="Type size on paper only. Large and Stage make chords bigger for reading on a music stand; the chart runs over more pages and no row is split between pages.">
+          <option value="normal" selected>Normal (as on screen)</option>
+          <option value="large">Large (×1.3)</option>
+          <option value="stage">Stage (×1.6)</option>
+        </select>
+      </div>
+      <div class="field">
         <label>Font Size</label>
         <select id="setFontSize">
           <option value="M" selected>Medium (default)</option>
@@ -3246,6 +3259,7 @@ Tempo: 130
     </div>
     <button class="shareRow shareMain" data-share="btnPrint"><span class="shareRowName">Print or save as PDF</span><span class="shareRowHint">On iPhone and iPad, tap the share button in the print options to save the PDF.</span></button>
     <label class="shareFit"><input type="checkbox" id="shareFitPage"> Fit on one page</label>
+    <label class="shareFit">Print size <select id="sharePrintSize"><option value="normal">Normal</option><option value="large">Large</option><option value="stage">Stage</option></select></label>
     <section class="shareGroup" aria-labelledby="shareQuick">
       <h3 id="shareQuick">Quick</h3>
         <button class="shareRow" data-share="btnDownloadPdf"><span class="shareRowName">PDF file</span><span class="shareRowHint">Download the chart as a PDF.</span></button>
@@ -4738,6 +4752,10 @@ document.getElementById('setChartStyle').addEventListener('change', (e) => {
 document.getElementById('setPrintFit').addEventListener('change', (e) => {
   fbSettings.printFit = e.target.value; saveFBSettings();
 });
+document.getElementById('setPrintSize').addEventListener('change', (e) => {
+  fbSettings.printSize = e.target.value; applyFBSettings(); saveFBSettings();
+  const s2 = document.getElementById('sharePrintSize'); if (s2) s2.value = fbSettings.printSize;
+});
 document.getElementById('btnRealBookPreset').addEventListener('click', () => {
   if (applyRealBookPreset()){
     setStatus('Real Book preset applied. Use "→ Real Book layout" to also fold repeats and lay the source out 4 bars per line.');
@@ -5649,6 +5667,12 @@ function doTranspose(delta){
 function printChart(){
   setStatus('Opening print dialog...');
   if (window.RealBook && fbSettings.printFit === 'onepage'){
+    // Fit on one page sizes the chart itself: Print size is not applied on top.
+    document.body.classList.add('printFitting');
+    window.addEventListener('afterprint', function done(){
+      document.body.classList.remove('printFitting');
+      window.removeEventListener('afterprint', done);
+    });
     window.RealBook.printWithAutoFit({
       sheet: previewEl,
       settings: fbSettings,
@@ -5734,9 +5758,11 @@ document.getElementById('btnPerfLyrics').addEventListener('click', () => {
   const sheet = document.getElementById('shareSheet');
   const openBtn = document.getElementById('btnShare');
   const fit = document.getElementById('shareFitPage');
+  const size = document.getElementById('sharePrintSize');
   if (!sheet || !openBtn) return;
   function openSheet(){
     if (fit) fit.checked = fbSettings.printFit === 'onepage';
+    if (size) size.value = fbSettings.printSize || 'normal';
     if (typeof sheet.showModal === 'function') { if (!sheet.open) sheet.showModal(); }
     else sheet.setAttribute('open', '');
   }
@@ -5755,6 +5781,12 @@ document.getElementById('btnPerfLyrics').addEventListener('click', () => {
     saveFBSettings();
     const sel = document.getElementById('setPrintFit');
     if (sel) sel.value = fbSettings.printFit;
+  });
+  if (size) size.addEventListener('change', function(){
+    fbSettings.printSize = size.value;
+    applyFBSettings(); saveFBSettings();
+    const sel = document.getElementById('setPrintSize');
+    if (sel) sel.value = fbSettings.printSize;
   });
   sheet.querySelectorAll('[data-share]').forEach(function(row){
     row.addEventListener('click', function(){

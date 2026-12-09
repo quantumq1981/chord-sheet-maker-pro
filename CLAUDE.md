@@ -2911,3 +2911,16 @@ detector; MusicXML export wrote `CM7` as minor-seventh).
   run all three suites and the contract skill with `--csm`.
 - Not routed: CSMP's TypeScript React track (`src/`: `chordNormalizer.ts`, `musicXmlExporter.ts`) — test-only/secondary;
   `recognitionEngine.mjs` (vendored older engine) until the next re-vendor; prose detectors keep their own line-level rules.
+
+## Print size — stage-readable printing (2026-12-09)
+
+Report (iPhone, a Tab Translator Pro handoff of *Lido Shuffle*): printed type too small, a row cut at the bottom of page 1,
+and Fit on one page only makes it smaller. Reference: a chordsheet.com A4 chart (big chords, several pages).
+- `fbSettings.printSize` 'normal' | 'large' | 'stage' → `--fb-print-scale` 1 / 1.3 / 1.6 (`PRINT_SCALE_MAP`, settings.js).
+  Paper only: `@media print` sets `.sheet{ --fb-font-scale: base × print-scale }`; the screen is unchanged.
+  Pickers: Chart settings "Print Size" and the Share sheet (kept in step). Not applied while Fit on one page runs
+  (`body.printFitting`, removed on `afterprint`).
+- Rows split across pages: WebKit ignores `break-inside:avoid` on a grid box, so in print `.barlineRow` is
+  `display:inline-grid; width:100%` (a line box is never split). Section labels also avoid breaking.
+- Checked in Chromium print-to-PDF (Letter): 24 rows, normal 2 pages, stage 3 pages, no split rows.
+  Guard: `tests/printSize.test.mjs`. **Device check remaining:** iOS Safari print / save as PDF.
