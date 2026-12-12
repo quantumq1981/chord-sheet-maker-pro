@@ -18,7 +18,7 @@ The family is **recognize → write → finish** (was "normalize" until 2026-12-
 
 **Shared rails:**
 - **CSMPN** (Chord Sheet Maker Pro Notation) is the canonical interchange text; ChordPro / MusicXML / CSML ride alongside.
-- **Same-origin localStorage handoff** — forward `csm:handoff:v1` (→ Pro, `?import=handoff`) and reverse `ttp:decode:v1` (→ Tab Translator, `?import=decode`, optional `intent: "link"` = open the score ready to link a recording). Versioned; any same-origin sender interoperable. Canonical spec: `chord-sheet-maker/docs/HANDOFF-CONTRACT.md` (up to date as of 2026-10-26: `parts[]`, `Tempo Map:`, `csm:lyrics:v1`).
+- **Same-origin localStorage handoff** — forward `csm:handoff:v1` (→ Pro, `?import=handoff`), reverse `ttp:decode:v1` (→ Tab Translator, `?import=decode`, optional `intent: "link"` = open the score ready to link a recording) and edit `csm:edit:v1` (→ Chord Sheet Maker's Write, `?import=edit`). Versioned; any same-origin sender interoperable. Canonical spec: `chord-sheet-maker/docs/HANDOFF-CONTRACT.md` (up to date as of 2026-10-26: `parts[]`, `Tempo Map:`, `csm:lyrics:v1`).
 - All three are **client-side, iOS-Safari-first, zero-server** static web apps on GitHub Pages.
 - **Shared design rules — `docs/FAMILY-DESIGN.md`** (the same file in all three repos; change all three together). One name per thing (Open · Chart · Listen/Write/Perform · Library, Share, Chart settings, chord sheet, toasts), two themes with one brand orange (Desk `#b8350f` / Stage `#ff6b35`), Share-sheet order, the cross-repo order of work and a checklist for every UI change. Family design canvas: https://claude.ai/artifact/V6cspD2hdxLg4nRr7UEy3Q (private). **Before any UI work in this repo, read it and check the change against the other two apps.**
 
@@ -2924,3 +2924,14 @@ and Fit on one page only makes it smaller. Reference: a chordsheet.com A4 chart 
   `display:inline-grid; width:100%` (a line box is never split). Section labels also avoid breaking.
 - Checked in Chromium print-to-PDF (Letter): 24 rows, normal 2 pages, stage 3 pages, no split rows.
   Guard: `tests/printSize.test.mjs`. **Device check remaining:** iOS Safari print / save as PDF.
+
+## "Edit a tab or score in Chord Sheet Maker ↗" — `csm:edit:v1` sender (2026-12-12, family W3 part 3)
+
+Contract: `chord-sheet-maker/docs/HANDOFF-CONTRACT.md` → "Edit in Chord Sheet Maker". Import menu `#btnEditInLab` and a
+Tools row (Arrange & convert, after Link a recording) open the **same** `fileInputDecode` picker as *Decode tab* with
+`decodeIntent = 'edit'`; the change handler then writes `csm:edit:v1` `{v:1, source:'chord-sheet-maker-pro', createdAt,
+title, filename, b64, open:'write'}` (same chunked base64 and ~3 MB guard) and navigates to
+`/chord-sheet-maker/?import=edit` — returning before the `ttp:decode:v1` write. Messages name the right app (`appName`).
+Pro's own charts have no strings to edit, so Pro sends a picked file, not its chart. Guard: `tests/editHandoff.test.mjs`;
+`tests/uiShell.test.mjs` lists the new Tools row. Gates: 1091 + 486.
+

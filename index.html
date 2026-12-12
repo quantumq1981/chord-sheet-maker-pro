@@ -2242,6 +2242,7 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
               <hr class="import-divider">
               <button class="import-item" id="btnDecodeTab" role="menuitem">Decode tab → Tab Translator Pro ↗</button>
               <button class="import-item" id="btnLinkRecording" role="menuitem" title="Send a Guitar Pro / MusicXML / Power Tab file to Tab Translator Pro and link a recording of the song to it: chords read from the audio with the score as evidence, bars on the recording's tempo">Link a score to a recording → Tab Translator Pro ↗</button>
+              <button class="import-item" id="btnEditInLab" role="menuitem" title="Send a Guitar Pro, MusicXML or MIDI file to Chord Sheet Maker and edit the tab by hand in its Write place">Edit a tab or score in Chord Sheet Maker ↗</button>
             </div>
           </div>
           <button class="info-btn" onclick="openFeatureInfo('import')" title="About Import">ⓘ</button>
@@ -3316,6 +3317,7 @@ Tempo: 130
       <button class="shareRow" type="button" data-tool="btnConvertChordMark" data-keywords="chordmark convert"><span class="shareRowName">ChordMark to chart</span><span class="shareRowHint">Turn ChordMark text in the editor into a chart.</span></button>
       <button class="shareRow" type="button" data-tool="btnDecodeTab" data-keywords="decode tab translator guitar pro"><span class="shareRowName">Read a tab with Tab Translator Pro ↗</span><span class="shareRowHint">Send a Guitar Pro, Power Tab, MusicXML or PDF file for decoding.</span></button>
       <button class="shareRow" type="button" data-tool="btnLinkRecording" data-keywords="link recording audio tab translator"><span class="shareRowName">Link a recording with Tab Translator Pro ↗</span><span class="shareRowHint">Send a score; read the chords from a recording with it.</span></button>
+      <button class="shareRow" type="button" data-tool="btnEditInLab" data-keywords="edit tab write guitar pro musicxml midi chord sheet maker"><span class="shareRowName">Edit a tab in Chord Sheet Maker ↗</span><span class="shareRowHint">Send a Guitar Pro, MusicXML or MIDI file to edit by hand.</span></button>
     </section>
     <section class="shareGroup toolsGroup" aria-labelledby="toolsImport">
       <h3 id="toolsImport">Last import</h3>
@@ -4540,11 +4542,20 @@ document.getElementById('btnLinkRecording').addEventListener('click', () => {
   fileInputDecode.value = '';
   fileInputDecode.click();
 });
+// "Edit a tab or score in Chord Sheet Maker": the same picker, sent over `csm:edit:v1` to Chord
+// Sheet Maker's Write place (`?import=edit`; HANDOFF-CONTRACT.md, "Edit in Chord Sheet Maker").
+document.getElementById('btnEditInLab').addEventListener('click', () => {
+  decodeIntent = 'edit';
+  fileInputDecode.value = '';
+  fileInputDecode.click();
+});
 fileInputDecode.addEventListener('change', async () => {
   const file = fileInputDecode.files && fileInputDecode.files[0];
   if (!file) return;
+  const toLab = decodeIntent === 'edit';
+  const appName = toLab ? 'Chord Sheet Maker' : 'Tab Translator Pro';
   try {
-    setStatus(`Sending ${file.name} to Tab Translator Pro…`);
+    setStatus(`Sending ${file.name} to ${appName}…`);
     const bytes = new Uint8Array(await file.arrayBuffer());
     // Chunked base64 — String.fromCharCode(...wholeFile) overflows the call stack.
     let bin = '';
@@ -4554,7 +4565,13 @@ fileInputDecode.addEventListener('change', async () => {
     }
     const b64 = btoa(bin);
     if (b64.length > 4500000) { // ~3.3 MB raw → keep inside the localStorage quota
-      setStatus('That file is too large to hand off (~3 MB max). Open it directly in Tab Translator Pro.', 'error');
+      setStatus(`That file is too large to hand off (~3 MB max). Open it directly in ${appName}.`, 'error');
+      return;
+    }
+    if (toLab) {
+      const edit = { v: 1, source: 'chord-sheet-maker-pro', createdAt: new Date().toISOString(), title: file.name.replace(/\.[^.]+$/, ''), filename: file.name, b64, open: 'write' };
+      localStorage.setItem('csm:edit:v1', JSON.stringify(edit));
+      window.location.assign(window.location.origin + '/chord-sheet-maker/?import=edit');
       return;
     }
     const env = { v: 1, source: 'chord-sheet-maker-pro', createdAt: new Date().toISOString(), filename: file.name, b64 };
@@ -4563,7 +4580,7 @@ fileInputDecode.addEventListener('change', async () => {
     window.location.assign(window.location.origin + '/Tab-Translator-Pro/?import=decode');
   } catch (err) {
     console.error(err);
-    setStatus(`Couldn't send to Tab Translator Pro: ${err?.message || err}`, 'error');
+    setStatus(`Couldn't send to ${appName}: ${err?.message || err}`, 'error');
   }
 });
 
