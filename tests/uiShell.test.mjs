@@ -180,6 +180,7 @@ const TOOL_GROUPS = [
       ['btnConvertChordMark', 'ChordMark to chart'],
       ['btnDecodeTab', 'Read a tab with Tab Translator Pro ↗'],
       ['btnLinkRecording', 'Link a recording with Tab Translator Pro ↗'],
+      ['btnEditInLab', 'Edit a tab in Chord Sheet Maker ↗'],
     ],
   ],
   ['Last import', [['btnDiagnostics', 'Import Details']]],
