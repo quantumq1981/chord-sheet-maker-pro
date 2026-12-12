@@ -2935,3 +2935,9 @@ title, filename, b64, open:'write'}` (same chunked base64 and ~3 MB guard) and n
 Pro's own charts have no strings to edit, so Pro sends a picked file, not its chart. Guard: `tests/editHandoff.test.mjs`;
 `tests/uiShell.test.mjs` lists the new Tools row. Gates: 1091 + 486.
 
+
+## FAMILY-DESIGN: W4 Library row (2026-12-12)
+
+Chord Sheet Maker shipped its **Library** place (W4: every piece of Write work is a song that saves itself, setlists
+with Play set, Back up / Restore; opened files don't join). `docs/FAMILY-DESIGN.md` §5 gained the W4 row and §1's
+Library line now says Chord Sheet Maker has Backup too — the same file in all three repos. No behaviour change here.
