@@ -23,7 +23,11 @@
   'use strict';
 
   function grammar() {
-    return (root && root.ChordGrammar) || (typeof globalThis !== 'undefined' && globalThis.ChordGrammar) || null;
+    return (
+      (root && root.ChordGrammar) ||
+      (typeof globalThis !== 'undefined' && globalThis.ChordGrammar) ||
+      null
+    );
   }
 
   function parse(token) {
@@ -114,7 +118,7 @@
       tokRe.lastIndex = bodyOff;
       while ((m = tokRe.exec(body))) {
         var tok = m[0];
-        if (/^[|:\]\[]+$/.test(tok) || /^\|/.test(tok) && /^[|:\]]+$/.test(tok)) continue;
+        if (/^[|:\]\[]+$/.test(tok) || (/^\|/.test(tok) && /^[|:\]]+$/.test(tok))) continue;
         // a barline glued to nothing else is skipped above; a token is split into beats on "_"
         var parts = tok.split('_');
         var off = m.index;
@@ -167,7 +171,8 @@
     var occ = chordOccurrences(src).filter(function (o) {
       return sameName(o.token, token);
     });
-    for (var i = occ.length - 1; i >= 0; i--) src = src.slice(0, occ[i].start) + to + src.slice(occ[i].end);
+    for (var i = occ.length - 1; i >= 0; i--)
+      src = src.slice(0, occ[i].start) + to + src.slice(occ[i].end);
     return { text: src, count: occ.length };
   }
 
@@ -222,7 +227,9 @@
       var midis = AP && AP.chordToMidi ? AP.chordToMidi(token) : [];
       var r = readChord(midis);
       if (!r) return out;
-      var cands = [{ symbol: r.symbol, confidence: 1 }].concat(r.alternatives || []);
+      var cands = [
+        { symbol: r.symbol, confidence: r.confidence == null ? 1 : r.confidence },
+      ].concat(r.alternatives || []);
       cands
         .filter(function (c) {
           return c && c.symbol && (c.confidence == null || c.confidence >= 0.999);

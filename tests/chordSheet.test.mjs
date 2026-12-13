@@ -189,3 +189,18 @@ test('chartToken: a validated name with its spaces removed, so the chart reads i
   assert.equal(CS.chartToken('hello world'), null);
   assert.equal(CS.chartToken(''), null);
 });
+
+test('alsoReadAs: the engine’s own best reading counts only when it is exact (Codex on #409)', async () => {
+  const fake = () => ({
+    symbol: 'C7b9',
+    confidence: 0.67,
+    alternatives: [{ symbol: 'Edim7/C', confidence: 1 }],
+  });
+  assert.deepEqual(Array.from(CS.alsoReadAs('C7alt', fake)), ['Edim7/C']);
+  const engine = await import(new URL('../recognitionEngine.mjs', import.meta.url));
+  const AP = ctx.window.AudioPlayback;
+  const midis = Array.from(AP.chordToMidi('C7alt'));
+  const pcs = (m) => [...new Set(m.map((x) => ((x % 12) + 12) % 12))].sort().join();
+  for (const nm of CS.alsoReadAs('C7alt', engine.readChord, AP))
+    assert.equal(pcs(Array.from(AP.chordToMidi(nm))), pcs(midis), nm);
+});
