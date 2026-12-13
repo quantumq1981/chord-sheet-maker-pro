@@ -3283,6 +3283,36 @@ Tempo: 130
     </details>
   </div>
 </dialog>
+<!-- Chord sheet (UI redesign Phase 7, FAMILY-DESIGN §1 "A tapped chord"): tap a chord on the
+     chart. Notes + intervals, Hear it, Change chord (this one / every copy, Undo toast), Could also be
+     (the recognition engine's other names for the same notes), diagram. Logic: chordSheet.js. -->
+<dialog class="shareSheet chordSheet" id="chordSheet" aria-labelledby="chordSheetTitle">
+  <div class="shareBody">
+    <div class="shareHead">
+      <h2 id="chordSheetTitle">Chord</h2>
+      <button class="shareClose" type="button" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <ul class="chordSheetNotes" id="chordSheetNotes" aria-label="Notes"></ul>
+    <p class="chordSheetBass" id="chordSheetBass" hidden></p>
+    <div class="chordSheetRow">
+      <button type="button" class="secondary" id="chordSheetHear">Hear it</button>
+      <span class="chordSheetDiagram" id="chordSheetDiagram"></span>
+    </div>
+    <div class="chordSheetAlso" id="chordSheetAlso" hidden>
+      <span class="shareRowHint">Could also be</span>
+      <div class="chordSheetChips" id="chordSheetChips"></div>
+    </div>
+    <label class="chordSheetChange">
+      <span class="shareRowHint">Change chord</span>
+      <input type="text" id="chordSheetInput" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+    </label>
+    <p class="chordSheetError" id="chordSheetError" role="alert" hidden></p>
+    <div class="chordSheetRow">
+      <button type="button" class="accent" id="chordSheetOne">Change this one</button>
+      <button type="button" class="outline" id="chordSheetEvery">Change every</button>
+    </div>
+  </div>
+</dialog>
 
 <!-- Tools sheet (UI redesign Phase 5). Every tool, grouped by job, with search
      (Ctrl/⌘ K). Replaces the Advanced disclosure, its second toolbar row and the
@@ -3396,6 +3426,7 @@ Tempo: 130
 <script src="songDetails.js"></script>
 <script src="libraryList.js"></script>
 <script src="toast.js"></script>
+<script src="chordSheet.js"></script>
 <script>
 /* =========================================================
    Core constants / helpers
@@ -5766,6 +5797,119 @@ document.getElementById('btnPerfLyrics').addEventListener('click', () => {
   if (!window.PerformanceLyrics) { setStatus('Performance Lyrics module not loaded yet.', 'err'); return; }
   window.PerformanceLyrics.openPerformanceLyrics('', '', '', _perfLyricsChartOpts());
 });
+
+// ── Chord sheet (UI redesign Phase 7) ──────────────────────────────────────
+// Tap a chord on the fake-book chart. The chart text is the only copy of the chart:
+// a change rewrites it and fires the textarea's input event (like the song-detail chips),
+// with Undo in a toast.
+(function(){
+  const sheet = document.getElementById('chordSheet');
+  const preview = document.getElementById('preview');
+  const CS = window.ChordSheet;
+  if (!sheet || !preview || !CS) return;
+  const $ = (id) => document.getElementById(id);
+  const show = (t) => String(t).replace(/([A-G])b/g, '$1\u266d').replace(/(^|[^A-Za-z])b(?=\d)/g, '$1\u266d').replace(/#/g, '\u266f');
+  let current = null; // { token, occ (or null), drawnIndex }
+  let audio = null;
+
+  function closeSheet(){
+    if (!sheet.open) return;
+    if (typeof sheet.close === 'function') sheet.close(); else sheet.removeAttribute('open');
+  }
+  function setError(msg){ const e = $('chordSheetError'); e.textContent = msg || ''; e.hidden = !msg; }
+
+  function fill(token, occ){
+    const d = CS.describeChord(token);
+    current = { token, occ };
+    $('chordSheetTitle').textContent = show(token);
+    const notes = $('chordSheetNotes');
+    notes.innerHTML = '';
+    (d ? d.notes : []).forEach(n => {
+      const li = document.createElement('li');
+      const nm = document.createElement('span'); nm.className = 'chordSheetNote'; nm.textContent = show(n.name);
+      const iv = document.createElement('span'); iv.className = 'chordSheetInterval'; iv.textContent = n.interval === 'R' ? 'root' : show(n.interval);
+      li.append(nm, iv); notes.appendChild(li);
+    });
+    const bass = $('chordSheetBass');
+    bass.hidden = !(d && d.bass);
+    bass.textContent = d && d.bass ? 'Bass: ' + show(d.bass) : '';
+    $('chordSheetDiagram').innerHTML = typeof renderChordDiagramHtml === 'function' ? renderChordDiagramHtml(token) : '';
+    $('chordSheetInput').value = token;
+    const n = CS.countEvery(sourceEl.value, token);
+    const every = $('chordSheetEvery');
+    every.textContent = n > 1 ? 'Change every ' + show(token) + ' (' + n + ')' : 'Change every ' + show(token);
+    every.hidden = n < 2 && !!occ;
+    $('chordSheetOne').hidden = !occ;
+    setError('');
+    // Could also be: the engine's other readings of these notes (loaded on first use).
+    const also = $('chordSheetAlso');
+    const chips = $('chordSheetChips');
+    also.hidden = true; chips.innerHTML = '';
+    const bridge = window.RecognitionBridge;
+    if (!bridge || !bridge.loadEngine) return;
+    bridge.loadEngine().then(engine => {
+      if (!current || current.token !== token || !engine || typeof engine.readChord !== 'function') return;
+      const names = CS.alsoReadAs(token, engine.readChord, window.AudioPlayback).slice(0, 4);
+      names.forEach(nm => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'outline chordSheetChip'; b.textContent = show(nm);
+        b.addEventListener('click', () => { $('chordSheetInput').value = nm; $('chordSheetInput').focus(); });
+        chips.appendChild(b);
+      });
+      also.hidden = names.length === 0;
+    }).catch(() => {});
+  }
+
+  function apply(scope){
+    if (!current) return;
+    const typed = $('chordSheetInput').value.trim();
+    if (!typed) { setError('Type a chord name.'); return; }
+    const to = CS.chartToken(typed); // spaces out: the chart reads "C maj7" as two tokens
+    if (!to) { setError('\u201c' + typed + '\u201d isn\u2019t a chord name this app can read.'); return; }
+    if (to === current.token) { closeSheet(); return; }
+    const before = sourceEl.value;
+    let after = before, count = 0;
+    if (scope === 'one' && current.occ) { after = CS.replaceOccurrence(before, current.occ, to); count = after === before ? 0 : 1; }
+    else { const r = CS.replaceEvery(before, current.token, to); after = r.text; count = r.count; }
+    if (!count) { setError('That chord isn\u2019t in the chart text any more.'); return; }
+    const from = current.token;
+    sourceEl.value = after;
+    sourceEl.dispatchEvent(new Event('input', { bubbles: true }));
+    closeSheet();
+    showToast({
+      text: 'Changed ' + show(from) + ' to ' + show(to) + (count > 1 ? ' (' + count + ')' : '') + '.',
+      action: { label: 'Undo', fn: () => {
+        if (sourceEl.value !== after) { showToast({ text: 'The chart changed since — nothing was undone.' }); return; }
+        sourceEl.value = before; sourceEl.dispatchEvent(new Event('input', { bubbles: true }));
+      } },
+    });
+  }
+
+  preview.addEventListener('click', (e) => {
+    const el = e.target.closest && e.target.closest('.chord[data-chord]');
+    if (!el || !preview.contains(el)) return;
+    const drawnEls = Array.from(preview.querySelectorAll('.chord[data-chord]'));
+    const drawn = drawnEls.map(x => x.getAttribute('data-chord'));
+    const token = el.getAttribute('data-chord');
+    const text = sourceEl.value;
+    const occ = CS.isAligned(text, drawn) ? CS.chordOccurrences(text)[drawnEls.indexOf(el)] : null;
+    fill(token, occ || null);
+    if (typeof sheet.showModal === 'function') { if (!sheet.open) sheet.showModal(); } else sheet.setAttribute('open', '');
+  });
+  $('chordSheetHear').addEventListener('click', () => {
+    const AP = window.AudioPlayback;
+    const sched = current && CS.hearSchedule(current.token, AP);
+    if (!sched) return;
+    if (!audio) audio = AP.createPlayer({ hats: false });
+    audio.play(sched);
+  });
+  $('chordSheetOne').addEventListener('click', () => apply('one'));
+  $('chordSheetEvery').addEventListener('click', () => apply('every'));
+  $('chordSheetInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); apply(current && current.occ ? 'one' : 'every'); } });
+  sheet.querySelector('.shareClose').addEventListener('click', closeSheet);
+  sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });
+  sheet.addEventListener('close', () => { if (audio) audio.stop(); });
+})();
 
 // ── Share sheet (UI redesign phase 4) ──────────────────────────────────────
 // One sheet for every way out. Each row clicks an original export button

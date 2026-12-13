@@ -2941,3 +2941,12 @@ Pro's own charts have no strings to edit, so Pro sends a picked file, not its ch
 Chord Sheet Maker shipped its **Library** place (W4: every piece of Write work is a song that saves itself, setlists
 with Play set, Back up / Restore; opened files don't join). `docs/FAMILY-DESIGN.md` §5 gained the W4 row and §1's
 Library line now says Chord Sheet Maker has Backup too — the same file in all three repos. No behaviour change here.
+
+## UI redesign Phase 7 — the chord sheet (2026-12-13)
+
+Plan + status: `docs/UI-REDESIGN-HANDOFF.md` (top). `recognitionEngine.mjs` re-vendored from Tab-Translator-Pro main
+(for `readChord`). Tap a chord on the fake-book chart → `#chordSheet`: notes + intervals, bass, Hear it, diagram,
+Could also be (engine, exact fits only), Change chord — this one (`ChordSheet.isAligned` must hold) or every copy;
+the chart text changes + Undo toast. Pure core `chordSheet.js` (`window.ChordSheet`); chords carry `data-chord`.
+Tests `tests/chordSheet.test.mjs` + `tests/uiShell.test.mjs` Phase 7 block. Gates: 1105 + 486. Not yet: SVG
+(Slash-Rhythm) chords, device check.

@@ -4,12 +4,12 @@
   "upstream": {
     "repo": "quantumq1981/Tab-Translator-Pro",
     "path": "engine.tsx",
-    "commit": "12effe4074c1eec7eb773ed65194215cdc82997e",
-    "committedAt": "2026-10-25T17:13:19Z",
+    "commit": "4b36e83c04aaf661d3396cdc8ee48a56c954c0b0",
+    "committedAt": "2026-12-12T14:48:40-08:00",
     "note": "Named .tsx upstream for the in-browser Babel loader, but it is plain ES with no TypeScript or JSX syntax — an invariant enforced by that repo's own tests. That is what lets this repo load it as a native ES module with no build step."
   },
-  "sha256": "a0ccd10dfc6ec0244617b7e955cb95b9b162c46d860a167765d0962dda7b5447",
-  "bytes": 495550,
-  "lines": 8442,
-  "vendoredAt": "2026-10-25"
+  "sha256": "80c35d8b784a5ab66355e7d760f4786cb4a7d40336d404a6a2568c29aa9c7afb",
+  "bytes": 1052568,
+  "lines": 16457,
+  "vendoredAt": "2026-12-13"
 }

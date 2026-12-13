@@ -623,7 +623,8 @@ function renderChordToken(token){
   // (B♭ with a superscript flat); in the standard style it renders inline as before.
   const rootLetter = escapeHtml(parsed.root.charAt(0));
   const rootAcc = parsed.root.length > 1 ? `<span class="chord-acc">${escapeHtml(parsed.root.slice(1))}</span>` : '';
-  return `<span class="chord"><span class="chord-root">${rootLetter}${rootAcc}</span>${quality}${bass}</span>`;
+  // data-chord: the token as written in the chart text — the chord sheet (Phase 7) opens on it.
+  return `<span class="chord" data-chord="${escapeHtml(token)}"><span class="chord-root">${rootLetter}${rootAcc}</span>${quality}${bass}</span>`;
 }
 
 function renderBeatContent(rawBeat){

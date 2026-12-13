@@ -14,7 +14,19 @@ sheet, Advanced + PIN retired, ChordSlashML tabs, Chart settings, Library song l
 `alert`/`confirm`/`prompt` left), Stage theme, current-bar highlight during Play, button tiers,
 paper sheet, icon set, 44 px targets (see §3). Details of each are in §3 below.
 
-**Next:** **Phase 7 — chord sheet** (re-vendor `recognitionEngine.mjs` first).
+**Phase 7 — chord sheet: built (2026-12-13, branch `claude/brave-turing-cmttg0`).** `recognitionEngine.mjs`
+re-vendored from Tab-Translator-Pro main (provenance updated; all tests unchanged). Tap a chord on the fake-book
+chart → `<dialog id="chordSheet">` (Share-sheet classes, bottom sheet on phones): notes + intervals (from the family
+chord grammar), the slash bass, **Hear it** (`AudioPlayback` one strike), diagram when one is known
+(`renderChordDiagramHtml`), **Could also be** (the engine's `readChord` on the chord's voicing — exact fits only, e.g.
+C6 → Am7/C; loaded on first tap via `RecognitionBridge.loadEngine`), **Change chord**: *this one* (the tapped
+occurrence, only when the text's chords line up with the drawn ones — `ChordSheet.isAligned`; a `(A B)x2` repeat is
+drawn twice, so then only *every*) or *every copy* (same chord name by the grammar). A change rewrites the chart text
++ fires its input event; Undo toast (reverts only if the text hasn't changed since). Pure core `chordSheet.js`
+(`tests/chordSheet.test.mjs`, 11 tests, mutation-checked); chords carry `data-chord` (`renderChordToken`); guards in
+`tests/uiShell.test.mjs`. Checked in Chromium at 390 / 820 / 1366 (no overflow, no console errors).
+**Not yet:** chords in the Slash-Rhythm (SVG) view aren't tappable; match % is not shown (a written chord always
+fits its own voicing); **device check** (tap targets on the chart's small chord text, Hear it with the silent switch).
 
 **Before any UI change, read `docs/FAMILY-DESIGN.md`** (identical in all three repos) and
 check the change against Tab Translator Pro and Chord Sheet Maker. Family names: Open,
