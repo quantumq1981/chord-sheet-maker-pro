@@ -108,7 +108,8 @@
       var bodyOff = 0;
       var lead = body.match(/^\s*\.\s?/); // a leading "." asks for diagrams on the line
       if (lead) bodyOff = lead[0].length;
-      var tokRe = /\S+/g;
+      // a quoted annotation ("Play C softly") may hold spaces: it stays inside its token
+      var tokRe = /(?:"[^"]*"|[^\s"])+|"[^"]*$/g;
       var m;
       tokRe.lastIndex = bodyOff;
       while ((m = tokRe.exec(body))) {
@@ -179,6 +180,12 @@
   var SHARPS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
   var FLATS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
+  /** The name to write into the chart: validated, spaces removed (the chart splits tokens on spaces). */
+  function chartToken(name) {
+    var t = String(name == null ? '' : name).replace(/\s+/g, '');
+    return t && parse(t) ? t : null;
+  }
+
   function describeChord(token) {
     var r = parse(token);
     if (!r) return null;
@@ -240,6 +247,7 @@
     replaceEvery: replaceEvery,
     countEvery: countEvery,
     describeChord: describeChord,
+    chartToken: chartToken,
     hearSchedule: hearSchedule,
     alsoReadAs: alsoReadAs,
   };

@@ -174,3 +174,18 @@ test('a {…} block spanning lines is never read as chords', () => {
   assert.deepEqual(tokensOf(CS.chordOccurrences('{vt\nC D E\n}\n| F | G |')), ['F', 'G']);
   assert.deepEqual(tokensOf(CS.chordOccurrences('{c: Am}\n| F |')), ['F']);
 });
+
+test('a quoted annotation with spaces is one piece of its beat: its words are never chords (Codex on #409)', () => {
+  const t = '| "Play C softly"G7 | C |';
+  assert.deepEqual(tokensOf(CS.chordOccurrences(t)), ['G7', 'C']);
+  assert.equal(CS.replaceEvery(t, 'C', 'Dm').text, '| "Play C softly"G7 | Dm |');
+  assert.deepEqual(drawn(t), ['G7', 'C']);
+});
+
+test('chartToken: a validated name with its spaces removed, so the chart reads it as one chord (Codex on #409)', () => {
+  assert.equal(CS.chartToken('C maj7'), 'Cmaj7');
+  assert.equal(CS.chartToken(' C / E '), 'C/E');
+  assert.equal(CS.chartToken('Bb7'), 'Bb7');
+  assert.equal(CS.chartToken('hello world'), null);
+  assert.equal(CS.chartToken(''), null);
+});

@@ -5862,9 +5862,10 @@ document.getElementById('btnPerfLyrics').addEventListener('click', () => {
 
   function apply(scope){
     if (!current) return;
-    const to = $('chordSheetInput').value.trim();
-    if (!to) { setError('Type a chord name.'); return; }
-    if (!CS.describeChord(to)) { setError('\u201c' + to + '\u201d isn\u2019t a chord name this app can read.'); return; }
+    const typed = $('chordSheetInput').value.trim();
+    if (!typed) { setError('Type a chord name.'); return; }
+    const to = CS.chartToken(typed); // spaces out: the chart reads "C maj7" as two tokens
+    if (!to) { setError('\u201c' + typed + '\u201d isn\u2019t a chord name this app can read.'); return; }
     if (to === current.token) { closeSheet(); return; }
     const before = sourceEl.value;
     let after = before, count = 0;

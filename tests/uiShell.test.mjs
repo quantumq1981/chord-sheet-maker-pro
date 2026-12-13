@@ -904,5 +904,6 @@ test('Phase 7: chords on the chart carry data-chord; a change goes through the c
   assert.match(body, /sourceEl\.dispatchEvent\(new Event\('input', \{ bubbles: true \}\)\)/);
   assert.match(body, /if \(sourceEl\.value !== after\)/);
   assert.match(body, /bridge\.loadEngine\(\)/);
+  assert.match(body, /const to = CS\.chartToken\(typed\);/); // spaces out before writing
   assert.doesNotMatch(body, /\b(alert|confirm|prompt)\(/);
 });
