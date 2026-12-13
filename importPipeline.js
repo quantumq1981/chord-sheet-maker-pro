@@ -3803,8 +3803,12 @@ function parseHybridChartFromCSMPN(text) {
         activeHybrid = null;
         continue;
       }
+      // Entry numbers for chord addresses skip ";" lines: filterLyricsLines drops them before a
+      // render when lyrics are hidden, so counting them would shift every address after one.
+      let addrEntry = -1;
       for (let ei = 0; ei < activeHybrid.length; ei++) {
         const entry = activeHybrid[ei];
+        if (!entry.startsWith(';')) addrEntry++;
         const mBar = entry.match(/^(?:bar|b)(\d+)\s*:\s*(.+)$/i);
         if (mBar) {
           const barIndex = Number(mBar[1]) - 1;
@@ -3824,7 +3828,7 @@ function parseHybridChartFromCSMPN(text) {
           section.bars[barIndex].meterChange = !!prevBar.meterChange;
           // Address of each event in the chart text: {hybrid} block · entry line · token (ChordSheet.hybridOccurrenceAt).
           for (const ev of section.bars[barIndex].events)
-            ev.hsrc = `${targetSection}.${ei}.${ev.src}`;
+            ev.hsrc = `${targetSection}.${addrEntry}.${ev.src}`;
           for (let wi = prevWarnLen; wi < warnings.length; wi++) {
             warnings[wi] = `[${section.label} bar ${mBar[1]}] ${warnings[wi]}`;
           }

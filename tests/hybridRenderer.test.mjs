@@ -808,3 +808,38 @@ test('Slash-Rhythm: in a split bar no hit area reaches under the next label', ()
   for (let i = 1; i < rects.length; i++)
     assert.ok(rects[i].x >= texts[i] - 2, 'and starts at its own label');
 });
+
+// Codex P2 on #411: a ";" lyric line inside a {hybrid} block is removed before the render when lyrics are
+// hidden; the address must point at the same chord in the full text either way.
+test('Slash-Rhythm: {hybrid} addresses survive hidden lyric lines', () => {
+  const { ctx, CS } = withChordSheet();
+  const source =
+    'Title: T\n\n- A\n| C | C |\n{hybrid\n  ; la la la\n  bar1: 1:w(C)\n  bar2: 1:w(C)\n}\n';
+  const filtered = source
+    .split('\n')
+    .filter((l) => !l.trim().startsWith(';'))
+    .join('\n');
+  for (const shown of [source, filtered]) {
+    const addrs = [
+      ...ctx.renderHybridDoc(shown).matchAll(/<text class="hrChord"[^>]* data-hsrc="([^"]*)"/g),
+    ].map((m) => m[1]);
+    assert.equal(addrs.length, 2);
+    // the second drawn chord (bar 2) resolves to bar 2's "(C)" in the FULL source
+    const occ = CS.hybridOccurrenceAt(source, addrs[1]);
+    assert.equal(source.slice(occ.start - 10, occ.end), 'bar2: 1:w(C');
+  }
+});
+
+// Codex P2 on #411: a chord's own parentheses are part of it ("C7(b9)"), unlike a group's "(A B)".
+test('Slash-Rhythm: chord-quality parentheses stay with the chord', () => {
+  const { ctx, CS } = withChordSheet();
+  const source = 'Title: T\n\n- A\n| C7(b9) | (F G)x2 |\n{hybrid\n  bar1: 1:w(C7(b9))\n}\n';
+  const occ = CS.hybridOccurrenceAt(source, '0.0.0');
+  assert.equal(occ.token, 'C7(b9)');
+  assert.match(CS.replaceOccurrence(source, occ, 'Dm'), /bar1: 1:w\(Dm\)\n/);
+  assert.match(ctx.renderHybridDoc(source), /data-chord="C7\(b9\)" data-hsrc="0\.0\.0"/);
+  assert.deepEqual(
+    Array.from(CS.chordOccurrences(source), (o) => o.token),
+    ['C7(b9)', 'F', 'G']
+  );
+});

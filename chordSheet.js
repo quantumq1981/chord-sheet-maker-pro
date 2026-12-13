@@ -83,7 +83,13 @@
       if (cleaned.slice(a, b).endsWith('<>')) {
         b -= 2;
         changed = true;
-      } else if (/[)\]?^!,~]/.test(cleaned[b - 1])) {
+      } else if (
+        /[\]?^!,~]/.test(cleaned[b - 1]) ||
+        // a ")" closes a group "(A B)" — but not a chord's own "(b9)": strip only an unmatched one
+        (cleaned[b - 1] === ')' &&
+          (cleaned.slice(a, b).match(/\)/g) || []).length >
+            (cleaned.slice(a, b).match(/\(/g) || []).length)
+      ) {
         b--;
         changed = true;
       } else if (cleaned[b - 1] === '.' && /^[A-G][b#]?[^.\s]*\.$/.test(cleaned.slice(a, b))) {
@@ -150,7 +156,7 @@
 
   /** Chords written inside {hybrid} blocks: the "(chord)" of each event on a "barN:" line. The block,
       entry and token numbers are counted exactly as parseHybridChartFromCSMPN counts them (blocks in
-      order, every non-empty line of a block, whitespace tokens of the bar line), so `addr` matches the
+      order, every non-empty line of a block but ";" lyric lines, whitespace tokens of the bar line), so `addr` matches the
       "k.e.t" address the Slash-Rhythm renderer puts on a drawn event chord. */
   function hybridOccurrences(text) {
     var out = [];
@@ -180,6 +186,7 @@
         block++;
         continue;
       }
+      if (trimmed.charAt(0) === ';') continue; // a lyric line: not counted (the render may not have it)
       var e = entry++;
       var mBar = trimmed.match(/^(?:bar|b)(\d+)\s*:\s*(.+)$/i);
       if (!mBar) continue;
