@@ -866,3 +866,43 @@ test('Phase 6: chip-edit Undo only applies to the chart that was edited', () => 
     /const edited = sourceEl\.value;[\s\S]*if \(sourceEl\.value !== edited\)\{[^}]*return; \}/
   );
 });
+
+// ── Phase 7: the chord sheet ────────────────────────────────────────────────
+
+test('Phase 7: chordSheet.js loads after toast.js and before the inline script, and ships', () => {
+  const tag = html.indexOf('<script src="chordSheet.js"></script>');
+  assert.ok(tag > html.indexOf('<script src="toast.js"></script>'), 'after toast.js');
+  assert.ok(tag < html.indexOf('<script>', tag), 'before the inline script');
+  assert.match(ci, /node --check[^\n]*chordSheet\.js/);
+  assert.match(read('sw.js'), /'\.\/chordSheet\.js'/);
+});
+
+test('Phase 7: the chord sheet is a <dialog> with the family parts, hidden in print', () => {
+  const dlg = html.slice(html.indexOf('<dialog class="shareSheet chordSheet" id="chordSheet"'));
+  const body = dlg.slice(0, dlg.indexOf('</dialog>'));
+  for (const id of [
+    'chordSheetNotes',
+    'chordSheetHear',
+    'chordSheetChips',
+    'chordSheetInput',
+    'chordSheetOne',
+    'chordSheetEvery',
+  ])
+    assert.match(body, new RegExp(`id="${id}"`), id);
+  assert.match(css, /@media print \{ #chordSheet \{ display: none !important; \} \}/);
+  assert.match(css, /\.chordSheetChange input \{ font-size: 16px;/); // no iOS zoom on focus
+});
+
+test('Phase 7: chords on the chart carry data-chord; a change goes through the chart text with a guarded Undo', () => {
+  assert.match(
+    read('chordProcessing.js'),
+    /<span class="chord" data-chord="\$\{escapeHtml\(token\)\}">/
+  );
+  const js = html.slice(html.indexOf('// ── Chord sheet (UI redesign Phase 7)'));
+  const body = js.slice(0, js.indexOf('// ── Share sheet'));
+  assert.match(body, /CS\.isAligned\(text, drawn\)/);
+  assert.match(body, /sourceEl\.dispatchEvent\(new Event\('input', \{ bubbles: true \}\)\)/);
+  assert.match(body, /if \(sourceEl\.value !== after\)/);
+  assert.match(body, /bridge\.loadEngine\(\)/);
+  assert.doesNotMatch(body, /\b(alert|confirm|prompt)\(/);
+});

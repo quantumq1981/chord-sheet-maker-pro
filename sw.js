@@ -58,6 +58,7 @@ var PRECACHE = [
   './songDetails.js',
   './libraryList.js',
   './toast.js',
+  './chordSheet.js',
   './theme.js',
   './icons.js',
   './audioCapture.js',
