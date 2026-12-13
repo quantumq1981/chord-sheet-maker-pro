@@ -723,15 +723,16 @@ function hrChordCore(raw) {
 // 760 px page that a phone draws ~half size, so the text alone is too small to hit: a transparent
 // rect a little larger than the label sits under it and carries the same data-chord. data-ci stays
 // on the <text> only (the reference-audio playhead and its tests count those).
-// `opts.tag === false`: drawn but not tappable ({hybrid} event chords — the sheet edits bar lines,
-// not the `(chord)` tokens inside {hybrid} blocks). `opts.room`: user units to the next chord, so a
-// hit area never reaches under the next label (the later rect would take the earlier label's taps).
+// `opts.tag === false`: drawn but not tappable. `opts.hsrc`: a {hybrid} event chord's address in the
+// chart text ("block.entry.token", data-hsrc) — the sheet changes that very "(chord)". `opts.room`:
+// user units to the next chord, so a hit area never reaches under a neighbouring label.
 function hrChordText(x, y, cc, chord, anchor, opts) {
   const raw = chord == null ? '' : String(chord);
   const shown = hrFormatChord(raw);
   const core = opts && opts.tag === false ? '' : hrChordCore(raw);
   const named = hrIsNamedChord(core);
-  const dc = named ? ` data-chord="${escapeHtml(core)}"` : '';
+  const hs = named && opts && opts.hsrc ? ` data-hsrc="${escapeHtml(String(opts.hsrc))}"` : '';
+  const dc = named ? ` data-chord="${escapeHtml(core)}"${hs}` : '';
   let hit = '';
   if (named) {
     // 44 × 34 user units at least (the label's baseline sits 12 above the staff: the rect stops above it).
@@ -741,6 +742,10 @@ function hrChordText(x, y, cc, chord, anchor, opts) {
     if (room > 0 && anchor !== 'middle') {
       hx = x - 2;
       w = Math.min(w, room - 2);
+    } else if (room > 0) {
+      // centred label: `room` is the gap to the nearest neighbouring chord, so half of it each side
+      w = Math.min(w, room - 2);
+      hx = x - w / 2;
     }
     hit = `<rect class="hrChordHit"${dc} x="${hx}" y="${y - 24}" width="${w}" height="34" fill="transparent"/>`;
   }
@@ -913,15 +918,18 @@ function hrBar(bar, barLeft, staffY, barW, fg, cc, bg) {
     });
   }
 
+  // Event chords open the chord sheet at their own "(chord)" in the {hybrid} block (data-hsrc).
+  const chordXs = events.map((ev, i) => (ev.chord ? xs[i] : null)).filter((x) => x != null);
   events.forEach((ev, i) => {
     if (!ev.chord) return;
+    const gaps = chordXs.filter((x) => x !== xs[i]).map((x) => Math.abs(x - xs[i]));
     s += hrChordText(
       xs[i],
       staffY - 12,
       cc,
       String(ev.chord).replace(/[!~]$/, '').trim(),
       'middle',
-      { tag: false }
+      ev.hsrc ? { hsrc: ev.hsrc, room: gaps.length ? Math.min(...gaps) : 0 } : { tag: false }
     );
   });
 

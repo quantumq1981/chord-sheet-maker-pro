@@ -12,7 +12,10 @@
      isAligned(text, drawnTokens)      → whether the drawn chords are exactly those occurrences
                                           (a "(A B)x2" repeat is drawn twice: then only "every")
      replaceOccurrence(text, occ, to)  → text with that one chord replaced
-     replaceEvery(text, token, to)     → { text, count } — every copy of the same chord name
+     hybridOccurrences(text)           → the "(chord)" of every {hybrid} event, with addr "k.e.t"
+     hybridOccurrenceAt(text, addr)    → the one a drawn Slash-Rhythm event chord points at | null
+     replaceEvery(text, token, to)     → { text, count } — every copy of the same chord name, on the
+                                          bar lines and inside {hybrid} blocks
      countEvery(text, token)
      describeChord(token)              → { symbol, notes:[{name, interval}], bass } | null
      hearSchedule(token, AudioPlayback)→ a one-strike schedule for createPlayer().play() | null
@@ -145,6 +148,84 @@
     return out;
   }
 
+  /** Chords written inside {hybrid} blocks: the "(chord)" of each event on a "barN:" line. The block,
+      entry and token numbers are counted exactly as parseHybridChartFromCSMPN counts them (blocks in
+      order, every non-empty line of a block, whitespace tokens of the bar line), so `addr` matches the
+      "k.e.t" address the Slash-Rhythm renderer puts on a drawn event chord. */
+  function hybridOccurrences(text) {
+    var out = [];
+    var src = String(text || '');
+    var lines = src.split('\n');
+    var pos = 0;
+    var block = -1;
+    var inBlock = false;
+    var entry = 0;
+    var evRe1 = /^([^:]+):(r[whqes]?|[whqes])(?:\((.+)\))?([!~xt0-9]*)$/;
+    var evRe2 = /^(\d+&?)(r[whqes]?|[whqes])(?:\((.+)\))?([!~xt0-9]*)$/;
+    for (var li = 0; li < lines.length; li++) {
+      var raw = lines[li];
+      var lineStart = pos;
+      pos += raw.length + 1;
+      var line = raw.replace(/\r$/, '');
+      var trimmed = line.trim();
+      if (!trimmed) continue;
+      if (/^\{hybrid\b/i.test(trimmed)) {
+        inBlock = true;
+        entry = 0;
+        continue;
+      }
+      if (!inBlock) continue;
+      if (trimmed === '}') {
+        inBlock = false;
+        block++;
+        continue;
+      }
+      var e = entry++;
+      var mBar = trimmed.match(/^(?:bar|b)(\d+)\s*:\s*(.+)$/i);
+      if (!mBar) continue;
+      var restOff = lineStart + line.indexOf(trimmed) + (trimmed.length - mBar[2].length);
+      var tokRe = /\S+/g;
+      var t;
+      var ti = 0;
+      while ((t = tokRe.exec(mBar[2]))) {
+        var tok = t[0];
+        var m = tok.match(evRe1) || tok.match(evRe2);
+        if (m && m[3]) {
+          var open = tok.indexOf('(');
+          var c = coreOf(m[3], restOff + t.index + open + 1);
+          if (c && !NOT_CHORD.test(c.token) && parse(c.token)) {
+            // the block number is known when its closing "}" is read; blocks counted from 0
+            c.block = block + 1;
+            c.entry = e;
+            c.tok = ti;
+            c.addr = c.block + '.' + e + '.' + ti;
+            c.hybrid = true;
+            out.push(c);
+          }
+        }
+        ti++;
+      }
+    }
+    return out;
+  }
+
+  /** The {hybrid} chord at a renderer address "k.e.t", or null (the text changed since it was drawn). */
+  function hybridOccurrenceAt(text, addr) {
+    var hit = hybridOccurrences(text).filter(function (o) {
+      return o.addr === String(addr);
+    });
+    return hit.length === 1 ? hit[0] : null;
+  }
+
+  /** Every place a chord is written: the bar lines and the {hybrid} event chords. */
+  function allOccurrences(text) {
+    return chordOccurrences(text)
+      .concat(hybridOccurrences(text))
+      .sort(function (a, b) {
+        return a.start - b.start;
+      });
+  }
+
   function isAligned(text, drawnTokens) {
     var occ = chordOccurrences(text);
     var drawn = drawnTokens || [];
@@ -171,7 +252,7 @@
 
   function replaceEvery(text, token, to) {
     var src = String(text || '');
-    var occ = chordOccurrences(src).filter(function (o) {
+    var occ = allOccurrences(src).filter(function (o) {
       return sameName(o.token, token);
     });
     for (var i = occ.length - 1; i >= 0; i--)
@@ -180,7 +261,7 @@
   }
 
   function countEvery(text, token) {
-    return chordOccurrences(text).filter(function (o) {
+    return allOccurrences(text).filter(function (o) {
       return sameName(o.token, token);
     }).length;
   }
@@ -253,6 +334,8 @@
   var api = {
     chordOccurrences: chordOccurrences,
     isAligned: isAligned,
+    hybridOccurrences: hybridOccurrences,
+    hybridOccurrenceAt: hybridOccurrenceAt,
     replaceOccurrence: replaceOccurrence,
     replaceEvery: replaceEvery,
     countEvery: countEvery,

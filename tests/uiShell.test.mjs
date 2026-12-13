@@ -901,7 +901,15 @@ test('Phase 7 follow-up: the chord sheet also opens on Slash-Rhythm (SVG) chords
     /closest\('\.chord\[data-chord\], \.hrChord\[data-chord\], \.hrChordHit\[data-chord\]'\)/
   );
   assert.match(body, /hit\.classList\.contains\('hrChordHit'\) \? hit\.nextElementSibling : hit/);
-  assert.match(body, /querySelectorAll\('\.chord\[data-chord\], \.hrChord\[data-chord\]'\)/);
+  assert.match(
+    body,
+    /querySelectorAll\('\.chord\[data-chord\], \.hrChord\[data-chord\]:not\(\[data-hsrc\]\)'\)/
+  );
+  // a {hybrid} event chord is found by its address, and only if the text still has that chord there
+  assert.match(
+    body,
+    /const h = CS\.hybridOccurrenceAt\(text, hsrc\);\s*occ = h && h\.token === token \? h : null;/
+  );
   assert.match(read('renderer.js'), /class="hrChordHit"\$\{dc\}/);
   const ui = read('ui.css');
   assert.match(ui, /#preview \.hrChordHit \{ cursor: pointer; \}/);

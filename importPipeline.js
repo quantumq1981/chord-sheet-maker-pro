@@ -2608,7 +2608,12 @@ function isChordLikeToken(tok) {
   const upper = t.toUpperCase();
   if (upper === 'N.C.' || upper === 'NC') return true;
   // every no-chord spelling of the family grammar (N.C, n.c., N.C.(A7)), before decorators are stripped
-  if (typeof globalThis !== 'undefined' && globalThis.ChordGrammar && globalThis.ChordGrammar.parse(t).noChord && t !== '—')
+  if (
+    typeof globalThis !== 'undefined' &&
+    globalThis.ChordGrammar &&
+    globalThis.ChordGrammar.parse(t).noChord &&
+    t !== '—'
+  )
     return true;
   if (
     upper === 'FINE' ||
@@ -3673,7 +3678,8 @@ function parseHybridBarLine(raw, barTime, warnings) {
   const tokens = line.split(/\s+/).filter(Boolean);
   let pmOpen = null;
 
-  for (const token of tokens) {
+  for (let ti = 0; ti < tokens.length; ti++) {
+    const token = tokens[ti];
     if (/^pm$/i.test(token)) {
       out.pm.bar = true;
       continue;
@@ -3728,6 +3734,8 @@ function parseHybridBarLine(raw, barTime, warnings) {
       sustain: m[4].includes('~'),
       muted: m[4].includes('x'),
       tuplet: tupletMatch ? parseInt(tupletMatch[1], 10) : 0,
+      // which whitespace token of the bar line this came from (the chord sheet edits it in place)
+      src: ti,
     });
   }
   if (pmOpen !== null) {
@@ -3795,7 +3803,8 @@ function parseHybridChartFromCSMPN(text) {
         activeHybrid = null;
         continue;
       }
-      for (const entry of activeHybrid) {
+      for (let ei = 0; ei < activeHybrid.length; ei++) {
+        const entry = activeHybrid[ei];
         const mBar = entry.match(/^(?:bar|b)(\d+)\s*:\s*(.+)$/i);
         if (mBar) {
           const barIndex = Number(mBar[1]) - 1;
@@ -3813,6 +3822,9 @@ function parseHybridChartFromCSMPN(text) {
           section.bars[barIndex].leftBar = prevBar.leftBar || 'single';
           section.bars[barIndex].rightBar = prevBar.rightBar || 'single';
           section.bars[barIndex].meterChange = !!prevBar.meterChange;
+          // Address of each event in the chart text: {hybrid} block · entry line · token (ChordSheet.hybridOccurrenceAt).
+          for (const ev of section.bars[barIndex].events)
+            ev.hsrc = `${targetSection}.${ei}.${ev.src}`;
           for (let wi = prevWarnLen; wi < warnings.length; wi++) {
             warnings[wi] = `[${section.label} bar ${mBar[1]}] ${warnings[wi]}`;
           }
