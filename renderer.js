@@ -700,10 +700,54 @@ function hrFormatChord(chord) {
   );
 }
 
-function hrChordText(x, y, cc, chord, anchor) {
+// A chord a player can name (not `%`, `N.C.`, empty) — the ones the chord sheet opens on.
+function hrIsNamedChord(raw) {
+  if (!raw) return false;
+  if (typeof parseChordToken === 'function') {
+    const parsed = parseChordToken(raw);
+    return Boolean(parsed && parsed.root);
+  }
+  return /^[A-G]/.test(raw);
+}
+
+// The token the chord sheet reads for a drawn chord: the chart text's own chord with its marks
+// ("C?", "G.", "D^") and "annotations" taken off — the same core chordSheet.js finds in the text,
+// so the drawn chords line up with the text's and "Change this one" stays available.
+function hrChordCore(raw) {
+  const CS = typeof window !== 'undefined' && window.ChordSheet;
+  if (CS && typeof CS.chordCore === 'function') return CS.chordCore(raw) || '';
+  return raw;
+}
+
+// The chord sheet (Phase 7) opens on a tapped chord. In this view a chord is SVG text at 13 px on a
+// 760 px page that a phone draws ~half size, so the text alone is too small to hit: a transparent
+// rect a little larger than the label sits under it and carries the same data-chord. data-ci stays
+// on the <text> only (the reference-audio playhead and its tests count those).
+// `opts.tag === false`: drawn but not tappable ({hybrid} event chords — the sheet edits bar lines,
+// not the `(chord)` tokens inside {hybrid} blocks). `opts.room`: user units to the next chord, so a
+// hit area never reaches under the next label (the later rect would take the earlier label's taps).
+function hrChordText(x, y, cc, chord, anchor, opts) {
+  const raw = chord == null ? '' : String(chord);
+  const shown = hrFormatChord(raw);
+  const core = opts && opts.tag === false ? '' : hrChordCore(raw);
+  const named = hrIsNamedChord(core);
+  const dc = named ? ` data-chord="${escapeHtml(core)}"` : '';
+  let hit = '';
+  if (named) {
+    // 44 × 34 user units at least (the label's baseline sits 12 above the staff: the rect stops above it).
+    let w = Math.max(44, shown.length * 8.5 + 12);
+    let hx = anchor === 'middle' ? x - w / 2 : x - 6;
+    const room = opts && opts.room;
+    if (room > 0 && anchor !== 'middle') {
+      hx = x - 2;
+      w = Math.min(w, room - 2);
+    }
+    hit = `<rect class="hrChordHit"${dc} x="${hx}" y="${y - 24}" width="${w}" height="34" fill="transparent"/>`;
+  }
   return (
-    `<text class="hrChord" data-ci="${_hrChordSeq++}" x="${x}" y="${y}" font-size="13" fill="${cc}"` +
-    ` text-anchor="${anchor}" font-weight="bold" font-family='${_hrFont()}'>${escapeHtml(hrFormatChord(chord))}</text>`
+    hit +
+    `<text class="hrChord" data-ci="${_hrChordSeq++}"${dc} x="${x}" y="${y}" font-size="13" fill="${cc}"` +
+    ` text-anchor="${anchor}" font-weight="bold" font-family='${_hrFont()}'>${escapeHtml(shown)}</text>`
   );
 }
 
@@ -740,7 +784,9 @@ function hrBar(bar, barLeft, staffY, barW, fg, cc, bg) {
         .filter(Boolean);
       parts.forEach((chord, pi) => {
         const cx = ul + (pi / parts.length) * uw;
-        s += hrChordText(cx, staffY - 12, cc, chord, 'start');
+        s += hrChordText(cx, staffY - 12, cc, chord, 'start', {
+          room: parts.length > 1 ? uw / parts.length : 0,
+        });
       });
       for (let b = 1; b <= vb; b++) {
         const ex = ul + ((b - 1) / vb) * uw;
@@ -861,7 +907,9 @@ function hrBar(bar, barLeft, staffY, barW, fg, cc, bg) {
     const step2 = nb2 / parts2.length;
     parts2.forEach((chord, pi) => {
       const cx = hrBeatX(1 + pi * step2, timeSig, ul, uw);
-      s += hrChordText(cx, staffY - 12, cc, chord, 'start');
+      const room =
+        parts2.length > 1 ? hrBeatX(1 + step2, timeSig, ul, uw) - hrBeatX(1, timeSig, ul, uw) : 0;
+      s += hrChordText(cx, staffY - 12, cc, chord, 'start', { room });
     });
   }
 
@@ -872,7 +920,8 @@ function hrBar(bar, barLeft, staffY, barW, fg, cc, bg) {
       staffY - 12,
       cc,
       String(ev.chord).replace(/[!~]$/, '').trim(),
-      'middle'
+      'middle',
+      { tag: false }
     );
   });
 

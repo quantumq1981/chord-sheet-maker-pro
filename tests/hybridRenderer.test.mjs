@@ -630,3 +630,99 @@ test('a triplet note before a straight note is measured by its sounding length (
   );
   assert.equal(bad.sections[0].bars[0].events.length, 1);
 });
+
+// Phase 7 follow-up: the chord sheet opens on chords in Slash-Rhythm View too. Each named chord carries
+// data-chord (the token as the chart writes it) on its <text> and on a larger transparent hit rect;
+// `%` and N.C. are not chords to open. data-ci stays on the <text> only.
+test('Slash-Rhythm chords carry data-chord + a hit rect; % and N.C. do not', () => {
+  const ctx = loadRenderer();
+  const out = ctx.renderHybridDoc(
+    'Title: Tap\nTime: 4/4\n\n- Verse\n| C | Am_F | % | N.C. | Bb7 |\n'
+  );
+  const texts = [
+    ...out.matchAll(/<text class="hrChord" data-ci="\d+"( data-chord="([^"]*)")?[^>]*>([^<]+)</g),
+  ];
+  const tagged = texts.filter((m) => m[2]).map((m) => m[2]);
+  assert.deepEqual(tagged, ['C', 'Am', 'F', 'Bb7']);
+  const hits = [
+    ...out.matchAll(
+      /<rect class="hrChordHit" data-chord="([^"]*)"[^>]*width="([\d.]+)" height="34" fill="transparent"\/>/g
+    ),
+  ];
+  assert.deepEqual(
+    hits.map((m) => m[1]),
+    tagged,
+    'one hit rect per tagged chord, same order'
+  );
+  assert.ok(
+    hits.every((m) => Number(m[2]) >= 44),
+    'hit areas are at least 44 user units wide'
+  );
+  assert.doesNotMatch(out, /class="hrChordHit"[^>]*data-ci=/, 'data-ci only on the text');
+});
+
+test('Slash-Rhythm chords line up with the chart text, so "Change this one" works there', () => {
+  const ctx = loadRenderer();
+  vm.runInContext(readFileSync(new URL('../chordGrammar.js', import.meta.url), 'utf8'), ctx);
+  vm.runInContext(readFileSync(new URL('../chordSheet.js', import.meta.url), 'utf8'), ctx);
+  const CS = ctx.window.ChordSheet || ctx.ChordSheet;
+  const source = 'Title: Tap\nTime: 4/4\n\n- Verse\n| C | Am_F | G |\n- Chorus\n| D | E |\n';
+  const out = ctx.renderHybridDoc(source);
+  const drawn = [...out.matchAll(/<text class="hrChord"[^>]* data-chord="([^"]*)"/g)].map(
+    (m) => m[1]
+  );
+  assert.equal(CS.isAligned(source, drawn), true);
+});
+
+const withChordSheet = () => {
+  const ctx = loadRenderer();
+  vm.runInContext(readFileSync(new URL('../chordGrammar.js', import.meta.url), 'utf8'), ctx);
+  vm.runInContext(readFileSync(new URL('../chordSheet.js', import.meta.url), 'utf8'), ctx);
+  return { ctx, CS: ctx.window.ChordSheet || ctx.ChordSheet };
+};
+const drawnChords = (out) =>
+  [...out.matchAll(/<text class="hrChord"[^>]* data-chord="([^"]*)"/g)].map((m) => m[1]);
+
+test('Slash-Rhythm: chords with marks or annotations are tagged with the core the sheet reads', () => {
+  const { ctx, CS } = withChordSheet();
+  const source = 'Title: T\nTime: 4/4\n\n- A\n| C? | G. | "soft"Am | F | D^ |\n';
+  const drawn = drawnChords(ctx.renderHybridDoc(source));
+  assert.deepEqual(drawn, ['C', 'G', 'Am', 'F', 'D']);
+  assert.equal(CS.isAligned(source, drawn), true);
+});
+
+test('Slash-Rhythm: {hybrid} event chords are drawn but not tappable', () => {
+  const { ctx } = withChordSheet();
+  const source = 'Title: T\nTime: 4/4\n\n- A\n| C | G |\n{hybrid\n  bar1: 1:h(C) 3:h(E7)\n}\n';
+  const out = ctx.renderHybridDoc(source);
+  assert.ok(out.includes('>E7<'), 'the event chord is drawn');
+  assert.ok(!drawnChords(out).includes('E7'), 'but not tagged');
+});
+
+test('Slash-Rhythm: in a split bar no hit area reaches under the next label', () => {
+  const { ctx } = withChordSheet();
+  const bar = 'Cmaj7_Dm7_Em7_Fmaj7';
+  const out = ctx.renderHybridDoc(
+    `Title: T\nTime: 4/4\n\n- A\n| ${bar} | ${bar} | ${bar} | ${bar} |\n`
+  );
+  const rects = [
+    ...out.matchAll(
+      /<rect class="hrChordHit" data-chord="([^"]*)" x="([\d.]+)"[^>]*width="([\d.]+)"/g
+    ),
+  ].map((m) => ({ chord: m[1], x: Number(m[2]), w: Number(m[3]) }));
+  const texts = [
+    ...out.matchAll(/<text class="hrChord"[^>]* data-chord="[^"]*" x="([\d.]+)"/g),
+  ].map((m) => Number(m[1]));
+  assert.equal(rects.length, 16);
+  assert.ok(
+    rects.some((r) => r.w < 44),
+    'dense enough that areas are clipped'
+  );
+  for (let i = 0; i < rects.length - 1; i++)
+    assert.ok(
+      rects[i].x + rects[i].w <= texts[i + 1],
+      `${rects[i].chord}'s area stops before the next label`
+    );
+  for (let i = 1; i < rects.length; i++)
+    assert.ok(rects[i].x >= texts[i] - 2, 'and starts at its own label');
+});
