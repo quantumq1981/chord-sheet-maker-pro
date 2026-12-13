@@ -1587,6 +1587,12 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
     box-shadow:0 1px 4px rgba(0,0,0,0.15);
   }
   .print-page-container svg{ display:block; width:100%; height:100%; }
+  /* On a screen narrower than the page (a phone: 390 px vs 816 px; iPad portrait: 820 px less padding),
+     the card scales down to fit instead of running off the side, where most chords could not be seen or
+     tapped. Wider screens, print and export keep the Letter-size card. */
+  @media screen and (max-width: 900px){
+    body:not(.exporting) .print-page-container{ width:min(8.5in, 100%); height:auto; aspect-ratio:8.5 / 11; }
+  }
   /* .sheet's own padding/max-width (sized for the fake-book HTML mode) would
      double up with the page cards' own box model and overflow them — see the
      classList.toggle('sheet--paginated', …) call in renderer.js updatePreview(). */
@@ -5886,9 +5892,12 @@ document.getElementById('btnPerfLyrics').addEventListener('click', () => {
   }
 
   preview.addEventListener('click', (e) => {
-    const el = e.target.closest && e.target.closest('.chord[data-chord]');
-    if (!el || !preview.contains(el)) return;
-    const drawnEls = Array.from(preview.querySelectorAll('.chord[data-chord]'));
+    // Fake-book chords (.chord) and Slash-Rhythm SVG chords (.hrChord, hit by its .hrChordHit rect).
+    const hit = e.target.closest && e.target.closest('.chord[data-chord], .hrChord[data-chord], .hrChordHit[data-chord]');
+    if (!hit || !preview.contains(hit)) return;
+    const el = hit.classList.contains('hrChordHit') ? hit.nextElementSibling : hit;
+    if (!el) return;
+    const drawnEls = Array.from(preview.querySelectorAll('.chord[data-chord], .hrChord[data-chord]'));
     const drawn = drawnEls.map(x => x.getAttribute('data-chord'));
     const token = el.getAttribute('data-chord');
     const text = sourceEl.value;

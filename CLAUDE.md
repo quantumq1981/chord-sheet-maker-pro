@@ -2948,5 +2948,9 @@ Plan + status: `docs/UI-REDESIGN-HANDOFF.md` (top). `recognitionEngine.mjs` re-v
 (for `readChord`). Tap a chord on the fake-book chart → `#chordSheet`: notes + intervals, bass, Hear it, diagram,
 Could also be (engine, exact fits only), Change chord — this one (`ChordSheet.isAligned` must hold) or every copy;
 the chart text changes + Undo toast. Pure core `chordSheet.js` (`window.ChordSheet`); chords carry `data-chord`.
-Tests `tests/chordSheet.test.mjs` + `tests/uiShell.test.mjs` Phase 7 block. Gates: 1105 + 486. Not yet: SVG
-(Slash-Rhythm) chords, device check.
+Tests `tests/chordSheet.test.mjs` + `tests/uiShell.test.mjs` Phase 7 block. Gates: 1105 + 486.
+**Follow-up (2026-12-13):** Slash-Rhythm (SVG) chords open the sheet too — `hrChordText` tags `data-chord` with
+`ChordSheet.chordCore(token)` on the text + a transparent `.hrChordHit` rect (clipped before the next chord);
+`{hybrid}` event chords stay untagged (the sheet doesn't edit `{hybrid}` blocks yet). The Slash-Rhythm page card fits
+the screen under 900 px (screen only); `.chordSheet [hidden]` (an empty "Could also be" showed); a vertical touch
+area on fake-book chords. Gates: 1114 + 486. Not yet: event chords, device check.

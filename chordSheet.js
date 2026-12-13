@@ -17,6 +17,9 @@
      describeChord(token)              → { symbol, notes:[{name, interval}], bass } | null
      hearSchedule(token, AudioPlayback)→ a one-strike schedule for createPlayer().play() | null
      alsoReadAs(token, readChord)      → other names for the same notes, from the engine
+     chordCore(beat)                   → the chord a beat writes, marks and "annotations" off
+                                          ("C?" → "C", '"soft"Am' → "Am") | null — what a drawn chord
+                                          is tagged with, so the drawn list lines up with the text
    The sheet UI (open/close, buttons) lives in index.html and uses these.
 */
 (function (root) {
@@ -257,6 +260,10 @@
     chartToken: chartToken,
     hearSchedule: hearSchedule,
     alsoReadAs: alsoReadAs,
+    chordCore: function (beat) {
+      var c = coreOf(String(beat == null ? '' : beat), 0);
+      return c ? c.token : null;
+    },
   };
   if (root) root.ChordSheet = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

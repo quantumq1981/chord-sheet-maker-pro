@@ -893,6 +893,27 @@ test('Phase 7: the chord sheet is a <dialog> with the family parts, hidden in pr
   assert.match(css, /\.chordSheetChange input \{ font-size: 16px;/); // no iOS zoom on focus
 });
 
+test('Phase 7 follow-up: the chord sheet also opens on Slash-Rhythm (SVG) chords', () => {
+  const js = html.slice(html.indexOf('// ── Chord sheet (UI redesign Phase 7)'));
+  const body = js.slice(0, js.indexOf('// ── Share sheet'));
+  assert.match(
+    body,
+    /closest\('\.chord\[data-chord\], \.hrChord\[data-chord\], \.hrChordHit\[data-chord\]'\)/
+  );
+  assert.match(body, /hit\.classList\.contains\('hrChordHit'\) \? hit\.nextElementSibling : hit/);
+  assert.match(body, /querySelectorAll\('\.chord\[data-chord\], \.hrChord\[data-chord\]'\)/);
+  assert.match(read('renderer.js'), /class="hrChordHit"\$\{dc\}/);
+  const ui = read('ui.css');
+  assert.match(ui, /#preview \.hrChordHit \{ cursor: pointer; \}/);
+  // .chordSheetAlso is display:flex: without this an empty "Could also be" heading shows.
+  assert.match(ui, /\.chordSheet \[hidden\] \{ display: none !important; \}/);
+  // Slash-Rhythm page cards fit a phone on screen; print keeps Letter size.
+  assert.match(
+    html,
+    /body:not\(\.exporting\) \.print-page-container\{ width:min\(8\.5in, 100%\); height:auto; aspect-ratio:8\.5 \/ 11; \}/
+  );
+});
+
 test('Phase 7: chords on the chart carry data-chord; a change goes through the chart text with a guarded Undo', () => {
   assert.match(
     read('chordProcessing.js'),

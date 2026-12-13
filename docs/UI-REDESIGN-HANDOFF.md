@@ -25,8 +25,19 @@ drawn twice, so then only *every*) or *every copy* (same chord name by the gramm
 + fires its input event; Undo toast (reverts only if the text hasn't changed since). Pure core `chordSheet.js`
 (`tests/chordSheet.test.mjs`, 11 tests, mutation-checked); chords carry `data-chord` (`renderChordToken`); guards in
 `tests/uiShell.test.mjs`. Checked in Chromium at 390 / 820 / 1366 (no overflow, no console errors).
-**Not yet:** chords in the Slash-Rhythm (SVG) view aren't tappable; match % is not shown (a written chord always
-fits its own voicing); **device check** (tap targets on the chart's small chord text, Hear it with the silent switch).
+**Slash-Rhythm chords: tappable (2026-12-13, branch `claude/nice-goodall-o6x4xq`).** `hrChordText` tags each named
+chord with `data-chord` = the core the sheet reads (`ChordSheet.chordCore`: marks and "annotations" off, so the drawn
+list lines up with the text and *Change this one* works) on the `<text>` and on a transparent `.hrChordHit` rect
+(≥ 44 × 34 user units, clipped to the room before the next chord in a split bar); `data-ci` stays on the text only.
+`{hybrid}` event chords are drawn but **not** tappable (the sheet edits bar lines, not `(chord)` tokens in `{hybrid}`
+blocks — teaching chordSheet.js those is the next step). Also fixed: the Slash-Rhythm page card overflowed a phone
+(816 px on 390; iPad portrait too) → it scales to the screen under 900 px (screen only, not `body.exporting`/print);
+an empty **Could also be** showed under every chord with no other name (`display:flex` beat `hidden` →
+`.chordSheet [hidden]`); fake-book chords get a ±10 px vertical touch area on `pointer: coarse`. Checked at 390 / 820 /
+1366 (tap F → sheet → Change this one → `Am_Fmaj7`; no overflow; no console errors). Tests in
+`tests/hybridRenderer.test.mjs` + `tests/uiShell.test.mjs` (mutation-checked).
+**Not yet:** tapping `{hybrid}` event chords; match % is not shown (a written chord always fits its own voicing);
+**device check** (tap targets on a real phone, Hear it with the silent switch).
 
 **Before any UI change, read `docs/FAMILY-DESIGN.md`** (identical in all three repos) and
 check the change against Tab Translator Pro and Chord Sheet Maker. Family names: Open,
