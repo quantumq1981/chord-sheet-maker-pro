@@ -691,12 +691,94 @@ test('Slash-Rhythm: chords with marks or annotations are tagged with the core th
   assert.equal(CS.isAligned(source, drawn), true);
 });
 
-test('Slash-Rhythm: {hybrid} event chords are drawn but not tappable', () => {
-  const { ctx } = withChordSheet();
-  const source = 'Title: T\nTime: 4/4\n\n- A\n| C | G |\n{hybrid\n  bar1: 1:h(C) 3:h(E7)\n}\n';
+test('Slash-Rhythm: {hybrid} event chords are tappable and point at their own "(chord)"', () => {
+  const { ctx, CS } = withChordSheet();
+  const source =
+    'Title: T\nTime: 4/4\n\n- A\n| C | G |\n{hybrid\n  bar1: 1:h(C) 3:h(E7)\n  bar2: 1:q(G) 2:q 3:h(Am7)\n}\n' +
+    '- B\n| F |\n{hybrid\n  b1: 1h(F!) 3h(Bb)\n}\n';
   const out = ctx.renderHybridDoc(source);
-  assert.ok(out.includes('>E7<'), 'the event chord is drawn');
-  assert.ok(!drawnChords(out).includes('E7'), 'but not tagged');
+  const tagged = [
+    ...out.matchAll(/<text class="hrChord"[^>]* data-chord="([^"]*)" data-hsrc="([^"]*)"/g),
+  ].map((m) => [m[1], m[2]]);
+  assert.deepEqual(tagged, [
+    ['C', '0.0.0'],
+    ['E7', '0.0.1'],
+    ['G', '0.1.0'],
+    ['Am7', '0.1.2'],
+    ['F', '1.0.0'],
+    ['Bb', '1.0.1'],
+  ]);
+  // every address resolves to that very chord in the text, and changing one touches only it
+  for (const [chord, addr] of tagged) {
+    const occ = CS.hybridOccurrenceAt(source, addr);
+    assert.ok(occ, addr);
+    assert.equal(occ.token, chord);
+    assert.equal(source.slice(occ.start, occ.end), chord);
+  }
+  const occ = CS.hybridOccurrenceAt(source, '0.0.1');
+  const changed = CS.replaceOccurrence(source, occ, 'E7#9');
+  assert.match(changed, /bar1: 1:h\(C\) 3:h\(E7#9\)/);
+  assert.equal(changed.replace('E7#9', 'E7'), source);
+  // the new text draws the new chord at the same address
+  const again = [
+    ...ctx.renderHybridDoc(changed).matchAll(/ data-chord="([^"]*)" data-hsrc="0\.0\.1"/g),
+  ];
+  assert.equal(again[0][1], 'E7#9');
+});
+
+test('Slash-Rhythm: "Change every" rewrites the bar lines and the {hybrid} chords', () => {
+  const { CS } = withChordSheet();
+  const source =
+    'Title: T\n\n- A\n| C | G | C |\n{hybrid\n  bar1: 1:h(C) 3:h(G)\n  bar3: 1:w(C)\n}\n';
+  assert.equal(CS.countEvery(source, 'C'), 4);
+  const r = CS.replaceEvery(source, 'C', 'Cmaj7');
+  assert.equal(r.count, 4);
+  assert.match(r.text, /\| Cmaj7 \| G \| Cmaj7 \|/);
+  assert.match(r.text, /bar1: 1:h\(Cmaj7\) 3:h\(G\)/);
+  assert.match(r.text, /bar3: 1:w\(Cmaj7\)/);
+  // the fake-book alignment list is unchanged: {hybrid} chords are not bar-line occurrences
+  assert.deepEqual(
+    Array.from(CS.chordOccurrences(source), (o) => o.token),
+    ['C', 'G', 'C']
+  );
+});
+
+test('Slash-Rhythm: {hybrid} addresses count like the parser (blank lines, other entries, rests, bad tokens)', () => {
+  const { ctx, CS } = withChordSheet();
+  ctx.setStatus = () => {}; // the bad token ('3:zz') is reported through the status line
+  const source =
+    'Title: T\n\n- A\n| C | D |\n\n{hybrid\n\n  sc: push\n  bar2: pm 1:q(D) 2:rq 3:zz 4:q(A7)\n  cue1: soft\n  bar1: 1:w(C)\n}\n';
+  const drawn = [
+    ...ctx
+      .renderHybridDoc(source)
+      .matchAll(/<text class="hrChord"[^>]* data-chord="([^"]*)" data-hsrc="([^"]*)"/g),
+  ].map((m) => m[1] + '@' + m[2]);
+  assert.deepEqual(drawn.sort(), ['A7@0.1.4', 'C@0.3.0', 'D@0.1.1'].sort());
+  for (const d of drawn) {
+    const [chord, addr] = d.split('@');
+    assert.equal(CS.hybridOccurrenceAt(source, addr).token, chord);
+  }
+  assert.equal(CS.hybridOccurrenceAt(source, '0.1.9'), null);
+});
+
+test('Slash-Rhythm: centred event-chord hit areas never overlap', () => {
+  const { ctx } = withChordSheet();
+  const ev = '1:e(C) 1&:e(D) 2:e(E) 2&:e(F) 3:e(G) 3&:e(A) 4:e(B) 4&:e(C)';
+  const out = ctx.renderHybridDoc(
+    `Title: T\n\n- A\n| C | C | C | C |\n{hybrid\n  bar1: ${ev}\n  bar2: ${ev}\n  bar3: ${ev}\n  bar4: ${ev}\n}\n`
+  );
+  const rects = [
+    ...out.matchAll(
+      /<rect class="hrChordHit"[^>]*data-hsrc="(\d+)\.(\d+)\.\d+" x="([\d.-]+)" y="[\d.-]+" width="([\d.]+)"/g
+    ),
+  ].map((m) => ({ bar: m[2], x: Number(m[3]), w: Number(m[4]) }));
+  assert.equal(rects.length, 32);
+  for (let i = 1; i < rects.length; i++)
+    if (rects[i].bar === rects[i - 1].bar)
+      assert.ok(
+        rects[i - 1].x + rects[i - 1].w <= rects[i].x + 1e-6,
+        `rect ${i} overlaps the one before`
+      );
 });
 
 test('Slash-Rhythm: in a split bar no hit area reaches under the next label', () => {
@@ -725,4 +807,39 @@ test('Slash-Rhythm: in a split bar no hit area reaches under the next label', ()
     );
   for (let i = 1; i < rects.length; i++)
     assert.ok(rects[i].x >= texts[i] - 2, 'and starts at its own label');
+});
+
+// Codex P2 on #411: a ";" lyric line inside a {hybrid} block is removed before the render when lyrics are
+// hidden; the address must point at the same chord in the full text either way.
+test('Slash-Rhythm: {hybrid} addresses survive hidden lyric lines', () => {
+  const { ctx, CS } = withChordSheet();
+  const source =
+    'Title: T\n\n- A\n| C | C |\n{hybrid\n  ; la la la\n  bar1: 1:w(C)\n  bar2: 1:w(C)\n}\n';
+  const filtered = source
+    .split('\n')
+    .filter((l) => !l.trim().startsWith(';'))
+    .join('\n');
+  for (const shown of [source, filtered]) {
+    const addrs = [
+      ...ctx.renderHybridDoc(shown).matchAll(/<text class="hrChord"[^>]* data-hsrc="([^"]*)"/g),
+    ].map((m) => m[1]);
+    assert.equal(addrs.length, 2);
+    // the second drawn chord (bar 2) resolves to bar 2's "(C)" in the FULL source
+    const occ = CS.hybridOccurrenceAt(source, addrs[1]);
+    assert.equal(source.slice(occ.start - 10, occ.end), 'bar2: 1:w(C');
+  }
+});
+
+// Codex P2 on #411: a chord's own parentheses are part of it ("C7(b9)"), unlike a group's "(A B)".
+test('Slash-Rhythm: chord-quality parentheses stay with the chord', () => {
+  const { ctx, CS } = withChordSheet();
+  const source = 'Title: T\n\n- A\n| C7(b9) | (F G)x2 |\n{hybrid\n  bar1: 1:w(C7(b9))\n}\n';
+  const occ = CS.hybridOccurrenceAt(source, '0.0.0');
+  assert.equal(occ.token, 'C7(b9)');
+  assert.match(CS.replaceOccurrence(source, occ, 'Dm'), /bar1: 1:w\(Dm\)\n/);
+  assert.match(ctx.renderHybridDoc(source), /data-chord="C7\(b9\)" data-hsrc="0\.0\.0"/);
+  assert.deepEqual(
+    Array.from(CS.chordOccurrences(source), (o) => o.token),
+    ['C7(b9)', 'F', 'G']
+  );
 });

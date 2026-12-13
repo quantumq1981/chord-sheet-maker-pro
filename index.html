@@ -5897,11 +5897,19 @@ document.getElementById('btnPerfLyrics').addEventListener('click', () => {
     if (!hit || !preview.contains(hit)) return;
     const el = hit.classList.contains('hrChordHit') ? hit.nextElementSibling : hit;
     if (!el) return;
-    const drawnEls = Array.from(preview.querySelectorAll('.chord[data-chord], .hrChord[data-chord]'));
-    const drawn = drawnEls.map(x => x.getAttribute('data-chord'));
     const token = el.getAttribute('data-chord');
     const text = sourceEl.value;
-    const occ = CS.isAligned(text, drawn) ? CS.chordOccurrences(text)[drawnEls.indexOf(el)] : null;
+    let occ = null;
+    const hsrc = el.getAttribute('data-hsrc');
+    if (hsrc) {
+      // a {hybrid} event chord: its own "(chord)" in the block, found by address
+      const h = CS.hybridOccurrenceAt(text, hsrc);
+      occ = h && h.token === token ? h : null;
+    } else {
+      const drawnEls = Array.from(preview.querySelectorAll('.chord[data-chord], .hrChord[data-chord]:not([data-hsrc])'));
+      const drawn = drawnEls.map(x => x.getAttribute('data-chord'));
+      occ = CS.isAligned(text, drawn) ? CS.chordOccurrences(text)[drawnEls.indexOf(el)] : null;
+    }
     fill(token, occ || null);
     if (typeof sheet.showModal === 'function') { if (!sheet.open) sheet.showModal(); } else sheet.setAttribute('open', '');
   });
