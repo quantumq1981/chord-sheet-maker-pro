@@ -254,45 +254,196 @@ function transposeChordSimple(ch, semis, pref){
   return `${prefix}${transposed}`;
 }
 
+/* ── Whole-chart transpose ────────────────────────────────────────────────────
+   transposeWholeText moves EVERYTHING a chart holds by `semis` and breaks nothing
+   (2026-12-18: choosing a key now moves the chart, so this is the Key control's
+   engine as well as ▲▼'s):
+     - the Key: header moves; every other "Word:" header line (Title, Capo, Tuning,
+       Tempo Map, …) is kept — it used to be read as chords ("Capo: 2" → "Bapo: 2");
+     - bar lines move, and keep their indentation (the parser reads indent);
+     - {hybrid} blocks: the chord in each bar event "(…)" moves; bar labels, beats,
+       durations, flags, pm, cues stay ("bar1:" used to come back "bbar1:");
+     - {tab} voicings and {hybrid} tabN shapes move their FRETS with the chord: the
+       same shape `semis` frets along, or an octave the other way when that would
+       leave the neck (an open chord down a semitone); a voicing neither fits is left
+       out rather than left wrong;
+     - "// Name frets" diagram definitions move the same way, in single-digit frets
+       (a fingering is kept only when no open string becomes fretted);
+     - lyric / comment / marker lines, {vt} notation and anything unknown are kept. */
+// "Word: value" / "Two words: value" — the colon followed by a space or the line end, so a
+// bar line ending in a repeat ("C G :|") is never read as a header; no word of the label
+// may be a chord.
+const _TR_HEADER = /^(\s*)([A-Za-z][A-Za-z ]{0,24}?)(\s*:(?:\s+|$))(.*)$/;
+const _TR_CHORD_WORD = /^[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add|M|\d)*$/;
+const _trIsHeader = (label) => !label.trim().split(/\s+/).some((w) => _TR_CHORD_WORD.test(w));
+const _TR_HYBRID_LINE = /^(\s*)(bar\d+|b\d+|tab\d+|t\d+)(\s*:\s*)(.*)$/i;
+
+/** Frets (numbers / 'x' / '-') moved by semis, or by semis ∓ 12 if that alone fits
+ *  [0, maxFret]; null when neither does. */
+function _shiftFrets(frets, semis, maxFret){
+  const tryShift = (d) => {
+    const out = [];
+    for (const f of frets){
+      if (typeof f !== 'number'){ out.push(f); continue; }
+      const n = f + d;
+      if (n < 0 || n > maxFret) return null;
+      out.push(n);
+    }
+    return out;
+  };
+  const first = tryShift(semis);
+  if (first) return first;
+  if (semis === 0) return null;
+  return tryShift(semis < 0 ? semis + 12 : semis - 12);
+}
+
+/** "4,x,3,5,4,4" → moved list string, or null. Keeps the separator spacing. */
+function _shiftFretList(list, semis){
+  const parts = list.split(',');
+  const vals = parts.map((p) => {
+    const t = p.trim();
+    if (/^\d+$/.test(t)) return parseInt(t, 10);
+    return t;
+  });
+  const moved = _shiftFrets(vals, semis, 24);
+  if (!moved) return null;
+  return parts.map((p, i) => {
+    const lead = p.match(/^\s*/)[0], trail = p.match(/\s*$/)[0];
+    return lead + String(moved[i]) + trail;
+  }).join(',');
+}
+
+/** One {tab} entry "Name: frets" moved, or null when it can't be. */
+function _transposeTabEntry(entry, semis, pref){
+  const m = entry.match(/^(\s*)([A-G][^:]*?)(\s*:\s*)(.+?)(\s*)$/);
+  if (!m) return entry;
+  const frets = _shiftFretList(m[4], semis);
+  if (frets == null) return null;
+  return m[1] + transposeChordSimple(m[2], semis, pref) + m[3] + frets + m[5];
+}
+
+/** "// Name x32010[fingers]" moved (single-digit frets), or null. */
+function _transposeDiagramLine(line, semis, pref){
+  const m = line.match(/^(\s*\/\/\s*)(\S+)(\s+)([0-9xX]{6})([0-9]{6})?(\s*)$/);
+  if (!m) return line;
+  const frets = m[4].split('').map((c) => (c === 'x' || c === 'X' ? c : parseInt(c, 10)));
+  const moved = _shiftFrets(frets, semis, 9);
+  if (!moved) return null;
+  const openFretted = frets.some((f, i) => f === 0 && moved[i] !== 0);
+  const fingers = m[5] && !openFretted ? m[5] : '';
+  return m[1] + transposeChordSimple(m[2], semis, pref) + m[3] + moved.join('') + fingers + m[6];
+}
+
+/** A {hybrid} bar line's events: the chord inside each "(…)" moves (one level of
+ *  nested parentheses kept, e.g. "(F7(13))"). */
+function _transposeHybridEvents(rest, semis, pref){
+  return rest.replace(/\(((?:[^()]|\([^()]*\))*)\)/g, (all, chord) => {
+    const c = chord.trim();
+    if (!c) return all;
+    return '(' + transposeChordSimple(c, semis, pref) + ')';
+  });
+}
+
 function transposeWholeText(text, semis){
-  const keyMatch = text.match(/^Key:\s*(.+)$/im);
-  const key = keyMatch ? keyMatch[1].trim() : '';
   // Family default: always spell with the canonical enharmonics (Bb C# Eb F# Ab),
   // regardless of key. (detectNotationPreferenceFromKeyOrText kept for callers/tests.)
   const pref = 'default';
+  if (!semis) return text;
 
   const lines = text.split(/\r?\n/);
   const out = [];
+  let block = null; // 'tab' | 'hybrid' | 'other' while inside a multi-line {…} block
+
   for (const line of lines){
-    const m = line.match(/^Key:\s*(.+)$/i);
-    if (m){
-      const oldKey = m[1].trim();
-      const trKey = transposeChordSimple(oldKey, semis, pref);
-      out.push(`Key: ${trKey}`);
-      continue;
-    }
-
-    // preserve marker lines and meta lines except chord payload
-    if (/^(Title|Composer|Artist|Style|Tempo|Time)\s*:/i.test(line.trim())){
-      out.push(line);
-      continue;
-    }
     const trimmed = line.trim();
-    if (!trimmed){
+
+    if (block){
+      if (trimmed === '}' ){ out.push(line); block = null; continue; }
+      const closes = trimmed.endsWith('}');
+      const body = closes ? line.slice(0, line.lastIndexOf('}')) : line;
+      const tail = closes ? line.slice(line.lastIndexOf('}')) : '';
+      let moved = body;
+      if (block === 'tab'){
+        moved = body.trim() ? _transposeTabEntry(body, semis, pref) : body;
+      } else if (block === 'hybrid'){
+        const h = body.match(_TR_HYBRID_LINE);
+        if (h){
+          if (/^t/i.test(h[2])){
+            const sh = h[4].match(/^(.*?)(\s*@.*)?$/);
+            const frets = _shiftFretList(sh[1], semis);
+            moved = frets == null ? null : h[1] + h[2] + h[3] + frets + (sh[2] || '');
+          } else {
+            moved = h[1] + h[2] + h[3] + _transposeHybridEvents(h[4], semis, pref);
+          }
+        }
+      }
+      if (moved == null){
+        if (closes) out.push(line.match(/^\s*/)[0] + tail.trim());
+      } else {
+        out.push(moved + tail);
+      }
+      if (closes) block = null;
+      continue;
+    }
+
+    if (!trimmed){ out.push(line); continue; }
+
+    // {tab …} voicings — single line or the start of a block
+    if (trimmed.startsWith('{tab')){
+      if (trimmed.endsWith('}')){
+        const lead = line.match(/^\s*/)[0];
+        const inner = trimmed.slice(4, -1).trim();
+        const entries = inner.replace(/\s+(?=[A-G][^\s:]*\s*:)/g, '\n').split('\n')
+          .map((e) => _transposeTabEntry(e, semis, pref)).filter((e) => e != null);
+        out.push(lead + '{tab' + (entries.length ? ' ' + entries.join(' ') : '') + '}');
+      } else {
+        block = 'tab';
+        const after = line.slice(line.indexOf('{tab') + 4);
+        if (after.trim()){
+          const e = _transposeTabEntry(after, semis, pref);
+          out.push(line.slice(0, line.indexOf('{tab') + 4) + (e == null ? '' : e));
+        } else out.push(line);
+      }
+      continue;
+    }
+    if (trimmed.startsWith('{hybrid')){
+      if (!trimmed.endsWith('}')) block = 'hybrid';
+      out.push(line);
+      continue;
+    }
+    if (trimmed.startsWith('{')){
+      // {vt …} notation and other directives: kept as they are
+      if (!trimmed.endsWith('}')) block = 'other';
       out.push(line);
       continue;
     }
 
-    // marker lines
+    // chord-diagram definition: "// Name x32010"
+    if (trimmed.startsWith('//')){
+      const d = _transposeDiagramLine(line, semis, pref);
+      if (d != null) out.push(d);
+      continue;
+    }
+
+    // header lines: only Key moves
+    const hm = line.match(_TR_HEADER);
+    if (hm && _trIsHeader(hm[2])){
+      if (/^key$/i.test(hm[2].trim())) out.push(hm[1] + hm[2] + hm[3] + transposeChordSimple(hm[4].trim(), semis, pref));
+      else out.push(line);
+      continue;
+    }
+
+    // marker lines (sections, lyrics, comments, page breaks)
     if (/^[-:=;#\+]/.test(trimmed)){
       out.push(line);
       continue;
     }
 
-    // chord lines: transpose tokens
+    // chord lines: transpose tokens, keep the indentation
+    const indent = line.match(/^\s*/)[0];
     const tokens = tokenizeBars(line);
     const t2 = tokens.map(tok => transposeChordToken(tok, semis, pref));
-    out.push(t2.join(' '));
+    out.push(indent + t2.join(' '));
   }
   return out.join('\n');
 }

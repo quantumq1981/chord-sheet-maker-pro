@@ -936,3 +936,68 @@ test('Phase 7: chords on the chart carry data-chord; a change goes through the c
   assert.match(body, /const to = CS\.chartToken\(typed\);/); // spaces out before writing
   assert.doesNotMatch(body, /\b(alert|confirm|prompt)\(/);
 });
+
+// ── One Key control (family design rule K, 2026-12-18) ──────────────────────
+// The Key chip renamed the "Key:" header while ▲▼ moved the chords — a chart in
+// A♭ set to "G" kept A♭ chords under a G header. Now the Key chip, − / +, ↺ and the
+// shortcuts all MOVE the chart through one function; "Written in" only renames.
+
+test('Key control: keyControl.js loads before the inline script and ships', () => {
+  const tag = html.indexOf('<script src="keyControl.js"></script>');
+  assert.ok(tag > 0 && tag < html.indexOf('<script>', tag), 'before the inline script');
+  assert.match(ci, /node --check[^\n]*keyControl\.js/);
+  assert.match(read('sw.js'), /'\.\/keyControl\.js'/);
+});
+
+test('Key control: the Key chip is a picker that moves the chords, and offers the rename separately', () => {
+  const chip = html.slice(html.indexOf('function keyChip(){'));
+  const body = chip.slice(0, chip.indexOf('function openWrittenIn('));
+  assert.match(
+    body,
+    /document\.createElement\('span'\)/,
+    'a span, so the text editor never opens for Key'
+  );
+  assert.match(body, /<select class="songChipSelect">/);
+  assert.match(body, /moveChartKey\(step, \{ toast: true \}\)/, 'a choice moves the chart');
+  assert.match(
+    body,
+    /v === 'rename'[\s\S]*openWrittenIn\(\)/,
+    'the rename is a separate, labelled choice'
+  );
+  assert.doesNotMatch(body, /setSongDetail/, 'the chip never renames the Key line itself');
+  assert.match(css, /\.songChipSelect \{[\s\S]*?font-size: 16px/, '16px: no iOS zoom on focus');
+});
+
+test('Key control: − / +, ↺ and the shortcuts go through moveChartKey; the old counter is gone', () => {
+  assert.doesNotMatch(html, /currentTranspose/);
+  const dt = html.slice(html.indexOf('function doTranspose(delta){'));
+  assert.match(dt.slice(0, 120), /moveChartKey\(chartKeyState\(\)\.shift \+ delta\)/);
+  const reset = html.slice(html.indexOf("getElementById('btnTransposeReset').addEventListener"));
+  assert.match(
+    reset.slice(0, 300),
+    /moveChartKey\(0, \{ toast: true \}\)/,
+    '↺ goes back to the written key'
+  );
+  assert.match(html, /resetBtn\.disabled = !st\.shift/, '↺ is off when the chart is as written');
+});
+
+test('Key control: "Written in" (Chart settings) renames only, and says so', () => {
+  const f = html.slice(html.indexOf('<label for="setWrittenIn">'));
+  assert.match(f.slice(0, 600), /renames it only[\s\S]*the chords stay/);
+  const h = html.slice(html.indexOf("const sel = document.getElementById('setWrittenIn');"));
+  const body = h.slice(0, 3000);
+  assert.match(body, /setSongDetail\(before, 'key', sel\.value\)/);
+  assert.match(body, /keyAnchor = null/, 'a renamed chart has nothing to go back to');
+  assert.match(body, /renamed only, the chords stayed/);
+  assert.match(body, /label: 'Undo'/);
+});
+
+test('Key control: the state the chips read is declared before the chips render on load', () => {
+  const decl = html.indexOf("const _keyDetect = { text: null, key: '' };");
+  const anchor = html.indexOf('let keyAnchor = null;');
+  const chips = html.indexOf('// Song-detail chips (UI redesign Phase 3)');
+  assert.ok(
+    decl > 0 && anchor > 0 && decl < chips && anchor < chips,
+    'no temporal-dead-zone crash on load'
+  );
+});

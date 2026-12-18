@@ -200,6 +200,12 @@
     margin-bottom:10px;
   }
 
+  .field .fieldNote{
+    margin-top:4px;
+    font-size:12px;
+    line-height:1.35;
+    color:var(--muted);
+  }
   .field label{
     display:block;
     font-size:12px;
@@ -2259,7 +2265,7 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
           <div class="btn-pill" title="Transpose">
             <button id="btnTransposeDown" title="Down one semitone">−1</button>
             <button id="btnTransposeUp" title="Up one semitone">+1</button>
-            <button id="btnTransposeReset" title="Reset transposition">↺</button>
+            <button id="btnTransposeReset" title="Back to the key the chart is written in" aria-label="Back to the key the chart is written in">↺</button>
           </div>
         </div>
 
@@ -2357,7 +2363,7 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
             <summary>Quick start (3 steps)</summary>
             <ol>
               <li><strong>Open — get a chart in:</strong> tap <strong>Import</strong>, or type chords in the chart text (on a phone: <strong>Edit</strong>) to load a <em>Guitar Pro</em>, <em>MusicXML</em>, <em>PDF</em>, <em>ChordPro</em>, or <em>Ultimate&nbsp;Guitar</em> file.</li>
-              <li><strong>Chart — shape it:</strong> <strong>−1 / +1</strong> transposes (↺ resets), <strong>▶ Play</strong> lets you hear it, <strong>Chart settings</strong> sets bars-per-row, fonts, chord spellings and the Real Book look.</li>
+              <li><strong>Chart — shape it:</strong> <strong>Key</strong> above the chart moves it to another key (so do <strong>−1 / +1</strong>; ↺ goes back to the key it is written in — <strong>Chart settings → Written in</strong> only renames the key), <strong>▶ Play</strong> lets you hear it, <strong>Chart settings</strong> sets bars-per-row, fonts, chord spellings and the Real Book look.</li>
               <li><strong>Perform — get it out:</strong> <strong>Share</strong> opens one sheet: print or save as PDF, a PDF file, an image, the text, a setlist, MusicXML, fake book and ChordPro. <strong>Perform Lyrics</strong> is here too.</li>
               <li><strong>Library — keep it:</strong> <strong>Save</strong> adds the chart to your songs; tap a song in the list to open it. <strong>Setlists</strong> holds Stage Sheets and Backup &amp; Restore.</li>
               <li><strong>Tools</strong> (top right, or Ctrl/⌘&nbsp;K) has everything else, grouped by job: <em>Practice</em> (Perform Lyrics, Play-Along, Tuner, Tune Trainer), <em>Notation editors</em> (ChordSlashML, ABC, Tab View), <em>Arrange &amp; convert</em> (Brass Section, Real Book layout, Scaffold rhythm, Tab Translator Pro) and <em>Last import</em> (Import Details).</li>
@@ -3019,6 +3025,13 @@ Tempo: 130
           <button class="outline" id="btnRealBookLayout" title="Rewrite the chart source: remove lyric lines and divider lines, box the section markers, fold repeated sections into |: :| with 1st/2nd endings, 4 bars per line">&#8594; Real Book layout (rewrites source)</button>
         </div>
       </div>
+      <!-- One Key control (family design row K): Key above the chart MOVES the chords;
+           this only RENAMES the key the chart is written in. -->
+      <div class="field" style="grid-column:1/-1">
+        <label for="setWrittenIn">Written in</label>
+        <select id="setWrittenIn" aria-describedby="writtenInNote"></select>
+        <div class="fieldNote" id="writtenInNote">The key the chart is written in. This renames it only &mdash; the chords stay where they are. To play the chart in another key, use <b>Key</b> above the chart (or &minus; / +).</div>
+      </div>
       <div class="field">
         <label>Chart Style</label>
         <select id="setChartStyle">
@@ -3430,6 +3443,7 @@ Tempo: 130
      report a change or offer Undo — no alert / confirm / prompt. -->
 <div class="toastHost" id="toastHost" aria-live="polite"></div>
 <script src="songDetails.js"></script>
+<script src="keyControl.js"></script>
 <script src="libraryList.js"></script>
 <script src="toast.js"></script>
 <script src="chordSheet.js"></script>
@@ -3459,7 +3473,11 @@ function songDetails(){
   return window.SongDetails.readSongDetails(sourceEl.value);
 }
 
-let currentTranspose = 0;
+// The key the chart is written in while it is moved (keyControl.js anchor; family rule K).
+let keyAnchor = null;
+// The key read from the chords when the chart has no Key: line (memoised per text). Declared
+// here, above the song-detail chips that render on load (a later const is a TDZ crash).
+const _keyDetect = { text: null, key: '' };
 let notationPreference = 'sharp';
 let validationWarnings = [];
 
@@ -4970,6 +4988,11 @@ sourceEl.addEventListener('input', _debouncedPreview);
     queued = false;
     if (editing) return; // never replace the field the user is typing in
     SD.songDetailChips(songDetails()).forEach(function(c, i){
+      if (c.id === 'key'){
+        const k = keyChip();
+        if (box.children[i] !== k) box.insertBefore(k, box.children[i] || null);
+        return;
+      }
       let b = box.querySelector('button[data-field="' + c.id + '"]');
       if (!b){
         b = document.createElement('button');
@@ -5077,6 +5100,134 @@ sourceEl.addEventListener('input', _debouncedPreview);
   new MutationObserver(queue).observe(previewEl, { childList: true });
   sourceEl.addEventListener('input', queue);
   render();
+
+  // The Key chip is the one Key control (family design rule K): a native picker over
+  // the chip — choosing a key MOVES the chords (moveChartKey); the last choice opens
+  // "Written in" in Chart settings, the separate rename-only correction.
+  function keyChip(){
+    let wrap = box.querySelector('span[data-field="key"]');
+    if (!wrap){
+      wrap = document.createElement('span');
+      wrap.dataset.field = 'key';
+      wrap.innerHTML = '<span class="songChipLabel">Key</span><span class="songChipValue"></span>' +
+        '<span class="songChipStep"></span><select class="songChipSelect"></select>';
+      const sel = wrap.querySelector('select');
+      sel.addEventListener('change', function(){
+        const v = sel.value;
+        if (v === 'rename'){
+          sel.value = sel.dataset.current || '0';
+          openWrittenIn();
+          return;
+        }
+        const step = parseInt(v, 10);
+        if (!isNaN(step)) moveChartKey(step, { toast: true });
+      });
+    }
+    const st = chartKeyState();
+    const has = !!st.current;
+    const cls = 'songChip isKey' + (has ? '' : ' isEmpty') + (st.shift ? ' isMoved' : '');
+    if (wrap.className !== cls) wrap.className = cls;
+    wrap.querySelector('.songChipLabel').textContent = has ? 'Key' : '+ Key';
+    wrap.querySelector('.songChipValue').textContent = has ? st.current : '';
+    wrap.querySelector('.songChipStep').textContent = st.shift ? _signedStep(st.shift) : (st.source === 'detected' ? 'detected' : '');
+    const sel = wrap.querySelector('select');
+    const sig = JSON.stringify([st.options.map(function(o){ return o.label; }), st.shift]);
+    if (sel.dataset.sig !== sig){
+      sel.dataset.sig = sig;
+      sel.innerHTML = '';
+      const move = document.createElement('optgroup');
+      move.label = 'Move the chords to';
+      st.options.forEach(function(o){
+        const opt = document.createElement('option');
+        opt.value = String(o.step);
+        opt.textContent = o.label;
+        move.appendChild(opt);
+      });
+      sel.appendChild(move);
+      const fix = document.createElement('optgroup');
+      fix.label = 'Wrong key on the chart?';
+      const ren = document.createElement('option');
+      ren.value = 'rename';
+      ren.textContent = 'Rename the key only (chords stay)\u2026';
+      fix.appendChild(ren);
+      sel.appendChild(fix);
+    }
+    sel.dataset.current = String(st.shift);
+    sel.value = String(st.shift);
+    const aria = (has ? 'Key ' + st.current + (st.shift ? ', moved ' + _signedStep(st.shift) + ' from ' + st.written : '') : 'Key not set') +
+      '. Choose a key to move the chords to it.';
+    if (sel.getAttribute('aria-label') !== aria) sel.setAttribute('aria-label', aria);
+    return wrap;
+  }
+  function openWrittenIn(){
+    const panel = document.getElementById('settingsPanel');
+    if (panel && !panel.classList.contains('open')) document.getElementById('btnSettings').click();
+    const w = document.getElementById('setWrittenIn');
+    if (w) requestAnimationFrame(function(){ w.scrollIntoView({ behavior: 'smooth', block: 'center' }); w.focus(); });
+  }
+})();
+
+// "Written in" (Chart settings): renames the key the chart is written in — the
+// chords stay. The separate, labelled correction of family design rule K; moving
+// the chart to another key is the Key chip / − / +.
+(function(){
+  const sel = document.getElementById('setWrittenIn');
+  if (!sel || !window.KeyControl || !window.SongDetails) return;
+  const choices = window.KeyControl.writtenInChoices();
+  function build(extra){
+    sel.innerHTML = '';
+    const none = document.createElement('option');
+    none.value = '';
+    none.textContent = 'Not set';
+    sel.appendChild(none);
+    if (extra){
+      const o = document.createElement('option');
+      o.value = extra;
+      o.textContent = 'Written in ' + extra + ' (as on the chart)';
+      sel.appendChild(o);
+    }
+    [['Major', choices.major], ['Minor', choices.minor]].forEach(function(g){
+      const og = document.createElement('optgroup');
+      og.label = g[0];
+      g[1].forEach(function(k){
+        const o = document.createElement('option');
+        o.value = k;
+        o.textContent = 'Written in ' + k;
+        og.appendChild(o);
+      });
+      sel.appendChild(og);
+    });
+    sel.dataset.extra = extra || '';
+  }
+  function sync(){
+    const k = window.KeyControl.keyLineOf(sourceEl.value);
+    const listed = !k || choices.major.indexOf(k) >= 0 || choices.minor.indexOf(k) >= 0;
+    const extra = listed ? '' : k;
+    if (sel.dataset.extra !== extra || !sel.options.length) build(extra);
+    if (sel.value !== k) sel.value = k;
+  }
+  sel.addEventListener('change', function(){
+    const before = sourceEl.value;
+    const was = window.KeyControl.keyLineOf(before);
+    const next = window.SongDetails.setSongDetail(before, 'key', sel.value);
+    if (next === before) return;
+    keyAnchor = null; // the written key changed: nothing to go back to
+    _applyChartText(next);
+    const now = window.KeyControl.keyLineOf(next);
+    const text = (now ? 'Written in ' + now : 'Key removed') + ' \u2014 renamed only, the chords stayed';
+    setStatus(text + '.');
+    showToast({
+      text: text,
+      action: { label: 'Undo', fn: function(){
+        if (sourceEl.value !== next){ setStatus('The chart changed since \u2014 nothing undone.', 'warning'); return; }
+        _applyChartText(before);
+        setStatus(was ? 'Written in ' + was + ' again.' : 'Key removed again.');
+      } },
+    });
+  });
+  sourceEl.addEventListener('input', sync);
+  new MutationObserver(sync).observe(previewEl, { childList: true });
+  sync();
 })();
 
 /* =========================================================
@@ -5627,7 +5778,10 @@ fileInput.addEventListener('change', async () => {
 ========================================================= */
 document.getElementById('btnTransposeDown').addEventListener('click', () => doTranspose(-1));
 document.getElementById('btnTransposeUp').addEventListener('click', () => doTranspose(1));
-document.getElementById('btnTransposeReset').addEventListener('click', () => { currentTranspose = 0; updatePreview(); setStatus('Transpose reset.'); });
+document.getElementById('btnTransposeReset').addEventListener('click', () => {
+  if (!chartKeyState().shift){ setStatus('The chart is in the key it is written in.'); return; }
+  moveChartKey(0, { toast: true });
+});
 
 // ── Audio playback — "hear your chart" (window.AudioPlayback) ───────────────
 (function(){
@@ -5707,13 +5861,72 @@ document.getElementById('btnTransposeReset').addEventListener('click', () => { c
   }
 })();
 
-function doTranspose(delta){
-  currentTranspose += delta;
-  const tr = transposeWholeText(sourceEl.value, delta);
-  sourceEl.value = tr;
-  extractHeaderFromText(tr);
+/* ── One Key control (family design rule K, 2026-12-18) ───────────────────────
+   Choosing a key MOVES the chords (the Key chip, − / +, ↺ and the shortcuts all go
+   through moveChartKey); "Written in" in Chart settings only renames. The step is
+   counted from the key the chart is written in (KeyControl anchor), and going back
+   to it restores the chart's own text exactly. */
+function detectedChartKey(text){
+  if (_keyDetect.text === text) return _keyDetect.key;
+  let key = '';
+  try {
+    if (window.KeyControl && !window.KeyControl.keyLineOf(text) && window.ChordTheory && window.ChordTheory.inferKeyFromChords){
+      const doc = parseCSMPN(text);
+      const chords = [];
+      for (const b of doc.blocks || []){
+        if (b.type !== 'bars') continue;
+        for (const tok of b.tokens || []){
+          if (isBarlineToken(tok)) continue;
+          for (const c of String(tok).replace(/[\[\]()?]/g, ' ').split(/[_\s]+/)) if (/^[A-G]/.test(c)) chords.push(c);
+        }
+      }
+      key = window.ChordTheory.inferKeyFromChords(chords) || '';
+    }
+  } catch (e){ key = ''; }
+  _keyDetect.text = text; _keyDetect.key = key;
+  return key;
+}
+function chartKeyState(){
+  if (!window.KeyControl) return { current: '', written: '', shift: 0, source: 'none', options: [] };
+  return window.KeyControl.keyState({ text: sourceEl.value, anchor: keyAnchor, detected: detectedChartKey(sourceEl.value) });
+}
+function _signedStep(n){ return (n > 0 ? '+' : '\u2212') + Math.abs(n); }
+function _keyStepText(st){
+  const cur = st.options.find(function(o){ return o.current; });
+  if (cur && cur.name) return 'Key ' + cur.name + (st.shift ? ' (' + _signedStep(st.shift) + ')' : ', as written');
+  return st.shift ? 'Moved ' + _signedStep(st.shift) + ' semitone' + (Math.abs(st.shift) === 1 ? '' : 's') : 'Back as written';
+}
+function _applyChartText(text){
+  sourceEl.value = text;
+  extractHeaderFromText(text);
   updatePreview();
-  setStatus(`Transposed ${currentTranspose >= 0 ? '+' : ''}${currentTranspose} semitone(s).`);
+  sourceEl.dispatchEvent(new Event('input', { bubbles: true }));
+}
+/** Move the chart to `step` semitones from the key it is written in. */
+function moveChartKey(step, opts){
+  if (!window.KeyControl) return false;
+  const before = sourceEl.value, beforeAnchor = keyAnchor;
+  const r = window.KeyControl.moveTo({ text: before, anchor: keyAnchor, step: step, transposeText: transposeWholeText, detected: detectedChartKey(before) });
+  if (!r) return false;
+  keyAnchor = r.anchor;
+  _applyChartText(r.text);
+  const what = _keyStepText(chartKeyState());
+  setStatus(what + ' \u2014 the chords moved.');
+  if (opts && opts.toast){
+    showToast({
+      text: what + ' \u2014 chords moved',
+      action: { label: 'Undo', fn: function(){
+        if (sourceEl.value !== r.text){ setStatus('The chart changed since \u2014 nothing undone.', 'warning'); return; }
+        keyAnchor = beforeAnchor;
+        _applyChartText(before);
+        setStatus(_keyStepText(chartKeyState()) + '.');
+      } },
+    });
+  }
+  return true;
+}
+function doTranspose(delta){
+  moveChartKey(chartKeyState().shift + delta);
 }
 
 // Print / PDF for the main chart. With Print Fit = "Fit to one page" the chart
@@ -5763,12 +5976,18 @@ document.getElementById('btnPrint').addEventListener('click', printChart);
     miniPlay.classList.toggle('playing', playing);
   }
   let keyQueued = false;
+  const resetBtn = document.getElementById('btnTransposeReset');
   function syncKey(){
     keyQueued = false;
-    const m = /^\s*Key:\s*(.+?)\s*$/im.exec(sourceEl.value || '');
-    const shift = (typeof currentTranspose === 'number' && currentTranspose)
-      ? ' (' + (currentTranspose > 0 ? '+' : '') + currentTranspose + ')' : '';
-    keyLabel.textContent = (m ? 'Key ' + m[1] : 'Key') + shift;
+    const st = chartKeyState();
+    const shift = st.shift ? ' (' + _signedStep(st.shift) + ')' : '';
+    keyLabel.textContent = (st.current ? 'Key ' + st.current + (st.source === 'detected' ? '?' : '') : 'Key') + shift;
+    if (resetBtn){
+      resetBtn.disabled = !st.shift;
+      const back = st.shift && st.written ? 'Back to ' + st.written + ', the key the chart is written in' : 'Back to the key the chart is written in';
+      resetBtn.title = back;
+      resetBtn.setAttribute('aria-label', back);
+    }
   }
   function queueKey(){
     if (keyQueued) return;
