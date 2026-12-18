@@ -2954,3 +2954,11 @@ Tests `tests/chordSheet.test.mjs` + `tests/uiShell.test.mjs` Phase 7 block. Gate
 `{hybrid}` event chords stay untagged (the sheet doesn't edit `{hybrid}` blocks yet). The Slash-Rhythm page card fits
 the screen under 900 px (screen only); `.chordSheet [hidden]` (an empty "Could also be" showed); a vertical touch
 area on fake-book chords. Gates: 1114 + 486. Not yet: event chords, device check.
+
+## FAMILY-DESIGN: row K — one Key control (2026-12-18)
+
+Tab Translator Pro fused its key controls after an owner report ("why would you change the key but not transpose the
+chords"): choosing a key in the chart toolbar TRANSPOSES; renaming the written key is a separate, labelled correction; an
+edited chord is marked ✎, never "*". `docs/FAMILY-DESIGN.md` §5 gained row **K** (byte-identical in all three repos again —
+this copy also gained the W5 / W6 rows it was missing). **Pending here:** the song-details **Key** chip renames the
+`Key:` header while ▲▼ transposes — the same confusion; fuse them the same way. No behaviour change in this commit.
