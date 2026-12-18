@@ -194,6 +194,99 @@ describe('transposeWholeText', () => {
   });
 });
 
+// ── transposeWholeText — the whole chart moves (2026-12-18, the Key control) ──
+// Choosing a key now moves the chart, so the transpose must move EVERYTHING a
+// chord sheet holds and break nothing: header lines other than Key are not
+// chords ("Capo: 2" came back "Bapo: 2"), {hybrid} rhythm lines kept their bar
+// labels ("bar1:" came back "bbar1:") and their chords, {tab} voicings and
+// diagram lines move their frets with the name, and indentation stays.
+
+describe('transposeWholeText moves the whole chart', () => {
+  const CHART = [
+    'Title: Test',
+    'Key: Ab',
+    'Capo: 2',
+    'Tuning: Drop D',
+    'Tempo Map: 1=100 5=110',
+    'Feel: Swing',
+    '',
+    '- Verse',
+    '  | Ab6 | Bbm7 Eb7 | Db/F | % |',
+    '; Rockin around the christmas tree',
+    '{tab',
+    '  Ab6: 4,x,3,5,4,4',
+    '  G: 3,0,0,0,2,3',
+    '}',
+    '{hybrid',
+    '  sectionCue: Big band feel',
+    '  bar1: 1:q(Ab6) 2:q(Db) 3:h(Eb7)!',
+    '  b2: 1q(F7(13)) 2q pm',
+    '  tab1: 4,x,3,5,4,4 @ 1',
+    '  cue1: Hold the Ab',
+    '}',
+    '// Ab6 4x3544',
+    '- Chorus',
+    '|: Fm7 | Bb7 :| 2:4 Eb7 | [Ab Db] | N.C. |',
+  ].join('\n');
+  const down = ctx.transposeWholeText(CHART, -1);
+  const lines = down.split('\n');
+
+  it('only the Key header moves; Capo, Tuning, Tempo Map and other header lines stay', () => {
+    assert.ok(lines.includes('Key: G'), down);
+    for (const l of [
+      'Title: Test',
+      'Capo: 2',
+      'Tuning: Drop D',
+      'Tempo Map: 1=100 5=110',
+      'Feel: Swing',
+    ])
+      assert.ok(lines.includes(l), `${l} kept:\n${down}`);
+  });
+  it('bar lines move and keep their indentation', () => {
+    assert.ok(lines.includes('  | G6 | Am7 D7 | C/E | % |'), down);
+    assert.ok(down.includes('|: Em7 | A7 :| 2:4 D7 | [G C] | N.C. |'), down);
+  });
+  it('{hybrid} chords move; bar labels, cues, flags and pm stay', () => {
+    assert.ok(lines.includes('  bar1: 1:q(G6) 2:q(C) 3:h(D7)!'), down);
+    assert.ok(lines.includes('  b2: 1q(E7(13)) 2q pm'), down);
+    assert.ok(lines.includes('  sectionCue: Big band feel'), down);
+    assert.ok(lines.includes('  cue1: Hold the Ab'), down);
+    assert.ok(!/bbar|Bbar/.test(down), down);
+  });
+  it('{tab} voicings and tabN shapes move their frets with the name', () => {
+    assert.ok(lines.includes('  G6: 3,x,2,4,3,3'), down);
+    assert.ok(lines.includes('  tab1: 3,x,2,4,3,3 @ 1'), down);
+  });
+  it('a voicing that would go below the nut moves up an octave instead', () => {
+    // open G down a semitone: no open strings below fret 0 → the same F# chord at frets 11+
+    assert.ok(lines.includes('  F#: 14,11,11,11,13,14'), down);
+  });
+  it('a "//" diagram definition moves its frets (single digits) with the name', () => {
+    assert.ok(lines.includes('// G6 3x2433'), down);
+  });
+  it('a diagram that cannot be written in single digits is left out, not left wrong', () => {
+    const out = ctx.transposeWholeText('Key: C\n// C x32010\n| C |', -1);
+    assert.ok(!/^\/\/ B /m.test(out) || /^\/\/ B x2\d{4}$/m.test(out), out);
+    assert.ok(!/^\/\/ B x32010$/m.test(out), `old frets under a new name:\n${out}`);
+  });
+  it('lyric and comment lines are untouched', () => {
+    assert.ok(lines.includes('; Rockin around the christmas tree'), down);
+  });
+  it('a bar line ending in a repeat is a bar line, not a header', () => {
+    assert.ok(
+      ctx.transposeWholeText('C G :|', 2).startsWith('D A'),
+      ctx.transposeWholeText('C G :|', 2)
+    );
+    assert.equal(ctx.transposeWholeText('Intro: x2', 2), 'Intro: x2');
+  });
+  it('transposing back restores every line the round trip can keep (family spelling: Db comes back C#)', () => {
+    const back = ctx.transposeWholeText(down, 1);
+    assert.ok(back.split('\n').includes('  bar1: 1:q(Ab6) 2:q(C#) 3:h(Eb7)!'), back);
+    assert.ok(back.split('\n').includes('  Ab6: 4,x,3,5,4,4'), back);
+    assert.ok(back.split('\n').includes('Capo: 2'), back);
+  });
+});
+
 // ── normalizeBarlineDelimiters ────────────────────────────────────────────────
 
 describe('normalizeBarlineDelimiters', () => {

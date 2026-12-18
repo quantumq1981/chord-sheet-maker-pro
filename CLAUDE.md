@@ -36,7 +36,7 @@ The family is **recognize → write → finish** (was "normalize" until 2026-12-
 - **Pending on a real iPhone/iPad:** print / save as PDF from the Share sheet; Tuner + Play-Along from a
   Tools row (mic / file picker in the same tap); chip editing (Done/blur saves, no zoom); 44 px targets;
   Stage theme in a dark room; restore-backup Undo after the reload.
-- Gates now: **1065 + 486** (2026-12-01, after the ▶ Play rebuild below). Audio changes: also run the
+- Gates now: **1146 + 486** (2026-12-18, after the one Key control — last section). Audio changes: also run the
   `audio-render-measure` skill (`.claude/skills/audio-render-measure/`, see the end of this file). Family rules: `docs/FAMILY-DESIGN.md` (same file in all three repos).
 
 ---
@@ -2960,5 +2960,39 @@ area on fake-book chords. Gates: 1114 + 486. Not yet: event chords, device check
 Tab Translator Pro fused its key controls after an owner report ("why would you change the key but not transpose the
 chords"): choosing a key in the chart toolbar TRANSPOSES; renaming the written key is a separate, labelled correction; an
 edited chord is marked ✎, never "*". `docs/FAMILY-DESIGN.md` §5 gained row **K** (byte-identical in all three repos again —
-this copy also gained the W5 / W6 rows it was missing). **Pending here:** the song-details **Key** chip renames the
-`Key:` header while ▲▼ transposes — the same confusion; fuse them the same way. No behaviour change in this commit.
+this copy also gained the W5 / W6 rows it was missing). Pro's side: next section.
+
+## One Key control — the Key chip moves the chart (2026-12-18, row K done here)
+
+The Key chip renamed the `Key:` header while ▲▼ transposed, so a chart in A♭ set to "G" kept A♭ chords under a G header.
+- **Key chip** = a native `<select>` laid over the chip (`.songChipSelect`, opacity 0, 16 px: a tap opens the iPhone
+  wheel). Options: the written key and its neighbours with the step ("G (−1)", "A♭ · as written", "A (+1)" … −5…+6,
+  plus the current shift if further) — choosing one **moves the chart** (`moveChartKey`, toast with Undo). Last option
+  "Rename the key only (chords stay)…" opens **Chart settings → Written in**. The chip shows "Key G −1" (accent border
+  when moved); with no `Key:` line it shows the key read from the chords ("Key G detected",
+  `ChordTheory.inferKeyFromChords`) and moves from that — no Key line is invented.
+- **Written in** (Chart settings, `#setWrittenIn`): renames the `Key:` line only (`SongDetails.setSongDetail`), says so
+  under the field and in its toast (Undo). 24 keys in the family spelling + the chart's own value if unlisted.
+- **− / +, ↺, Ctrl/⌘ ↑↓** all go through `moveChartKey`. ↺ = back to the key the chart is written in (disabled when
+  there); the old ↺ only zeroed a counter and left the chords. `currentTranspose` is gone.
+- **Pure core `keyControl.js`** (`window.KeyControl`, `tests/keyControl.test.mjs`): `keyState` (current / written /
+  shift / options) and `moveTo`. Pro transposes the chart TEXT, so the written key is an **anchor**
+  `{ original, writtenKey, shift, text }` that holds only while the chart text is exactly the moved text — any other
+  change (typing, a load, a rename) makes the current key the written key. Step 0 restores `original` exactly (a chart
+  written with D♭ gets D♭ back, not the family C♯ a round trip spells). Every option's name = the `Key:` line the
+  chart gets there (tested for all 11 steps).
+- **The transpose moved the whole chart wrongly** (`transposeWholeText`, chordProcessing.js — ▲▼ had these bugs too):
+  `Capo: 2` → `Bapo: 2`, `Tuning: Drop D` → `C#rop C#` (every header line but Title/Composer/Style/Tempo/Time was read
+  as chords); `{hybrid}` `bar1:` → `bbar1:` (rhythm charts broken) and its event chords never moved; `{tab}` voicings
+  renamed with the old frets; indentation lost; `C G :|` was safe only by luck. Now: only `Key:` moves among header
+  lines (label words must not be chords, colon followed by a space — so `C G :|` is a bar line); `{hybrid}` chords in
+  `(…)` move, labels / cues / flags stay; `{tab}`, `tabN:` and `// Name x32010` frets shift with the chord (the other
+  octave when the shift leaves the neck, an open G down a semitone → 14,11,11,11,13,14; dropped when neither fits, never
+  left wrong; a fingering kept only when no open string becomes fretted); indentation kept; `{vt}` untouched.
+- `_keyDetect` and `keyAnchor` are declared above the song-detail chips script (it renders on load: a later `const` is
+  a TDZ crash). The Key chip helpers sit at the END of the chips IIFE so the Phase 6 position guards still find the
+  chip-edit code.
+- Checked in Chromium at 390 / 820 / 1366 (choose G → chords, Key line, `{hybrid}` move, Capo kept; Undo exact; + + →
+  B♭ +2, ↺ back to A♭ exactly and disabled; Rename opens Written in, renames only; no Key line → "detected"; no
+  overflow, no console errors). Tests: `keyControl.test.mjs` (12), `chordProcessingUtils.test.mjs` (+10 transpose),
+  `uiShell.test.mjs` (+5 guards). **Device check pending:** the native picker on iPhone/iPad Safari.
