@@ -2989,10 +2989,13 @@ The Key chip renamed the `Key:` header while ▲▼ transposed, so a chart in A�
   `(…)` move, labels / cues / flags stay; `{tab}`, `tabN:` and `// Name x32010` frets shift with the chord (the other
   octave when the shift leaves the neck, an open G down a semitone → 14,11,11,11,13,14; dropped when neither fits, never
   left wrong; a fingering kept only when no open string becomes fretted); indentation kept; `{vt}` untouched.
+  Header fields count as headers with no space after the colon too (`Key:C`, `Capo:2`: `_TR_FIELD` = the parser's
+  `metaRE` list; keep the two in step), and `;`-separated voicings on one `{tab}` line each move
+  (`_transposeTabEntries`) — both were Codex findings on #413.
 - `_keyDetect` and `keyAnchor` are declared above the song-detail chips script (it renders on load: a later `const` is
   a TDZ crash). The Key chip helpers sit at the END of the chips IIFE so the Phase 6 position guards still find the
   chip-edit code.
 - Checked in Chromium at 390 / 820 / 1366 (choose G → chords, Key line, `{hybrid}` move, Capo kept; Undo exact; + + →
   B♭ +2, ↺ back to A♭ exactly and disabled; Rename opens Written in, renames only; no Key line → "detected"; no
-  overflow, no console errors). Tests: `keyControl.test.mjs` (12), `chordProcessingUtils.test.mjs` (+10 transpose),
+  overflow, no console errors). Tests: `keyControl.test.mjs` (12), `chordProcessingUtils.test.mjs` (+13 transpose),
   `uiShell.test.mjs` (+5 guards). **Device check pending:** the native picker on iPhone/iPad Safari.

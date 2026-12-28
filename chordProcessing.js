@@ -274,6 +274,9 @@ function transposeChordSimple(ch, semis, pref){
 // bar line ending in a repeat ("C G :|") is never read as a header; no word of the label
 // may be a chord.
 const _TR_HEADER = /^(\s*)([A-Za-z][A-Za-z ]{0,24}?)(\s*:(?:\s+|$))(.*)$/;
+// The fields parseCSMPN reads as headers (its metaRE), which it also reads with no space
+// after the colon ("Key:C", "Capo:2") — so the transpose must too.
+const _TR_FIELD = /^(\s*)(Title|Composer|Artist|Style|Tempo Map|Tempo|Time|Key|Capo|Tuning)(\s*:\s*)(.*)$/i;
 const _TR_CHORD_WORD = /^[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add|M|\d)*$/;
 const _trIsHeader = (label) => !label.trim().split(/\s+/).some((w) => _TR_CHORD_WORD.test(w));
 const _TR_HYBRID_LINE = /^(\s*)(bar\d+|b\d+|tab\d+|t\d+)(\s*:\s*)(.*)$/i;
@@ -322,6 +325,16 @@ function _transposeTabEntry(entry, semis, pref){
   return m[1] + transposeChordSimple(m[2], semis, pref) + m[3] + frets + m[5];
 }
 
+/** One line of {tab} entries moved. parseTabVoicings separates entries with ";" as well as
+ *  line ends, so each is moved on its own; one that can't be is left out with its ";".
+ *  null when none is left. */
+function _transposeTabEntries(line, semis, pref){
+  const kept = line.split(';')
+    .map((e) => (e.trim() ? _transposeTabEntry(e, semis, pref) : e))
+    .filter((e) => e != null);
+  return kept.some((e) => e.trim()) ? kept.join(';') : null;
+}
+
 /** "// Name x32010[fingers]" moved (single-digit frets), or null. */
 function _transposeDiagramLine(line, semis, pref){
   const m = line.match(/^(\s*\/\/\s*)(\S+)(\s+)([0-9xX]{6})([0-9]{6})?(\s*)$/);
@@ -364,7 +377,7 @@ function transposeWholeText(text, semis){
       const tail = closes ? line.slice(line.lastIndexOf('}')) : '';
       let moved = body;
       if (block === 'tab'){
-        moved = body.trim() ? _transposeTabEntry(body, semis, pref) : body;
+        moved = body.trim() ? _transposeTabEntries(body, semis, pref) : body;
       } else if (block === 'hybrid'){
         const h = body.match(_TR_HYBRID_LINE);
         if (h){
@@ -394,13 +407,13 @@ function transposeWholeText(text, semis){
         const lead = line.match(/^\s*/)[0];
         const inner = trimmed.slice(4, -1).trim();
         const entries = inner.replace(/\s+(?=[A-G][^\s:]*\s*:)/g, '\n').split('\n')
-          .map((e) => _transposeTabEntry(e, semis, pref)).filter((e) => e != null);
+          .map((e) => _transposeTabEntries(e, semis, pref)).filter((e) => e != null);
         out.push(lead + '{tab' + (entries.length ? ' ' + entries.join(' ') : '') + '}');
       } else {
         block = 'tab';
         const after = line.slice(line.indexOf('{tab') + 4);
         if (after.trim()){
-          const e = _transposeTabEntry(after, semis, pref);
+          const e = _transposeTabEntries(after, semis, pref);
           out.push(line.slice(0, line.indexOf('{tab') + 4) + (e == null ? '' : e));
         } else out.push(line);
       }
@@ -426,8 +439,9 @@ function transposeWholeText(text, semis){
     }
 
     // header lines: only Key moves
-    const hm = line.match(_TR_HEADER);
-    if (hm && _trIsHeader(hm[2])){
+    const field = line.match(_TR_FIELD);
+    const hm = field || line.match(_TR_HEADER);
+    if (field || (hm && _trIsHeader(hm[2]))){
       if (/^key$/i.test(hm[2].trim())) out.push(hm[1] + hm[2] + hm[3] + transposeChordSimple(hm[4].trim(), semis, pref));
       else out.push(line);
       continue;

@@ -279,6 +279,36 @@ describe('transposeWholeText moves the whole chart', () => {
     );
     assert.equal(ctx.transposeWholeText('Intro: x2', 2), 'Intro: x2');
   });
+  it('header fields the parser accepts without a space after the colon are headers too', () => {
+    // parseCSMPN reads "Key:C" and "Capo:2"; the transpose must agree with it
+    const out = ctx.transposeWholeText(
+      'Title:A Day in C\nKey:C\nCapo:2\nTempo:120\nTime:4/4\n| C | F | G |',
+      2
+    );
+    assert.equal(out, 'Title:A Day in C\nKey:D\nCapo:2\nTempo:120\nTime:4/4\n| D | G | A |');
+  });
+  it('several {tab} voicings on one line, separated by ";", each move', () => {
+    const block = '{tab\n  C: 0,1,0,2,3,x; G: 3,0,0,0,2,3\n}';
+    assert.equal(ctx.transposeWholeText(block, 2), '{tab\n  D: 2,3,2,4,5,x; A: 5,2,2,2,4,5\n}');
+    // the same on the opening line, on the closing line and in a one-line block
+    assert.equal(
+      ctx.transposeWholeText(
+        '{tab C: 0,1,0,2,3,x;G: 3,0,0,0,2,3\nF: 1,1,2,3,3,1; C: 0,1,0,2,3,x}',
+        2
+      ),
+      '{tab D: 2,3,2,4,5,x;A: 5,2,2,2,4,5\nG: 3,3,4,5,5,3; D: 2,3,2,4,5,x}'
+    );
+    assert.equal(
+      ctx.transposeWholeText('{tab C: 0,1,0,2,3,x; G: 3,0,0,0,2,3}', 2),
+      '{tab D: 2,3,2,4,5,x; A: 5,2,2,2,4,5}'
+    );
+  });
+  it('a ";" voicing that fits nowhere on the neck is left out, its neighbour stays', () => {
+    // frets 0 and 24 together fit in neither octave
+    const out = ctx.transposeWholeText('{tab\n  C: 0,24,0,2,3,x; G: 3,0,0,0,2,3\n}', 2);
+    assert.equal(out, '{tab\n A: 5,2,2,2,4,5\n}');
+    assert.equal(ctx.transposeWholeText('{tab\n  C: 0,24,0,2,3,x;\n}', 2), '{tab\n}');
+  });
   it('transposing back restores every line the round trip can keep (family spelling: Db comes back C#)', () => {
     const back = ctx.transposeWholeText(down, 1);
     assert.ok(back.split('\n').includes('  bar1: 1:q(Ab6) 2:q(C#) 3:h(Eb7)!'), back);
