@@ -133,15 +133,11 @@
   // enharmonic. Prefer sharps for the mirror case. This mirrors the family's
   // Bb·C#·Eb·F#·Ab default: transposition into flat keys stays flat, into
   // sharp keys stays sharp.
-  function transposeFifths(fifths, mode, semitones, preferOverride) {
+  function transposeFifths(fifths, mode, semitones) {
     var srcPc = mode === 'minor' ? pcFromFifthsMinor(fifths) : pcFromFifthsMajor(fifths);
     var newPc = ((srcPc + normSemis(semitones)) % 12 + 12) % 12;
     if (mode === 'minor') return { fifths: MINOR_FIFTHS_BY_PC[newPc], mode: 'minor' };
     return { fifths: MAJOR_FIFTHS_BY_PC[newPc], mode: mode || 'major' };
-    // `preferOverride` reserved for future — the family-default spelling covers
-    // all common transposition targets without ambiguity.
-    /* eslint-disable-next-line no-unused-vars */
-    void preferOverride;
   }
 
   // ── MusicXML transformation ───────────────────────────────────────────────
@@ -163,7 +159,7 @@
       if (!fm) return '<key>' + inner + '</key>';
       var mm = inner.match(/<mode>([a-zA-Z]+)<\/mode>/);
       var mode = mm ? mm[1].toLowerCase() : 'major';
-      var t = transposeFifths(parseInt(fm[1], 10), mode, semis, prefer);
+      var t = transposeFifths(parseInt(fm[1], 10), mode, semis);
       var modeXml = mm ? '<mode>' + mode + '</mode>' : '';
       return '<key><fifths>' + t.fifths + '</fifths>' + modeXml + '</key>';
     });

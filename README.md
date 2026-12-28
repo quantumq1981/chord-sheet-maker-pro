@@ -1,100 +1,24 @@
-# chord-sheet-maker-pro
+# Chord Sheet Maker Pro
 
-Professional Fake Book style Chord Sheet Maker for musicians.
+The finishing app of the Chord Sheet Maker family: fake-book charts, Slash-Rhythm View, playback, print and PDF,
+and setlists. It runs in the browser with no server: https://quantumq1981.github.io/chord-sheet-maker-pro/
 
-## OEMER image fallback (v1)
+## How it is built
 
-This project now includes a manual image-input OMR fallback path named `oemer-image`.
+- The app is `index.html` plus the scripts, styles and icons listed as `PRECACHE` in `sw.js`. That is the one list of
+  what ships: `npm run build` copies exactly those files into `dist/`, and GitHub Pages serves `dist/`.
+- A new script goes into `PRECACHE` and into `index.html`. The tests fail if one is missing.
+- There is no bundler and no framework. `npm install` brings only the tools below.
 
-### What this path does
-
-1. Accept one or more page images (PNG preferred).
-2. Send images to a local OEMER helper.
-3. Receive MusicXML from helper.
-4. Parse MusicXML (measures, harmony, key, time, title/composer).
-5. Emit CSMPN fake-book output.
-
-### Supported image formats
-
-- Preferred and expected for v1: **PNG** (`.png`)
-- Also accepted: `.jpg`, `.jpeg`
-
-### Recommended image settings
-
-- PNG
-- 300 DPI or higher
-- One page per image
-- Page-order naming (example):
-  - `song_page-001.png`
-  - `song_page-002.png`
-  - `song_page-003.png`
-
-## Local OEMER helper setup
-
-### Python version
-
-- Python **3.10+** recommended
-
-### Install dependencies
+## Checks
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install --upgrade pip
-pip install oemer flask
+npm install
+npm test               # Node's own test runner
+npm run lint           # ESLint over the scripts that ship and index.html's own
+npm run format:check   # Prettier, tests only
+npm run build          # assemble dist/ and check nothing it needs is missing
 ```
 
-### Run helper service
-
-```bash
-python scripts/oemer_helper.py
-```
-
-Default endpoint used by app: `http://127.0.0.1:8765/oemer/run`
-
-### Optional mock mode (for local acceptance testing)
-
-```bash
-OEMER_HELPER_MOCK=1 python scripts/oemer_helper.py
-```
-
-In mock mode, helper returns synthetic MusicXML for PNG inputs and can produce a clean structured failure when a filename contains `fail`.
-
-## UI workflow
-
-1. Open app.
-2. Click **OEMER Image OMR** in the top bar.
-3. Upload one or more page images.
-4. Click **Run OEMER OMR**.
-5. Review status logs:
-   - loading images
-   - running OEMER
-   - parsing MusicXML
-   - generating CSMPN
-6. Click **Use This Chart** to import generated CSMPN into chart view.
-
-## Helper API
-
-`POST /oemer/run` multipart form-data
-
-- field: `images` (one or more files)
-
-Success response:
-
-```json
-{
-  "music_xml": "...",
-  "music_xml_path": "/tmp/.../output/file.musicxml",
-  "logs": ["..."]
-}
-```
-
-Failure response (structured):
-
-```json
-{
-  "code": "oemer-failed",
-  "message": "...",
-  "logs": ["..."]
-}
-```
+`CLAUDE.md` is the engineering guide. To read a chord chart from a photo or a scanned page, use **Scan** in
+[Tab Translator Pro](https://quantumq1981.github.io/Tab-Translator-Pro/), which sends the chart here.

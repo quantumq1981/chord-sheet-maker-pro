@@ -80,21 +80,18 @@ The family is **recognize → write → finish** (was "normalize" until 2026-12-
 - `tests/chordProcessingUtils.test.mjs` — 4 new `parseBarStructures` volta tests
 - `tests/abcParser.test.ts` added — 21 new tests for modal key conversion + multi-voice extraction
 - **CI now syntax-checks root JS files** (`node --check`) — catches browser SyntaxErrors before GitHub Pages deploy
-- **Primary app track: `index.html`** — the developer uses iOS/iPad exclusively; all active feature work goes here
-- **`app.html` + `src/`** — React/TypeScript track (secondary); `src/export/` and `src/parsers/` used for unit tests only
-- **App.tsx:** 1,145 lines — OSMD renderer, export actions, and utilities extracted to hooks/utils
-- **0 type errors**
+- **The app is `index.html` and the root scripts.** The React track (`app.html`, `src/`) and three standalone importer pages were retired 2026-12-28 (last section); older sections still describe them.
 - **iOS-only usage:** All features must work in Mobile Safari (iPhone/iPad). Primary export path is iOS Safari print-to-PDF.
 
 ## Architectural Principles (enforce on every change)
-1. `src/ingest/ugProPdfImporter.ts` is the **canonical** PDF importer — `ug-pro-importer.html` (root) is the Vite shell; `public/ug-pro-importer.html` has been deleted
-2. **`index.html` is the canonical location for all slash notation + MusicXML export work** — the developer uses iOS/iPad only; never add app features to the React track in parallel. Feature logic lives in `settings.js`, `renderer.js`, or `importPipeline.js` — not inline in `index.html`.
+1. `importUGProPDF` in `importPipeline.js` is the one PDF importer. **What ships is one list: `PRECACHE` in `sw.js`** (`scripts/assemble.mjs` copies it; tests fail on a root script that isn't in it)
+2. **`index.html` is the canonical location for all slash notation + MusicXML export work** — the developer uses iOS/iPad only; feature logic lives in `settings.js`, `renderer.js`, or `importPipeline.js` — not inline in `index.html`.
 3. All dynamic HTML in `index.html` must pass through `escapeHtml()` — no raw interpolation
 4. Tests before features — every new exported function gets a corresponding test
 5. iOS Safari is the **primary browser** — always verify `.xml` (not `.musicxml`) download extension and `text/xml` MIME type so iOS opens the file in notation apps
 6. Third-party libraries load on first use through `cdnLibs.js` (`await window.CdnLibs.load('jspdf')`), never from a `<script>` tag in index.html, and every
    `getDocument` call keeps `isEvalSupported: false` (see the 2026-12-28 section at the end)
-7. **Before every commit run all four:** `npm run lint` · `npm run format:check` · `npm run build` · `npm run test:all` — GitHub Actions is the only CI console (no local terminal on iOS)
+7. **Before every commit run all four:** `npm run lint` · `npm run format:check` · `npm run build` · `npm test` — GitHub Actions is the only CI console (no local terminal on iOS)
 
 ## Quick Reference: Key Files
 | File | Purpose |
@@ -109,28 +106,9 @@ The family is **recognize → write → finish** (was "normalize" until 2026-12-
 | `songDetails.js` | Song details (Title/Composer/Key/Time/Tempo/Style) read from + written to the chart text's header lines (`window.SongDetails`, pure) — the chips above the chart |
 | `importPipeline.js` | All format importers: `SongModel`, `extractHeaderFromText`, `importUGText`, `importChordPro`, `importMusicXML`, `importIRealPro`, `importUGProPDF`, etc. |
 | `chordSlashMLRenderer.js` | Browser IIFE bundle: ChordSlashML parser + SVG renderer + LilyPond + MusicXML + CSMPN transpiler; exposes `window.csml` |
-| `app.html` + `src/` | React app — importers, OSMD notation, chord chart view |
-| `ug-pro-importer.html` | Vite HTML shell for the PDF importer page (multi-page build entry) |
-| `ug-txt-importer.html` | Standalone dark-UI page: paste UG text → convert to CSMPN → copy/download |
-| `src/pages/ugProImporterPage.tsx` | React bootstrap for the importer page — renders `UGProImporterPanel` |
-| `src/ingest/ugProPdfImporter.ts` | Canonical PDF importer (TypeScript module; drives the Vite build page) |
-| `src/ingest/ugProPdfUtils.ts` | Pure span utilities (no pdfjs-dist): TextSpan, SMuFL constants, `detectTimeSigSpans`, `detectKeySig`, `mergeFragmentSpans` — safe to import in Node.js tests |
-| `src/parsers/` | Zero-dependency TypeScript parsers (chordPro, csmpn, abc, gp, musicXml, chordSlashML) |
-| `src/renderers/chordSlashMLSvgRenderer.ts` | TypeScript SVG renderer for ChordSlashML (source of truth; browser IIFE mirrors it) |
-| `src/converters/chordSlashMLToLilypond.ts` | TypeScript LilyPond exporter for ChordSlashML |
-| `src/converters/types.ts` | All public types for the MusicXML→ChordPro converter |
-| `src/converters/chordExtractor.ts` | KIND_SUFFIX_MAP + harmony→chord text functions |
-| `src/converters/xmlParser.ts` | MusicXML DOM parsing (metadata, measures, lyrics, key, repeats) |
-| `src/converters/formatter.ts` | ChordPro rendering (grid, lyrics-inline, repeat unroll, section groups) |
-| `src/converters/pipeline.ts` | Orchestrator — `convertMusicXmlToChordPro`, `extractMusicXmlTextFromFile` |
-| `src/converters/musicXMLtochordpro.ts` | Barrel re-export (`export * from './pipeline'`) — preserves import paths |
-| `src/hooks/useOsmdRenderer.ts` | OSMD renderer state + effects extracted from App.tsx |
-| `src/hooks/useExportActions.ts` | All export callbacks + PDF/ChordPro state extracted from App.tsx |
-| `src/utils/osmdHelpers.ts` | Pure OSMD/SVG/canvas utilities extracted from App.tsx |
-| `src/types/appTypes.ts` | Shared UI types: AppMode, ExportFeedback, ChordProUiState |
-| `src/components/ErrorBoundary.tsx` | ImportErrorBoundary + SlashNotationBoundary class components |
+| `scripts/assemble.mjs` | Builds `dist/` from the one list in `sw.js`; checks every script parses |
 | `importGuitarPro.js` | Guitar Pro binary importer (browser module): lazy AlphaTab CDN load, GP→CSMPN with {tab} + {hybrid} blocks |
-| `tests/` | Node.js native test runner + tsx loader for TypeScript tests |
+| `tests/` | Node.js native test runner (`npm test` runs every `tests/*.test.mjs`) |
 | `OPP_ROADMAP.md` | Full 7-phase optimization roadmap with sprint tracker — update it as work completes |
 
 ## Sprint 3 — index.html Decomposition (Part 1) ✅ COMPLETE
@@ -3023,7 +3001,7 @@ The Key chip renamed the `Key:` header while ▲▼ transposed, so a chart in A�
   articulation with the 3.0.9 in use (`addModifier(index, modifier)`); fixed, `tests/vtDrawing.test.mjs`. A guard fails on any script path from the
   domain root.
 - Checked in Chromium at 390 / 820 / 1366 px: PDF (both views), PNG, `.mxl`, `.abc`, two PDFs, the ABC editor, `{vt}`, and an offline start
-  after one visit. **Device check pending:** PDF and Image from the Share sheet on an iPhone.
+  after one visit. Checked on the live site in Safari on a simulated iPhone 2026-12-29: PDF, Image, `.mxl`, `.abc`, a PDF import, `{vt}`.
 
 ## Audio import uses the engine's current chord decoder (2026-12-28)
 
@@ -3036,3 +3014,19 @@ The Key chip renamed the `Key:` header while ▲▼ transposed, so a chart in A�
 - It runs on the page's thread like before: ~0.7 s per minute of audio on a desktop, about 5× the old decoder (45 s clip at 4× CPU slowdown:
   4.3 → 6.7 s in all).
 - Tests: `tests/audioCapture.test.mjs` (the real engine on strummed chords).
+
+## Four old pages retired, one list of what ships, lint over the shipped code (2026-12-28)
+
+Owner's decision. Nothing linked to `app.html`, the UG Pro PDF importer, the UG text importer or the sheet OCR page.
+- **Gone:** those pages, all TypeScript in `src/` (~16,000 lines), `sheetOcr.js`, `ug_ascii_parser.js`, the OEMER helper, Vite, React and `tsc`, and
+  the tests that covered only them: `*.test.ts` (11 files, 486 tests), `sheetOcr`, `ugAsciiParser`, `validate.html/.js`. Git history has everything.
+  PDF charts are read by `importUGProPDF`, UG text by `importUGText`, photos and scans by Tab Translator Pro's Scan.
+- **The 16 PDF charts in `src/` stay**: they are the owner's files and the material the PDF importer was checked on.
+- **One list:** `PRECACHE` in `sw.js` says what ships. `npm run build` = `scripts/assemble.mjs`: copies those files (plus the worker and the Android icon),
+  `node --check`s each script, runs `verify-deploy-assets`. There were three hand-kept lists; `tests/pwa.test.mjs` fails on a root script missing here.
+- **ESLint now covers the code that runs** (it only covered `src/`): every shipped script and `index.html`'s own `<script>`s. `no-undef` knows the names the
+  scripts share, so a renamed or removed function is an error at its caller. A name a script publishes some other way than `function` / `var` / `window.X =` /
+  `root.X =` at the top level has to be added in `eslint.config.js`.
+- **CI** runs once per pull request (it ran twice), in one job; main runs it again and deploys the site that job built.
+- Dead functions removed: `expandCSMPNRepeats`, `countBarsInDocBlock`, `_hybridBarsInLine`, `_ptbMidiToTexNote`, `hrChordKind`, and unused variables.
+- Gates: `npm run lint` · `npm run format:check` · `npm run build` · `npm test`.

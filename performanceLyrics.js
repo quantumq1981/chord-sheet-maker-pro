@@ -103,8 +103,6 @@
   var BPM_RE = /\b(\d{2,3})\s*(?:BPM|bpm)\b/;
   var TEMPO_LABEL_RE = /\btempo\s*[:=]\s*(\d{2,3})\b/i;
   var TIMESIG_LABEL_RE = /\btime\s*signature\s*[:=]\s*(\d{1,2}\s*\/\s*\d{1,2})\b/i;
-  var TIMESIG_BARE_RE = /(?:^|\s)(\d{1,2}\/\d{1,2})(?:\s|$)/;
-  var DURATION_RE = /\b(\d{1,2})\s*[:.]\s*([0-5]?\d)\b/;
 
   // HTML entities that commonly survive a copy from a rendered lyric page.
   var ENTITIES = {

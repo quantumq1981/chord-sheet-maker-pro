@@ -13,18 +13,19 @@
  *   - the nav rendered after the inline <script> that wires it → zero listeners
  *   - a reference left behind to the removed User/Power switch → TypeError on
  *     load, which on this app means a blank page
- *   - ui.css missing from the deploy copy list → 404 in production only
+ *   - ui.css missing from the site list → 404 in production only
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { siteFiles } from '../scripts/assemble.mjs';
 
 const root = new URL('..', import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), 'utf8');
 
 const html = read('index.html');
 const css = read('ui.css');
-const ci = read('.github/workflows/ci.yml');
+const ships = (f) => assert.ok(siteFiles().includes(f), f + ' ships');
 
 const STAGES = ['capture', 'prepare', 'perform', 'library'];
 
@@ -346,8 +347,8 @@ test('every stage has a heading, and only its own', () => {
 
 // ── Deploy ───────────────────────────────────────────────────────────────────
 
-test('ui.css ships — it is in the deploy copy list', () => {
-  assert.ok(/cp [^\n]*\bui\.css\b/s.test(ci.replace(/\\\n/g, ' ')), 'ui.css in the cp step');
+test('ui.css ships', () => {
+  ships('ui.css');
 });
 
 // ── Notation from an import ──────────────────────────────────────────────────
@@ -662,7 +663,7 @@ test('song-detail chips are screen-only and shipped', () => {
     'hidden during PDF/PNG capture'
   );
   assert.match(read('sw.js'), /'\.\/songDetails\.js'/, 'precached for offline');
-  assert.match(ci, /songDetails\.js/, 'checked + copied by CI');
+  ships('songDetails.js');
 });
 
 test('chips update in place, so a pressed chip survives the open one saving', () => {
@@ -695,7 +696,7 @@ test('Library lists the saved songs; the Load prompt() is gone', () => {
     'the list refreshes when Library opens'
   );
   assert.match(read('sw.js'), /'\.\/libraryList\.js'/);
-  assert.match(ci, /libraryList\.js/);
+  ships('libraryList.js');
   const printBlock = css.slice(css.indexOf('@media print'));
   assert.match(printBlock, /#songList/, 'never printed');
 });
@@ -720,7 +721,7 @@ test('Phase 6: the toast host is a live region, loaded before the app script and
   const tag = html.indexOf('<script src="toast.js"></script>');
   assert.ok(tag > 0 && tag < html.indexOf('<script>', tag), 'toast.js before the inline script');
   assert.match(read('sw.js'), /'\.\/toast\.js'/);
-  assert.equal((ci.match(/toast\.js/g) || []).length, 2, 'checked + deployed');
+  ships('toast.js');
   assert.match(css.slice(css.indexOf('@media print')), /\.toastHost/);
   assert.match(css, /prefers-reduced-motion[\s\S]*\.toast\s*\{\s*animation: none/);
 });
@@ -796,7 +797,7 @@ test('Phase 6: Stage theme is the FAMILY-DESIGN Stage column, applied before fir
   assert.match(read('settings.js'), /themedSheetColor\('chord', fbSettings\.chordColor/);
   for (const f of ['theme.js', 'icons.js']) {
     assert.match(read('sw.js'), new RegExp("'\\./" + f.replace('.', '\\.') + "'"));
-    assert.equal((ci.match(new RegExp(f.replace('.', '\\.'), 'g')) || []).length, 2, f);
+    ships(f);
   }
 });
 
@@ -873,7 +874,7 @@ test('Phase 7: chordSheet.js loads after toast.js and before the inline script, 
   const tag = html.indexOf('<script src="chordSheet.js"></script>');
   assert.ok(tag > html.indexOf('<script src="toast.js"></script>'), 'after toast.js');
   assert.ok(tag < html.indexOf('<script>', tag), 'before the inline script');
-  assert.match(ci, /node --check[^\n]*chordSheet\.js/);
+  ships('chordSheet.js');
   assert.match(read('sw.js'), /'\.\/chordSheet\.js'/);
 });
 
@@ -945,7 +946,7 @@ test('Phase 7: chords on the chart carry data-chord; a change goes through the c
 test('Key control: keyControl.js loads before the inline script and ships', () => {
   const tag = html.indexOf('<script src="keyControl.js"></script>');
   assert.ok(tag > 0 && tag < html.indexOf('<script>', tag), 'before the inline script');
-  assert.match(ci, /node --check[^\n]*keyControl\.js/);
+  ships('keyControl.js');
   assert.match(read('sw.js'), /'\.\/keyControl\.js'/);
 });
 

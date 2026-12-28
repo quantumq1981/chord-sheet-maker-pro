@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 import vm from 'node:vm';
+import { siteFiles } from '../scripts/assemble.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -149,7 +150,6 @@ test('titles and lyrics are escaped — a setlist is user text in a generated do
   assert.match(html, /it&#39;s &lt;b&gt;bold&lt;\/b&gt;/);
 });
 
-test('stageSheets ships — it is in the deploy copy list', () => {
-  const ci = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8').replace(/\\\n/g, ' ');
-  assert.ok(/cp [^\n]*\bstageSheets\.js\b/s.test(ci), 'stageSheets.js in the cp step');
+test('stageSheets ships', () => {
+  assert.ok(siteFiles().includes('stageSheets.js'));
 });

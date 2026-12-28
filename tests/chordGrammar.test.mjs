@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import vm from 'node:vm';
 import { extractBlock, wrap } from '../scripts/sync-chord-grammar.mjs';
+import { siteFiles } from '../scripts/assemble.mjs';
 
 const root = new URL('..', import.meta.url);
 const read = (f) => fs.readFileSync(new URL(f, root), 'utf8');
@@ -254,14 +255,7 @@ test('the page ships chordGrammar.js before every reader', () => {
   ]) {
     assert.ok(at('chordGrammar.js') < at(f), `chordGrammar.js before ${f}`);
   }
-  assert.match(read('sw.js'), /'\.\/chordGrammar\.js'/);
-  const ci = read('.github/workflows/ci.yml');
-  assert.equal(
-    (ci.match(/chordGrammar\.js/g) || []).length,
-    2,
-    'CI syntax-checks and deploys chordGrammar.js'
-  );
-  assert.match(read('ug-txt-importer.html'), /chordGrammar\.js/);
+  assert.ok(siteFiles().includes('chordGrammar.js'));
 });
 
 test('MusicXML <degree> import keeps the root (an added #11 is Cadd#11, not C#11)', () => {

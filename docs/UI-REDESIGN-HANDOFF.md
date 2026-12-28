@@ -66,7 +66,7 @@ screenshot: it is how the hidden-but-announced PIN dialog was found. The simulat
 show the print dialog.
 
 **Every PR:** branch from `origin/main`, run all four gates
-(`npm run lint && npm run format:check && npm run build && npm run test:all`, currently
+(`npm run lint && npm run format:check && npm run build && npm test`, currently
 **1044 + 486**), render at 390×844 / 820×1180 / 1366×900 with Playwright, add guards to
 `tests/uiShell.test.mjs`, update this file + `CLAUDE.md`.
 
@@ -342,7 +342,7 @@ Artboard 4c. Grouping approved by the owner (2026-11-29).
 ## 5. How to verify a phase
 ```bash
 npm ci
-npm run lint && npm run format:check && npm run build && npm run test:all
+npm run lint && npm run format:check && npm run build && npm test
 ```
 Render at 390×844 (iPhone), 820×1180 (iPad portrait), 1366×900 (desktop) with
 Chromium/Playwright. Screenshot each of the four places, with Advanced both open

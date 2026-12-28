@@ -3569,20 +3569,6 @@ function parseHybridBeatPosition(rawPos, barTime = '4/4') {
   return beatVal;
 }
 
-function countBarsInDocBlock(block) {
-  if (!block || block.type !== 'bars') return 0;
-  if (typeof parseBarStructures === 'function') {
-    try {
-      const bars = parseBarStructures(block.tokens || []);
-      return Array.isArray(bars) ? bars.length : 0;
-    } catch (_err) {
-      return 0;
-    }
-  }
-  const tokens = Array.isArray(block.tokens) ? block.tokens : [];
-  return Math.max(0, tokens.filter((t) => !isBarlineToken(t)).length);
-}
-
 function buildDocSectionMap(text, _doc) {
   const doc = _doc || parseCSMPN(text || '');
   const sections = [];
@@ -3599,10 +3585,7 @@ function buildDocSectionMap(text, _doc) {
     if (block.type !== 'bars') continue;
     const tokens = Array.isArray(block.tokens) ? block.tokens : [];
     // Source bars from the canonical bar parser so each bar carries clean chord
-    // text plus volta endingLabel and repeat-barline state. (countBarsInDocBlock
-    // already used parseBarStructures, so bar counts are unchanged — this also
-    // fixes the prior "1." volta prefix leaking into the chord and multi-token
-    // bars being mis-joined.)
+    // text plus volta endingLabel and repeat-barline state.
     let bars = null;
     if (typeof parseBarStructures === 'function') {
       try {
@@ -3979,18 +3962,6 @@ const HYBRID_PRESET_PATTERNS = {
     '9/8': '1:q 4:q 7:q',
   },
 };
-
-function _hybridBarsInLine(line) {
-  // Normalise multi-char barline tokens before splitting so || doesn't double-count
-  const s = line
-    .trim()
-    .replace(/:\|{1,2}/g, '|')
-    .replace(/\|{2}:?/g, '|')
-    .replace(/\|:/g, '|')
-    .replace(/\|]/g, '|');
-  const inner = s.split('|').slice(1, -1);
-  return inner.filter((p) => p.trim().length > 0).length;
-}
 
 function toHybridCSMPN(text, preset, _opts) {
   preset = preset || 'quarter';

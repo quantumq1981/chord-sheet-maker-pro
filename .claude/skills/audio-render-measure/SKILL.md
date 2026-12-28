@@ -29,7 +29,7 @@ Needs Node 22, the pre-installed Playwright + Chromium (don't install another), 
 1. **Unit tests first** (seconds): `node --test tests/audioPlayback.test.mjs tests/audioCapture.test.mjs`.
    They hold the hard invariants: voicing ranges, the scheduler window, the 50 ms late-note drop, the
    iOS audio session, the resampler's stopband and passband. Before any commit the repo rule still
-   applies: `npm run lint && npm run format:check && npm run build && npm run test:all`.
+   applies: `npm run lint && npm run format:check && npm run build && npm test`.
 2. **Run the skill** on the change (`run.sh`).
 3. **Read the report.** Every gated row must pass. Look at the Δ on the `info` rows too: a large shift
    on an ungated metric needs an explanation.

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { siteFiles } from '../scripts/assemble.mjs';
 
 const root = new URL('..', import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), 'utf8');
@@ -152,6 +153,5 @@ test('the receiver files parts only after the primary chart loaded, and ships th
   assert.match(html, /<script src="handoffParts\.js"><\/script>/);
   assert.match(html, /if \(loaded && window\.HandoffParts && Array\.isArray\(env\.parts\)/);
   assert.match(html, /mergePartsIntoLibrary\(getSongLibrary\(\), parts\)/);
-  assert.match(read('sw.js'), /'\.\/handoffParts\.js'/);
-  assert.match(read('.github/workflows/ci.yml'), /handoffParts\.js/);
+  assert.ok(siteFiles().includes('handoffParts.js'));
 });

@@ -1,15 +1,15 @@
 name: CI
 
+# Once per pull request; main runs the same checks again before it deploys.
 on:
-  push:
-    branches: ['**']
   pull_request:
+    branches: [main]
+  push:
     branches: [main]
 
 jobs:
-  # ── Tests ───────────────────────────────────────────────────────────────────
-  test:
-    name: Tests
+  check:
+    name: Tests, lint and site
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,56 +22,30 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run all tests
-        run: npm run test:all
+      - name: Tests
+        run: npm test
 
-  # ── Type-check & Build ──────────────────────────────────────────────────────
-  build:
-    name: Type-check & Build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build (tsc + vite)
-        run: npm run build
-
-  # ── Lint & Format ────────────────────────────────────────────────────────────
-  lint:
-    name: Lint & Format
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: ESLint
+      - name: ESLint (the scripts that ship, and index.html's own)
         run: npm run lint
 
-      - name: Prettier
+      - name: Prettier (tests and tools)
         run: npm run format:check
 
-      - name: Syntax-check root JS files
-        run: node --check cdnLibs.js vexflowNotation.js renderer.js importPipeline.js settings.js utils.js chordProcessing.js csmpnParser.js chordGrammar.js chordTheory.js importGuitarPro.js powerTabImporter.js musicXmlCore.js brassTranspose.js musicFont.js backupRestore.js audioPlayback.js lyricsView.js stageSheets.js performanceLyrics.js handoffParts.js songDetails.js keyControl.js libraryList.js toast.js chordSheet.js theme.js icons.js audioCapture.js abcSuite.js midiImport.js chordsheetPdf.js realBook.js sheetOcr.js chordSlashMLRenderer.js recognitionBridge.js recognitionEngine.mjs offlineStore.js sw.js
+      # Copies the files sw.js lists into dist/, checks that each script parses, and fails when a page
+      # refers to a file that isn't there.
+      - name: Assemble the site
+        run: npm run build
 
-  # ── Deploy to GitHub Pages ───────────────────────────────────────────────────
+      - name: Keep the site for the deploy
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
   deploy:
     name: Deploy to GitHub Pages
     runs-on: ubuntu-latest
-    needs: [test, build, lint]
+    needs: check
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     permissions:
       contents: read
@@ -81,38 +55,8 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build
-        run: npm run build
-
-      - name: Copy static root files into dist
-        run: |
-          cp index.html cdnLibs.js vexflowNotation.js settings.js renderer.js importPipeline.js \
-             utils.js chordProcessing.js csmpnParser.js chordGrammar.js chordTheory.js importGuitarPro.js \
-             powerTabImporter.js chordSlashMLRenderer.js musicXmlCore.js brassTranspose.js \
-             musicFont.js backupRestore.js audioPlayback.js lyricsView.js stageSheets.js performanceLyrics.js handoffParts.js songDetails.js keyControl.js libraryList.js toast.js chordSheet.js theme.js icons.js audioCapture.js abcSuite.js midiImport.js chordsheetPdf.js realBook.js sheetOcr.js recognitionBridge.js recognitionEngine.mjs offlineStore.js sw.js \
-             manifest.webmanifest icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png \
-             ui.css ug-txt-importer.html sheet-ocr-importer.html dist/
-
-      - name: Verify deploy assets (no referenced script is missing from dist)
-        run: node scripts/verify-deploy-assets.mjs dist
-
       - name: Setup Pages
         uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
 
       - name: Deploy to GitHub Pages
         id: deployment
