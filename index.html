@@ -5373,9 +5373,7 @@ fileInput.addEventListener('change', async () => {
       importDiagnostics.sourceFlavor = 'unknown-text';
       importDiagnostics.confidence = 'medium';
       try {
-        // Only a second opinion for tunes with few chords, so import without it when offline.
-        await window.CdnLibs.load('abcjs').catch(() => {});
-        const song = mineABCToSongModel(text);
+        const song = await importABCToSongModel(text);
         importDiagnostics.sections = song.sections.length;
         importDiagnostics.bars = countSongModelBars(song);
         const contentLines = text.split(/\r?\n/).filter(l => l.trim() && !/^[A-Za-z]\s*:/.test(l.trim()) && !l.trim().startsWith('%')).length;

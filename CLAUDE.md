@@ -2969,7 +2969,9 @@ this copy also gained the W5 / W6 rows it was missing). **Pending here:** the so
 - **`cdnLibs.js`** (`window.CdnLibs`): pdf.js, html2canvas, jsPDF, abcjs, JSZip and VexFlow no longer load at start (608 KB gzipped; pdf.js held up the
   first paint). `load(name)` → Promise of the library's global; a failure is a sentence and the next try starts over. `preload([...])` = the
   same, failures ignored: the Share sheet does it when it opens, so PDF and Image still save on their own tap (iOS). `warm()` puts all seven files in the
-  offline cache 5 s after the page has loaded, without running them, so a feature never opened online still works on stage.
+  offline cache 5 s after the page has loaded, without running them, so a feature never opened online still works on stage; a file that
+  fails is skipped, the others still go in. **Never make an import wait for an optional library:** `importABCToSongModel` reads the text
+  first, asks for abcjs only when that gave < 4 bars, and goes on without it after 4 s.
 - **Every file is one exact npm version with its SHA-384** (AlphaTab in `importGuitarPro.js` too). After changing a version run
   `node scripts/check-cdn-hashes.mjs` (compares with the npm package; needs a network). pdf.js's worker is fetched with its hash and handed
   over as a blob, because browsers don't check a worker URL. cdnjs is gone from the CSP.

@@ -215,7 +215,8 @@
   /**
    * Put every library in the offline cache without running it: one at a time, at low priority,
    * only where the offline worker is in charge, and never on a metered ("save data") connection.
-   * Resolves with the number of files fetched; never rejects.
+   * A file that fails is skipped, the rest still go in. Resolves with the number of files
+   * fetched; never rejects.
    */
   function warm() {
     var nav = root.navigator || {};
@@ -226,16 +227,21 @@
         if (!nav.serviceWorker.controller) return 0;
         return allFiles().reduce(function (chain, file) {
           return chain.then(function (n) {
-            return root.caches.match(NPM + file.path).then(function (hit) {
-              if (hit) return n;
-              return fetchFile(file, { priority: 'low' })
-                .then(function (res) {
-                  return res.blob();
-                })
-                .then(function () {
-                  return n + 1;
-                });
-            });
+            return root.caches
+              .match(NPM + file.path)
+              .then(function (hit) {
+                if (hit) return n;
+                return fetchFile(file, { priority: 'low' })
+                  .then(function (res) {
+                    return res.blob();
+                  })
+                  .then(function () {
+                    return n + 1;
+                  });
+              })
+              .catch(function () {
+                return n;
+              });
           });
         }, Promise.resolve(0));
       })

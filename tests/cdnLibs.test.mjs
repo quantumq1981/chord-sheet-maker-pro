@@ -132,6 +132,16 @@ test('warming leaves metered, offline and worker-less visits alone, and never th
   assert.equal(await failing.CdnLibs.warm(), 0);
 });
 
+test('one file that fails to warm does not keep the others from the offline cache', async () => {
+  const sw = { ready: Promise.resolve(), controller: {} };
+  const { CdnLibs, fetched } = page({
+    nav: { serviceWorker: sw },
+    onFetch: (url) => !url.includes('pdf.worker'),
+  });
+  assert.equal(await CdnLibs.warm(), 6, 'seven files, one refused');
+  assert.equal(fetched.length, 7, 'every file was asked for');
+});
+
 test('every library is one exact version with a SHA-384', () => {
   const { CdnLibs } = page();
   const files = Object.values(CdnLibs.LIBS).flatMap((l) => [l, ...(l.worker ? [l.worker] : [])]);

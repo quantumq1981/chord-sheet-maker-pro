@@ -1359,7 +1359,8 @@ function mineABCToSongModel(abcText) {
   let totalBars = 0;
   for (const sec of sectionMap.values()) totalBars += sec.bars.length;
 
-  if (totalBars < 4 && hasMusicLikeContent) {
+  song.thinRead = totalBars < 4 && hasMusicLikeContent;
+  if (song.thinRead) {
     try {
       const parsedBars = fallbackMineABCWithAbcjs(text);
       if (parsedBars.length) {
@@ -1376,6 +1377,27 @@ function mineABCToSongModel(abcText) {
     song.sections = [{ label: '- Main', bars: [] }];
   }
   return song;
+}
+
+/**
+ * An ABC file as a song. abcjs gives a second reading only of a tune whose text gave almost no
+ * chords, so it is loaded only then, and the import goes on without it after `waitMs`.
+ */
+async function importABCToSongModel(abcText, waitMs = 4000) {
+  const song = mineABCToSongModel(abcText);
+  if (!song.thinRead || window.ABCJS) return song;
+  let timer;
+  const arrived = await Promise.race([
+    window.CdnLibs.load('abcjs').then(
+      () => true,
+      () => false
+    ),
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(false), waitMs);
+    }),
+  ]);
+  clearTimeout(timer);
+  return arrived ? mineABCToSongModel(abcText) : song;
 }
 
 function firstABCHeaderValue(lines, letter) {
