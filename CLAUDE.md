@@ -2979,7 +2979,8 @@ The Key chip renamed the `Key:` header while ▲▼ transposed, so a chart in A�
   shift / options) and `moveTo`. Pro transposes the chart TEXT, so the written key is an **anchor**
   `{ original, writtenKey, shift, text }` that holds only while the chart text is exactly the moved text — any other
   change (typing, a load, a rename) makes the current key the written key. Step 0 restores `original` exactly (a chart
-  written with D♭ gets D♭ back, not the family C♯ a round trip spells). Every option's name = the `Key:` line the
+  written with D♭ gets D♭ back, not the family C♯ a round trip spells). Every later move starts from `original` too, so a diagram one key had
+  no room for comes back in a key that has it (Codex on #413); an empty `Key:` line is no key, not the row under it. Every option's name = the `Key:` line the
   chart gets there (tested for all 11 steps).
 - **The transpose moved the whole chart wrongly** (`transposeWholeText`, chordProcessing.js — ▲▼ had these bugs too):
   `Capo: 2` → `Bapo: 2`, `Tuning: Drop D` → `C#rop C#` (every header line but Title/Composer/Style/Tempo/Time was read

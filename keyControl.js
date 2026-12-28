@@ -11,7 +11,8 @@
    Pro transposes the chart TEXT (exports, print, library all read it), so the
    key the chart is "written in" is remembered by an ANCHOR:
      { original, writtenKey, shift, text }
-   — the text before the first move (restored exactly by "as written" and ↺, so
+   — the text before the first move (every later move starts from it again, and
+   "as written" and ↺ restore it exactly, so
    a chart written with D♭ gets its D♭ back, not the family C♯ a round trip
    spells), the key it was written in, the semitones moved since, and the text
    right after the last move. The anchor holds only while the chart text is
@@ -24,7 +25,8 @@
 
   var STEPS = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6];
   var NOTE_NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
-  var KEY_LINE = /^\s*Key\s*:\s*(.*?)\s*$/gim;
+  // Horizontal space only: an empty "Key:" must not take the next line for its key.
+  var KEY_LINE = /^[^\S\r\n]*Key[^\S\r\n]*:[^\S\r\n]*(.*?)[^\S\r\n]*$/gim;
 
   function signed(n) {
     return (n > 0 ? '+' : '\u2212') + Math.abs(n);
@@ -110,7 +112,9 @@
     if (shift && mod12(step) === 0) return { text: o.anchor.original, anchor: null };
     var delta = step - shift;
     if (!shift && mod12(delta) === 0) return null;
-    var next = o.transposeText(text, delta);
+    // Always from the chart as written: a diagram or voicing one key had no room for comes back
+    // in a key that has it, so the result never depends on the keys tried on the way.
+    var next = shift ? o.transposeText(o.anchor.original, step) : o.transposeText(text, delta);
     if (next === text) return null;
     var anchor = shift
       ? { original: o.anchor.original, writtenKey: o.anchor.writtenKey, shift: step, text: next }

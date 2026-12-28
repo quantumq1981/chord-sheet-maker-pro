@@ -148,3 +148,40 @@ test('the Key line read is the last one (as the parser reads it)', () => {
   assert.equal(KC.keyLineOf('Key: C\nKey: Eb\n| Eb |'), 'Eb');
   assert.equal(KC.keyLineOf('| C |'), '');
 });
+
+// Codex on #413: a move worked from the text the LAST move left, so a diagram that didn't
+// fit an intermediate key was gone for good.
+test('trying a key on the way never costs a diagram the final key can hold', () => {
+  const chart = 'Key: C\n// C x32010\n| C |';
+  const direct = KC.moveTo({ text: chart, anchor: null, step: 2, transposeText: tt });
+  assert.match(direct.text, /\/\/ D x54232/);
+  const down = KC.moveTo({ text: chart, anchor: null, step: -1, transposeText: tt });
+  const up = KC.moveTo({ text: down.text, anchor: down.anchor, step: 2, transposeText: tt });
+  assert.equal(up.text, direct.text);
+  assert.equal(up.anchor.shift, 2);
+  assert.equal(up.anchor.original, chart);
+});
+
+test('every route to a key gives the same chart', () => {
+  const chart =
+    'Key: C\nCapo: 1\n// C x32010\n- V\n| C | G/B | Am7 | F |\n{tab\n  C: 0,1,0,2,3,x\n  G/B: 3,0,0,0,2,x\n}';
+  for (const via of KC.STEPS) {
+    if (!via) continue;
+    const a = KC.moveTo({ text: chart, anchor: null, step: via, transposeText: tt });
+    for (const to of KC.STEPS) {
+      if (!to || to === via) continue;
+      const direct = KC.moveTo({ text: chart, anchor: null, step: to, transposeText: tt });
+      const b = KC.moveTo({ text: a.text, anchor: a.anchor, step: to, transposeText: tt });
+      assert.equal(b.text, direct.text, `${via} then ${to}`);
+    }
+  }
+});
+
+test('an empty Key line is no key, not the row under it', () => {
+  assert.equal(KC.keyLineOf('Key:\n| C | F | G | C |'), '');
+  assert.equal(KC.keyLineOf('Key:  \r\n| C | F |'), '');
+  assert.equal(KC.keyLineOf('Title: X\r\nKey: F#m \r\n| F#m |'), 'F#m');
+  const st = KC.keyState({ text: 'Key:\n| C | F | G | C |', anchor: null, detected: 'C' });
+  assert.equal(st.source, 'detected');
+  assert.equal(st.current, 'C');
+});
