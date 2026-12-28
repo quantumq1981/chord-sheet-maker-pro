@@ -2978,7 +2978,9 @@ The Key chip renamed the `Key:` header while ▲▼ transposed, so a chart in A�
 - **Pure core `keyControl.js`** (`window.KeyControl`, `tests/keyControl.test.mjs`): `keyState` (current / written /
   shift / options) and `moveTo`. Pro transposes the chart TEXT, so the written key is an **anchor**
   `{ original, writtenKey, shift, text }` that holds only while the chart text is exactly the moved text — any other
-  change (typing, a load, a rename) makes the current key the written key. Step 0 restores `original` exactly (a chart
+  change (typing, a load, a rename) makes the current key the written key **for good** (`chartKeyState` drops the anchor
+  with `keepAnchor` on every redraw, so a moved chart saved and reopened later doesn't wake the old one; an edit's Undo
+  puts `keyAnchor` back itself — a new Undo that restores chart text must do the same). Step 0 restores `original` exactly (a chart
   written with D♭ gets D♭ back, not the family C♯ a round trip spells). Every later move starts from `original` too, so a diagram one key had
   no room for comes back in a key that has it (Codex on #413); an empty `Key:` line is no key, not the row under it. Every option's name = the `Key:` line the
   chart gets there (tested for all 11 steps).

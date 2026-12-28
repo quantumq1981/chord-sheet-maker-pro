@@ -4843,7 +4843,7 @@ document.getElementById('btnRealBookLayout').addEventListener('click', () => {
   const st = r.stats;
   // Removing lyric lines loses data (Perform Lyrics reads them): apply, then
   // offer Undo, which puts the previous chart text back (Phase 6 — no confirm()).
-  const before = text;
+  const before = text, beforeAnchor = keyAnchor;
   sourceEl.value = r.csmpn;
   extractHeaderFromText(r.csmpn);
   updatePreview();
@@ -4852,6 +4852,7 @@ document.getElementById('btnRealBookLayout').addEventListener('click', () => {
     text: 'Real Book layout' + (st.lyricLinesRemoved ? ' — ' + st.lyricLinesRemoved + ' lyric line(s) removed' : ' applied'),
     action: { label: 'Undo', fn: function(){
       if (sourceEl.value !== r.csmpn){ setStatus('The chart changed since — nothing undone.', 'warning'); return; }
+      keyAnchor = beforeAnchor;
       sourceEl.value = before;
       extractHeaderFromText(before);
       updatePreview();
@@ -5053,6 +5054,7 @@ sourceEl.addEventListener('input', _debouncedPreview);
         const was = songDetails()[field] || '';
         const next = SD.setSongDetail(sourceEl.value, field, input.value);
         if (next !== sourceEl.value){
+          const beforeAnchor = keyAnchor;
           sourceEl.value = next;
           sourceEl.dispatchEvent(new Event('input', { bubbles: true }));
           const now = songDetails()[field] || '';
@@ -5066,6 +5068,7 @@ sourceEl.addEventListener('input', _debouncedPreview);
               if (sourceEl.value !== edited){ setStatus('The chart changed since — nothing undone.', 'warning'); return; }
               const back = SD.setSongDetail(sourceEl.value, field, was);
               if (back === sourceEl.value) return;
+              keyAnchor = beforeAnchor;
               sourceEl.value = back;
               sourceEl.dispatchEvent(new Event('input', { bubbles: true }));
             } },
@@ -5889,6 +5892,8 @@ function detectedChartKey(text){
 }
 function chartKeyState(){
   if (!window.KeyControl) return { current: '', written: '', shift: 0, source: 'none', options: [] };
+  // Runs on every redraw, so no way of loading another chart can leave an old anchor behind.
+  keyAnchor = window.KeyControl.keepAnchor(keyAnchor, sourceEl.value);
   return window.KeyControl.keyState({ text: sourceEl.value, anchor: keyAnchor, detected: detectedChartKey(sourceEl.value) });
 }
 function _signedStep(n){ return (n > 0 ? '+' : '\u2212') + Math.abs(n); }
@@ -6093,7 +6098,7 @@ document.getElementById('btnPerfLyrics').addEventListener('click', () => {
     const to = CS.chartToken(typed); // spaces out: the chart reads "C maj7" as two tokens
     if (!to) { setError('\u201c' + typed + '\u201d isn\u2019t a chord name this app can read.'); return; }
     if (to === current.token) { closeSheet(); return; }
-    const before = sourceEl.value;
+    const before = sourceEl.value, beforeAnchor = keyAnchor;
     let after = before, count = 0;
     if (scope === 'one' && current.occ) { after = CS.replaceOccurrence(before, current.occ, to); count = after === before ? 0 : 1; }
     else { const r = CS.replaceEvery(before, current.token, to); after = r.text; count = r.count; }
@@ -6106,6 +6111,7 @@ document.getElementById('btnPerfLyrics').addEventListener('click', () => {
       text: 'Changed ' + show(from) + ' to ' + show(to) + (count > 1 ? ' (' + count + ')' : '') + '.',
       action: { label: 'Undo', fn: () => {
         if (sourceEl.value !== after) { showToast({ text: 'The chart changed since — nothing was undone.' }); return; }
+        keyAnchor = beforeAnchor;
         sourceEl.value = before; sourceEl.dispatchEvent(new Event('input', { bubbles: true }));
       } },
     });

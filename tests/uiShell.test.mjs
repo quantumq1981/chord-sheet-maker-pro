@@ -996,6 +996,43 @@ test('Key control: undoing a rename also brings back the key the chart was moved
   );
 });
 
+test('Key control: another chart ends the anchor, and undoing an edit brings it back', () => {
+  const state = html.slice(html.indexOf('function chartKeyState(){'));
+  assert.match(
+    state.slice(0, 700),
+    /keyAnchor = window\.KeyControl\.keepAnchor\(keyAnchor, sourceEl\.value\);[\s\S]*keyState\(/,
+    'every redraw drops an anchor that no longer holds'
+  );
+  // The three edits with an Undo toast: Real Book layout, a song-detail chip, Change chord.
+  for (const [name, from, to] of [
+    [
+      'Real Book layout',
+      "getElementById('btnRealBookLayout').addEventListener",
+      'Real Book layout undone.',
+    ],
+    [
+      'song details',
+      'const next = SD.setSongDetail(sourceEl.value, field, input.value);',
+      'render();',
+    ],
+    [
+      'Change chord',
+      "const typed = $('chordSheetInput').value.trim();",
+      "preview.addEventListener('click'",
+    ],
+  ]) {
+    const at = html.indexOf(from);
+    const body = html.slice(at, html.indexOf(to, at));
+    assert.ok(at > 0 && body.length > 0, name);
+    assert.match(body, /beforeAnchor = keyAnchor/, name + ' remembers the anchor');
+    assert.match(
+      body.slice(body.indexOf("label: 'Undo'")),
+      /keyAnchor = beforeAnchor;/,
+      name + ' puts it back'
+    );
+  }
+});
+
 test('Key control: "Written in" (Chart settings) renames only, and says so', () => {
   const f = html.slice(html.indexOf('<label for="setWrittenIn">'));
   assert.match(f.slice(0, 600), /renames it only[\s\S]*the chords stay/);

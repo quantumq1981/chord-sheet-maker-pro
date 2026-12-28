@@ -203,3 +203,15 @@ test('without a Key line the moved key follows the choice, not a second reading 
   const typed = KC.keyState({ text: r.text + ' ', anchor: r.anchor, detected: 'Cm' });
   assert.equal(typed.current, 'Cm');
 });
+
+test('an anchor is gone for good once the chart has shown any other text', () => {
+  const a = KC.moveTo({ text: 'Key: C\n| C | F |', anchor: null, step: 2, transposeText: tt });
+  assert.equal(KC.keepAnchor(a.anchor, a.text), a.anchor, 'the moved chart keeps it');
+  const other = KC.keepAnchor(a.anchor, 'Key: A\n| A | D |');
+  assert.equal(other, null);
+  // The saved D chart opened again later: D is the key it is written in now.
+  const again = KC.keyState({ text: a.text, anchor: other, detected: '' });
+  assert.equal(again.shift, 0);
+  assert.equal(again.written, again.current);
+  assert.equal(KC.keepAnchor(null, 'x'), null);
+});

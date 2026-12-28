@@ -17,8 +17,8 @@
    spells), the key it was written in, the semitones moved since, and the text
    right after the last move. The anchor holds only while the chart text is
    exactly that text: any other change (typing, a new song loaded, a rename)
-   makes the current key the written key again. That can never be wrong — ↺
-   only ever restores what this exact text was moved from.
+   makes the current key the written key again, for good (keepAnchor): a moved
+   chart saved, left and opened again later is written in the key it was saved in.
 ========================================================= */
 (function (root) {
   'use strict';
@@ -48,6 +48,11 @@
   /** Semitones the chart has moved from its written key (0 when the anchor doesn't hold). */
   function anchorShift(anchor, text) {
     return anchor && anchor.text === text ? anchor.shift : 0;
+  }
+
+  /** The anchor to go on with: dropped for good once the chart shows any other text. */
+  function keepAnchor(anchor, text) {
+    return anchor && anchor.text === text ? anchor : null;
   }
 
   function defaultTranspose(name, step) {
@@ -139,6 +144,7 @@
     STEPS: STEPS.slice(),
     keyLineOf: keyLineOf,
     anchorShift: anchorShift,
+    keepAnchor: keepAnchor,
     keyState: keyState,
     moveTo: moveTo,
     writtenInChoices: writtenInChoices,
