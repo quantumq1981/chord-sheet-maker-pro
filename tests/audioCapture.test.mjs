@@ -4,8 +4,8 @@
  * The analysis lives in recognitionEngine.mjs and is tested there. What this
  * file owns is everything BETWEEN a file and that analysis: choosing an
  * analysis rate, downmixing, resampling, and the cents maths a tuner shows.
- * All of it is pure, so all of it is tested here — `decodeToPcm`,
- * `createTuner` and `pcmToChart` are the three functions that genuinely need a
+ * All of it is pure, so all of it is tested here — `decodeToPcm` and
+ * `createTuner` are the two functions that genuinely need a
  * browser, and they are the only ones left uncovered.
  */
 import test from 'node:test';
@@ -579,4 +579,128 @@ test('Play-Along aligns on drum-suppressed (HPSS) chroma by default, with an opt
   assert.equal(seen && seen.hpss, true, 'hpss on by default');
   await A.alignReference(pcm, '| C | G |', { hpss: false });
   assert.equal(seen.hpss, false, 'and can be turned off');
+});
+
+// ── A recording → a chart, with the engine's current chord decoder ───────────
+
+const engine = await import('../recognitionEngine.mjs');
+const heard = loadWith({ RecognitionBridge: { loadEngine: async () => engine } });
+const SR = 16000;
+/** Strummed chords: one note list per bar, a strum on every beat. */
+function strums(bars, bpm, beatsPerBar = 4) {
+  const beat = Math.round((60 / bpm) * SR);
+  const out = new Float32Array(beat * beatsPerBar * bars.length + SR);
+  bars.forEach((midis, b) => {
+    for (let k = 0; k < beatsPerBar; k++)
+      for (const m of midis) {
+        const f = 440 * 2 ** ((m - 69) / 12);
+        const at = (b * beatsPerBar + k) * beat;
+        for (let i = 0; i < beat; i++) {
+          const t = i / SR;
+          const env = Math.min(1, t * 200) * Math.exp(-3 * t);
+          let v = 0;
+          for (let h = 1; h <= 5; h++) v += Math.sin(2 * Math.PI * f * h * t) / h ** 1.5;
+          out[at + i] += v * env * 0.06;
+        }
+      }
+  });
+  return out;
+}
+const POP = [
+  [48, 64, 67, 72],
+  [43, 62, 67, 71],
+  [45, 64, 69, 72],
+  [41, 65, 69, 72],
+];
+const JAZZ = [
+  [50, 60, 65, 69],
+  [43, 59, 65, 74],
+  [48, 59, 64, 67],
+  [48, 59, 64, 67],
+];
+const chartLine = (csmpn) =>
+  csmpn
+    .split('\n')
+    .filter((l) => /\|/.test(l))
+    .join(' ')
+    .replace(/\|[:\]]?|:\|/g, ' ')
+    .trim()
+    .split(/\s+/);
+const header = (csmpn, name) => (csmpn.match(new RegExp(`^${name}: ?(.+)$`, 'm')) || [])[1] || null;
+
+test('a recording is charted at its own tempo, one chord a bar', async () => {
+  const res = await heard.pcmToChart(
+    { mono: strums([...POP, ...POP], 100), sampleRate: SR },
+    { title: 'Loop' }
+  );
+  const bpm = parseFloat(header(res.csmpn, 'Tempo'));
+  assert.ok(Math.abs(bpm - 100) < 3, `tempo ${bpm}`);
+  assert.deepEqual(chartLine(res.csmpn), ['C', 'G', 'Am', 'F', 'C', 'G', 'Am', 'F']);
+  assert.equal(header(res.csmpn, 'Key'), 'C');
+  assert.equal(res.bars, 8);
+  assert.ok(Math.abs(res.bpm - 100) < 3);
+  assert.equal(res.bpmHeard, true);
+});
+
+test("the player's own tempo is kept", async () => {
+  const res = await heard.pcmToChart(
+    { mono: strums([...POP, ...POP], 100), sampleRate: SR },
+    { title: 'Loop', bpm: 50 }
+  );
+  assert.equal(header(res.csmpn, 'Tempo'), '50');
+  assert.equal(header(res.csmpn, 'Tempo Map'), null);
+  assert.equal(res.bars, 4, 'half the tempo, half the bars');
+  assert.equal(res.bpmHeard, false);
+});
+
+test('sevenths are named; Simple writes no slash or extension', async () => {
+  const mono = strums([...JAZZ, ...JAZZ], 110);
+  const chart = await heard.pcmToChart({ mono, sampleRate: SR }, {});
+  assert.deepEqual(chartLine(chart.csmpn).slice(0, 3), ['Dm7', 'G7', 'Cmaj7']);
+  const simple = await heard.pcmToChart({ mono, sampleRate: SR }, { simple: true });
+  assert.ok(!/\/[A-G]|9|11|13/.test(chartLine(simple.csmpn).join(' ')), simple.csmpn);
+});
+
+test('the chart vocabulary goes to the current decoder, not the old one', async () => {
+  const asked = [];
+  const spy = {
+    ...engine,
+    transcribeChords: () => assert.fail('the old decoder'),
+    analyzeAudioChords: (s, sr, o) => {
+      asked.push(o.vocabulary);
+      return engine.analyzeAudioChords(s, sr, o);
+    },
+  };
+  const seam = loadWith({ RecognitionBridge: { loadEngine: async () => spy } });
+  const mono = strums(POP, 120);
+  await seam.pcmToChart({ mono, sampleRate: SR }, {});
+  await seam.pcmToChart({ mono, sampleRate: SR }, { simple: true });
+  assert.deepEqual(asked, ['chart', 'basic']);
+});
+
+test('flat keys are spelled with flats, as every other import is', async () => {
+  const up = (ms) => ms.map((m) => m + 8); // C G Am F → Ab Eb Fm Db
+  const res = await heard.pcmToChart(
+    { mono: strums([...POP, ...POP].map(up), 100), sampleRate: SR },
+    {}
+  );
+  assert.deepEqual(chartLine(res.csmpn).slice(0, 4), ['Ab', 'Eb', 'Fm', 'Db']);
+  assert.equal(header(res.csmpn, 'Key'), 'Ab');
+});
+
+test('silence is no chart', async () => {
+  assert.equal(
+    await heard.pcmToChart({ mono: new Float32Array(SR * 4), sampleRate: SR }, {}),
+    null
+  );
+});
+
+test('the import screen no longer tells the decoder 120 BPM', () => {
+  const page = readFileSync(join(root, 'index.html'), 'utf8');
+  const call = page.slice(
+    page.indexOf('AudioCapture.pcmToChart('),
+    page.indexOf("importDiagnostics.miner = 'Audio'")
+  );
+  assert.ok(!/bpm:/.test(call), call);
+  assert.ok(!/assume 120 BPM/.test(page));
 });

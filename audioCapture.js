@@ -525,51 +525,67 @@
   }
 
   /**
-   * PCM → CSMPN, through the engine's chord transcription and its own
-   * beat-quantising score builder.
+   * PCM → CSMPN with the engine's current chord decoder (`analyzeAudioChords`: note
+   * transcription + an HMM over root, quality and bass), laid on the beats it heard.
    *
-   * The hop and smoothing are the values the engine's own UI settled on: a
-   * strum or a passing lead note must not be able to flip the chord by itself.
+   * Names follow the family's chart vocabulary (sevenths, m7b5, sus4 …; a 6/9 is written
+   * maj9); `opts.simple` keeps triads and plain sevenths, never a slash. `opts.bpm` is the
+   * player's own tempo and wins; without one the tempo, and where it drifts, comes from the
+   * recording. Bar 1 is the bar the first chord sounds in: the decoder hears beats, not
+   * which beat is "one", so bar lines can sit a beat or two off.
    */
   async function pcmToChart(pcm, opts) {
     opts = opts || {};
     if (!window.RecognitionBridge) throw new Error('Recognition engine not available.');
     var engine = await window.RecognitionBridge.loadEngine();
+    var beatsPerBar = pulsesPerBar(opts.timeSig || '4/4');
 
-    var events = engine.transcribeChords(pcm.mono, pcm.sampleRate, {
-      hopSec: 0.12,
-      smoothSec: 0.5,
-      minDurSec: 0.4,
-      // Polyphonic audio lights 4+ pitch classes per frame, so the recogniser
-      // reaches for 9ths and 6/9s and a plain G · Em · F · Am chorus comes back
-      // as mush. Ranks above 14 are the jazz extensions; capping restores the
-      // skeleton. Off by default so a jazz stem can still name what it plays.
-      maxRank: opts.simple === false ? undefined : 14,
+    var heard = engine.analyzeAudioChords(pcm.mono, pcm.sampleRate, {
+      vocabulary: opts.simple ? 'basic' : 'chart',
+      beatsPerBar: beatsPerBar,
     });
+    var events = heard && heard.events;
     if (!events || !events.length) return null;
 
-    var score = engine.audioEventsToScore(events, {
-      bpm: opts.bpm || 120,
-      beatsPerBar: pulsesPerBar(opts.timeSig || '4/4'),
-    });
+    var typed = opts.bpm > 0 ? opts.bpm : 0;
+    // 50 ms: this beat tracker's own jitter must not read as tempo changes.
+    var grid = typed
+      ? null
+      : engine.audioBeatTimeline(heard.beats, {}, {
+          beatsPerBar: beatsPerBar,
+          firstSound: events[0].startSec,
+          tolerance: 0.05,
+        });
+    var score = engine.audioEventsToScore(
+      events,
+      grid
+        ? { timeline: grid.timeline, beatsPerBar: beatsPerBar, quantize: { step: 0.5 } }
+        : { bpm: typed || heard.bpm || 120, beatsPerBar: beatsPerBar }
+    );
     if (!score || !score.bars || !score.bars.length) return null;
 
-    var key = engine.analyzeKey(score);
+    // Spelled for the key (Db in Ab, not C#), as every other import is.
+    var key = heard.key || engine.analyzeKey(score);
+    var charted = key ? engine.spellScoreForKey(score, key) : score;
+    var bpm = Math.round(score.tempo * 10) / 10;
     return {
-      csmpn: engine.scoreToCSMPN(score, {
+      csmpn: engine.scoreToCSMPN(charted, {
         title: opts.title || 'Audio import',
         key: key,
-        tempo: opts.bpm || 0,
+        tempo: bpm,
         useSharp: true,
+        spellKey: !!key,
         // Audio carries no fingering, and onsets are estimates rather than
         // notated rhythm — claiming either would be dressing up a guess.
         tab: false,
         hybrid: false,
       }),
-      score: score,
+      score: charted,
       events: events,
-      key: engine.keyName(key, true) || '',
+      key: key ? engine.keyNameForKey(key) : '',
       bars: score.bars.length,
+      bpm: bpm,
+      bpmHeard: !!grid,
     };
   }
 

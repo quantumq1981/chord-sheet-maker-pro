@@ -3024,3 +3024,15 @@ The Key chip renamed the `Key:` header while ▲▼ transposed, so a chart in A�
   domain root.
 - Checked in Chromium at 390 / 820 / 1366 px: PDF (both views), PNG, `.mxl`, `.abc`, two PDFs, the ABC editor, `{vt}`, and an offline start
   after one visit. **Device check pending:** PDF and Image from the Share sheet on an iPhone.
+
+## Audio import uses the engine's current chord decoder (2026-12-28)
+
+- `pcmToChart` (audioCapture.js) calls `analyzeAudioChords` in the family's **chart vocabulary** (`simple: true` = `basic`); it used the
+  engine's old sliding-window decoder. TTP's held-out songs (14, one rendered instrument, truth in chart names), old → new: root 54.9 → **73.0**,
+  major/minor 51.3 → **74.7**, sevenths 47.5 → **68.2**, bass 46.5 → **71.6** (with drums and bass bleeding in: major/minor 51.2 → 73.2).
+- **Tempo comes from the recording** (`Tempo:` + `Tempo Map:`, bar 1 = the bar the first chord sounds in); `opts.bpm` still wins when a caller
+  has the player's own. The import screen no longer passes 120. The tracker reads about half of the bench songs at half or double speed.
+- Chords and `Key:` are spelled for the key, as every other import is.
+- It runs on the page's thread like before: ~0.7 s per minute of audio on a desktop, about 5× the old decoder (45 s clip at 4× CPU slowdown:
+  4.3 → 6.7 s in all).
+- Tests: `tests/audioCapture.test.mjs` (the real engine on strummed chords).
