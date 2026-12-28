@@ -2309,6 +2309,7 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
       <div class="shareTargets" hidden>
         <button id="btnPrint">Print / PDF</button>
         <button id="btnDownloadPdf">PDF file</button>
+        <button id="btnSaveToHub">Save to Band Maverick Pro</button>
         <button id="btnPng">Image (PNG)</button>
         <button id="btnCopy">Copy text</button>
         <button id="btnExportFakeBook">Fake book</button>
@@ -3262,6 +3263,7 @@ Tempo: 130
     <button class="shareRow shareMain" data-share="btnPrint"><span class="shareRowName">Print or save as PDF</span><span class="shareRowHint">On iPhone and iPad, tap the share button in the print options to save the PDF.</span></button>
     <label class="shareFit"><input type="checkbox" id="shareFitPage"> Fit on one page</label>
     <label class="shareFit">Print size <select id="sharePrintSize"><option value="normal">Normal</option><option value="large">Large</option><option value="stage">Stage</option></select></label>
+    <button class="shareRow" data-share="btnSaveToHub"><span class="shareRowName">Save to Band Maverick Pro</span><span class="shareRowHint" id="shareHubHint"></span></button>
     <section class="shareGroup" aria-labelledby="shareQuick">
       <h3 id="shareQuick">Quick</h3>
         <button class="shareRow" data-share="btnDownloadPdf"><span class="shareRowName">PDF file</span><span class="shareRowHint">Download the chart as a PDF.</span></button>
@@ -3423,6 +3425,10 @@ Tempo: 130
 <script src="realBook.js"></script>
 <script src="performanceLyrics.js"></script>
 <script src="handoffParts.js"></script>
+<script src="vendor/family-contract.js"></script>
+<script src="vendor/family-inbox.js"></script>
+<script src="hubSong.js"></script>
+<script src="chartPdf.js"></script>
 <!-- Toasts with Undo (toast.js, UI redesign Phase 6): the family's only way to
      report a change or offer Undo — no alert / confirm / prompt. -->
 <div class="toastHost" id="toastHost" aria-live="polite"></div>
@@ -3453,6 +3459,14 @@ function songDetails(){
 
 // The key the chart is written in while it is moved (keyControl.js anchor; family rule K).
 let keyAnchor = null;
+// The Band Maverick Pro song this chart was opened from (hubSong.js), kept across a reload like the draft.
+const _HUB_TIE_KEY = 'csmpn_hubSong_v1';
+let hubTie = null;
+try { hubTie = window.HubSong.read(localStorage.getItem(_HUB_TIE_KEY)); } catch (_) {}
+function setHubTie(t){
+  hubTie = t;
+  try { if (t) localStorage.setItem(_HUB_TIE_KEY, JSON.stringify(t)); else localStorage.removeItem(_HUB_TIE_KEY); } catch (_) {}
+}
 // The key read from the chords when the chart has no Key: line (memoised per text). Declared
 // here, above the song-detail chips that render on load (a later const is a TDZ crash).
 const _keyDetect = { text: null, key: '' };
@@ -4587,27 +4601,15 @@ fileInputDecode.addEventListener('change', async () => {
   try {
     setStatus(`Sending ${file.name} to ${appName}…`);
     const bytes = new Uint8Array(await file.arrayBuffer());
-    // Chunked base64 — String.fromCharCode(...wholeFile) overflows the call stack.
-    let bin = '';
-    const CHUNK = 0x8000;
-    for (let i = 0; i < bytes.length; i += CHUNK) {
-      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
-    }
-    const b64 = btoa(bin);
-    if (b64.length > 4500000) { // ~3.3 MB raw → keep inside the localStorage quota
-      setStatus(`That file is too large to hand off (~3 MB max). Open it directly in ${appName}.`, 'error');
-      return;
-    }
-    if (toLab) {
-      const edit = { v: 1, source: 'chord-sheet-maker-pro', createdAt: new Date().toISOString(), title: file.name.replace(/\.[^.]+$/, ''), filename: file.name, b64, open: 'write' };
-      localStorage.setItem('csm:edit:v1', JSON.stringify(edit));
-      window.location.assign(window.location.origin + '/chord-sheet-maker/?import=edit');
-      return;
-    }
-    const env = { v: 1, source: 'chord-sheet-maker-pro', createdAt: new Date().toISOString(), filename: file.name, b64 };
-    if (decodeIntent === 'link') env.intent = 'link';
-    localStorage.setItem('ttp:decode:v1', JSON.stringify(env));
-    window.location.assign(window.location.origin + '/Tab-Translator-Pro/?import=decode');
+    const C = window.FamilyContract;
+    const sender = { source: 'chord-sheet-maker-pro' };
+    const channel = toLab ? 'edit' : 'decode';
+    const built = toLab
+      ? C.buildEditEnvelope({ title: file.name.replace(/\.[^.]+$/, ''), filename: file.name, bytes, open: 'write' }, sender)
+      : C.buildDecodeEnvelope({ filename: file.name, bytes, intent: decodeIntent === 'link' ? 'link' : undefined }, sender);
+    if (!built.ok) { setStatus(built.reason, 'error'); return; }
+    localStorage.setItem(C.CHANNELS[channel].key, built.json);
+    window.location.assign(C.channelUrl(channel, window.location.origin));
   } catch (err) {
     console.error(err);
     setStatus(`Couldn't send to ${appName}: ${err?.message || err}`, 'error');
@@ -6142,6 +6144,10 @@ document.getElementById('btnPerfLyrics').addEventListener('click', () => {
   function openSheet(){
     if (fit) fit.checked = fbSettings.printFit === 'onepage';
     if (size) size.value = fbSettings.printSize || 'normal';
+    const hint = document.getElementById('shareHubHint');
+    if (hint) hint.textContent = window.HubSong.hubFor(hubTie, songDetails().title)
+      ? 'Adds this chart to the song it came from, ready for Stage Mode.'
+      : 'Adds this chart to a song in your band, ready for Stage Mode.';
     // Fetched while the sheet is read, so PDF and Image still save on their own tap (iOS).
     window.CdnLibs.preload(['jspdf', 'html2canvas']);
     if (typeof sheet.showModal === 'function') { if (!sheet.open) sheet.showModal(); }
@@ -6337,116 +6343,61 @@ function svgStringToCanvas(svgStr, vbW, vbH, scale, bgColor){
 /* =========================================================
    Q4 FIX: jsPDF Download Button for iOS One-Tap Export
 ========================================================= */
+// The chart as a PDF: { blob, pages, filename }, or null when there is no chart (chartPdf.js).
+async function chartAsPdf(){
+  const made = await window.ChartPdf.build({
+    rhythm: !!fbSettings.hybridRhythmMode && typeof renderHybridPageSvgs === 'function',
+    rhythmPages: () => renderHybridPageSvgs(sourceEl.value || ''),
+    drawSvg: svgStringToCanvas,
+    load: (name) => window.CdnLibs.load(name),
+    preview: previewEl,
+    background: fbSettings.bgColor || '#ffffff',
+    orientation: fbSettings.pageOrientation || 'portrait',
+  });
+  return made && { ...made, filename: safeFilename(songDetails().title || 'chart') + '.pdf' };
+}
+
 document.getElementById('btnDownloadPdf').addEventListener('click', async () => {
   try{
-    document.body.classList.add('exporting');
-    setStatus('Rendering PDF…');
-
-    // Slash-Rhythm View: one jsPDF page per already-paginated printed page —
-    // no arbitrary pixel slicing, so a staff can never be cut mid-system.
-    if (fbSettings.hybridRhythmMode && typeof renderHybridPageSvgs === 'function'){
-      const paginated = renderHybridPageSvgs(sourceEl.value || '');
-      if (!paginated || !paginated.svgs.length){
-        setStatus('Nothing to export — add a chart first.', 'warning');
-        return;
-      }
-      const { jsPDF } = await window.CdnLibs.load('jspdf');
-      const pdf = new jsPDF({ orientation: 'portrait', unit: 'px', format: [paginated.width, paginated.height] });
-      for (let i = 0; i < paginated.svgs.length; i++){
-        const canvas = await svgStringToCanvas(paginated.svgs[i], paginated.width, paginated.height, 2, fbSettings.bgColor || '#ffffff');
-        if (i > 0) pdf.addPage([paginated.width, paginated.height], 'portrait');
-        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, paginated.width, paginated.height);
-      }
-      const filename = safeFilename(songDetails().title || 'chart') + '.pdf';
-      const blob = pdf.output('blob');
-      const file = new File([blob], filename, { type: 'application/pdf' });
-      const shared = await tryShareFile(file);
-      if(!shared) downloadBlob(blob, filename);
-      setStatus(shared ? `PDF ready (${paginated.svgs.length} page(s), shared).` : `PDF downloaded (${paginated.svgs.length} page(s)).`);
-      return;
-    }
-
-    // The mobile grid override is scoped to :not(.exporting), so the per-row
-    // templates already survive into the export — nothing to force here.
-
-    const [html2canvas, { jsPDF }] = await Promise.all([
-      window.CdnLibs.load('html2canvas'), window.CdnLibs.load('jspdf'),
-    ]);
-
-    // Brief layout settle for the browser to apply exporting styles
-    await new Promise(r => setTimeout(r, 50));
-
-    // Render at scale 2 for crisp output; constrain to the sheet element width
-    const sheetEl = document.querySelector('.sheet');
-    const renderWidth = sheetEl ? sheetEl.offsetWidth : previewEl.offsetWidth;
-    const canvas = await html2canvas(previewEl, {
-      scale: 2,
-      width: renderWidth,
-      backgroundColor: fbSettings.bgColor || '#ffffff',
-      logging: false,
-      useCORS: true,
-      windowWidth: renderWidth
-    });
-
-    const orientation = fbSettings.pageOrientation || 'portrait';
-    const pdf = new jsPDF({ orientation: orientation, unit: 'pt', format: 'letter' });
-    const pageWidth = pdf.internal.pageSize.getWidth();
-    const pageHeight = pdf.internal.pageSize.getHeight();
-    const margin = 36; // 0.5 inch
-
-    const printableWidth = pageWidth - margin * 2;
-    const printableHeight = pageHeight - margin * 2;
-
-    // Scale image to fit within the printable area width
-    const imgProps = pdf.getImageProperties(canvas.toDataURL('image/png'));
-    const scale = printableWidth / imgProps.width;
-    const imgWidth = printableWidth;
-    const imgHeight = imgProps.height * scale;
-
-    // If content fits on one page, just place it
-    if (imgHeight <= printableHeight){
-      pdf.addImage(canvas.toDataURL('image/png'), 'PNG', margin, margin, imgWidth, imgHeight);
-    } else {
-      // Multi-page: slice the canvas into page-sized chunks
-      const pxPerPt = canvas.width / imgWidth;
-      const pageContentHeight = printableHeight * pxPerPt;
-      let srcY = 0;
-      let pageNum = 0;
-
-      while (srcY < canvas.height){
-        if (pageNum > 0) pdf.addPage();
-        const sliceHeight = Math.min(pageContentHeight, canvas.height - srcY);
-
-        // Create a slice canvas for this page
-        const sliceCanvas = document.createElement('canvas');
-        sliceCanvas.width = canvas.width;
-        sliceCanvas.height = sliceHeight;
-        const ctx = sliceCanvas.getContext('2d');
-        ctx.fillStyle = fbSettings.bgColor || '#ffffff';
-        ctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
-        ctx.drawImage(canvas, 0, srcY, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight);
-
-        const sliceData = sliceCanvas.toDataURL('image/png');
-        const sliceDrawHeight = (sliceHeight / pxPerPt);
-        pdf.addImage(sliceData, 'PNG', margin, margin, imgWidth, sliceDrawHeight);
-
-        srcY += pageContentHeight;
-        pageNum++;
-      }
-    }
-
-    const filename = safeFilename(songDetails().title || 'chart') + '.pdf';
-    const blob = pdf.output('blob');
-    const file = new File([blob], filename, { type: 'application/pdf' });
-    const shared = await tryShareFile(file);
-    if(!shared) downloadBlob(blob, filename);
-    setStatus(shared ? 'PDF ready (shared).' : 'PDF downloaded.');
+    setStatus('Making the PDF…');
+    const pdf = await chartAsPdf();
+    if (!pdf){ setStatus('Nothing to export. Add a chart first.', 'warning'); return; }
+    const shared = await tryShareFile(new File([pdf.blob], pdf.filename, { type: 'application/pdf' }));
+    if (!shared) downloadBlob(pdf.blob, pdf.filename);
+    setStatus(`${shared ? 'PDF ready, shared' : 'PDF downloaded'} (${pdf.pages} page${pdf.pages === 1 ? '' : 's'}).`);
   } catch (e){
     console.error(e);
     setStatus('PDF export failed: ' + (e?.message || e), 'error');
-  } finally {
-    document.body.classList.remove('exporting');
   }
+});
+
+// ── Save to Band Maverick Pro (docs: chord-sheet-maker/docs/HANDOFF-CONTRACT.md, blhq:inbox:v1) ──────────
+// Sends the chart text (to edit again here) and its PDF (what Stage Mode shows) to the family's
+// shared inbox. Band Maverick Pro asks which song it belongs to; `hubTie` names the one it came from.
+let _savingToHub = false;
+document.getElementById('btnSaveToHub').addEventListener('click', async () => {
+  if (_savingToHub) return;
+  _savingToHub = true;
+  try {
+    setStatus('Saving to Band Maverick Pro…');
+    const pdf = await chartAsPdf();
+    if (!pdf){ setStatus('Nothing to save. Add a chart first.', 'warning'); return; }
+    const details = songDetails();
+    const sent = await window.FamilyInbox.sendToHub(
+      {
+        song: window.HubSong.songMeta(details),
+        artifacts: window.HubSong.artifacts(safeFilename(details.title || 'chart'), sourceEl.value, new Uint8Array(await pdf.blob.arrayBuffer())),
+      },
+      { source: 'chord-sheet-maker-pro', hub: window.HubSong.hubFor(hubTie, details.title) }
+    );
+    if (!sent.ok){ setStatus(sent.reason, 'error'); return; }
+    if (!sent.hubOpen){ saveSourceDraft(); window.location.assign(sent.url); return; }
+    setStatus('Saved. Your open Band Maverick Pro tab is asking where it goes.');
+    showToast({ text: 'Saved. Switch to your Band Maverick Pro tab to add it to the song.' });
+  } catch (e){
+    console.error(e);
+    setStatus('Couldn’t save to Band Maverick Pro: ' + (e?.message || e), 'error');
+  } finally { _savingToHub = false; }
 });
 
 document.getElementById('btnPng').addEventListener('click', async () => {
@@ -6847,6 +6798,8 @@ document.getElementById('btnSave').addEventListener('click', () => {
     content: text,
     savedAt: new Date().toISOString(),
   };
+  const hub = window.HubSong.hubFor(hubTie, songTitle) || (existing >= 0 && library[existing].hub);
+  if (hub) entry.hub = hub;
 
   if (existing >= 0){
     library[existing] = entry;
@@ -6868,6 +6821,7 @@ function loadLibrarySong(index){
   sourceEl.value = song.content;
   extractHeaderFromText(song.content);
   updatePreview();
+  setHubTie(window.HubSong.arrived(hubTie, song.hub, songDetails().title));
   sourceEl.dispatchEvent(new Event('input', { bubbles: true }));
   applyStage('prepare');
   window.scrollTo(0, 0);
@@ -7058,6 +7012,16 @@ function saveSourceDraft() {
 })();
 const _debouncedSaveDraft = debounce(saveSourceDraft, 400);
 sourceEl.addEventListener('input', _debouncedSaveDraft);
+// Renaming the chart by hand keeps its Band Maverick Pro song. A chart loaded any other way fires no
+// input event before the redraw below has seen its title, so it never inherits one.
+let _hubSeenTitle = songDetails().title;
+window.onChartDrawn = function(){ _hubSeenTitle = songDetails().title; };
+sourceEl.addEventListener('input', function(e){
+  if (!hubTie) return;
+  const next = window.HubSong.afterEdit(hubTie, _hubSeenTitle, songDetails().title, /^insertFrom(Paste|Drop)/.test(e.inputType || ''));
+  if (next !== hubTie) setHubTie(next);
+  _hubSeenTitle = songDetails().title;
+});
 // Capture the latest source right before the tab is hidden or unloaded — the
 // moment iOS is most likely to evict the page and later reload it. Imports set
 // the source programmatically (no 'input' event), so these hooks are what keep
@@ -7097,9 +7061,11 @@ setStatus('Ready.');
     localStorage.removeItem('csm:handoff:v1'); // one-shot: clear before use so a refresh can't re-import
     if (!raw) return;
 
-    var env = JSON.parse(raw);
-    if (!env || env.v !== 1 || !env.formats) return;
+    var got = window.FamilyContract.readChartEnvelope(raw);
+    if (!got.ok) { setStatus(got.reason, 'error'); return; }
+    var env = got.value;
     var f = env.formats;
+    var previousTie = hubTie;
     // What was open before, for the arrival toast's Undo (FAMILY-DESIGN §4).
     var previousChart = sourceEl.value;
     var previousLibrary = null;
@@ -7149,10 +7115,15 @@ setStatus('Ready.');
       }
     }
 
+    // The Band Maverick Pro song it belongs to, for Save to Band Maverick Pro.
+    if (loaded) {
+      // A chart text without a title takes the song's: it is how the chart is saved and recognised.
+      if (!songDetails().title && env.title) loadCsmpn(window.SongDetails.setSongDetail(sourceEl.value, 'title', env.title));
+      setHubTie(window.HubSong.arrived(hubTie, env.hub, songDetails().title));
+    }
+
     if (loaded && typeof setStatus === 'function') {
-      // Source-aware credit: both Chord Sheet Maker and Tab Translator Pro send
-      // through this same envelope (see chord-sheet-maker/docs/HANDOFF-CONTRACT.md).
-      var srcName = env.source === 'tab-translator-pro' ? 'Tab Translator Pro' : 'Chord Sheet Maker';
+      var srcName = window.FamilyContract.APP_NAMES[env.source] || 'another app';
       setStatus('Imported from ' + srcName + (env.title ? ' — ' + env.title : '') + '.' + partsNote);
       // FAMILY-DESIGN §4: the arriving app shows a toast naming the sender, with
       // Undo — which puts back the chart (and library) that was here before.
@@ -7163,6 +7134,7 @@ setStatus('Ready.');
           if (sourceEl.value !== arrived) { setStatus('The chart changed since — nothing undone.', 'warning'); return; }
           if (previousLibrary && typeof saveSongLibrary === 'function') saveSongLibrary(previousLibrary);
           loadCsmpn(previousChart);
+          setHubTie(previousTie);
           sourceEl.dispatchEvent(new Event('input', { bubbles: true }));
           setStatus('Back to the chart you had open.');
         } },
@@ -7206,8 +7178,9 @@ setStatus('Ready.');
     }
     if (!raw) return;
 
-    var env = JSON.parse(raw);
-    if (!env || env.v !== 1 || typeof env.lyrics !== 'string' || !env.lyrics.trim()) return;
+    var got = window.FamilyContract.readLyricsEnvelope(raw);
+    if (!got.ok) { setStatus(got.reason, 'error'); return; }
+    var env = got.value;
 
     // Open the Perform Lyrics modal seeded with the handoff. performanceLyrics.js
     // is a non-deferred <script> loaded above this inline block, so the module is
@@ -7217,7 +7190,7 @@ setStatus('Ready.');
       if (window.PerformanceLyrics && typeof window.PerformanceLyrics.openPerformanceLyrics === 'function') {
         window.PerformanceLyrics.openPerformanceLyrics(env.lyrics, env.title || '', env.artist || '', _perfLyricsChartOpts());
         if (typeof setStatus === 'function') {
-          var srcName = env.source === 'tab-translator-pro' ? 'Tab Translator Pro' : 'Chord Sheet Maker';
+          var srcName = window.FamilyContract.APP_NAMES[env.source] || 'another app';
           setStatus('Lyrics imported from ' + srcName + (env.title ? ' — ' + env.title : '') + ' → Perform Lyrics.');
         }
         return;

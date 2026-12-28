@@ -1861,6 +1861,7 @@ function updatePreview() {
       previewEl.innerHTML.includes('print-page-container')
     );
   }
+  if (typeof window.onChartDrawn === 'function') window.onChartDrawn();
 }
 
 // Render any CSMPN text to a standalone SVG string (used by the Setlist printer).

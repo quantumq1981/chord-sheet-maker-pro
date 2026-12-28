@@ -3030,3 +3030,22 @@ Owner's decision. Nothing linked to `app.html`, the UG Pro PDF importer, the UG 
 - **CI** runs once per pull request (it ran twice), in one job; main runs it again and deploys the site that job built.
 - Dead functions removed: `expandCSMPNRepeats`, `countBarsInDocBlock`, `_hybridBarsInLine`, `_ptbMidiToTexNote`, `hrChordKind`, and unused variables.
 - Gates: `npm run lint` · `npm run format:check` · `npm run build` · `npm test`.
+
+## Save to Band Maverick Pro, and the PDF export (2026-12-28)
+
+- **Share → Save to Band Maverick Pro** sends the chart text (`.csmpn`, opens here again) and its PDF (what Band Maverick Pro's Stage Mode shows) to the
+  family's shared inbox; Band Maverick Pro asks which song it belongs to. If one of its tabs is open the work appears there, otherwise this tab goes there.
+- **`vendor/family-contract.js` and `vendor/family-inbox.js`** are generated in chord-sheet-maker (`node scripts/build-family-contract.mjs`) and copied
+  byte for byte. Never edit them here. Every hand-off in and out goes through them now (readers, builders, app names, addresses).
+- **`hubSong.js`: which song the open chart belongs to.** The reference is tied to the chart's **title** (`hubTie`, `csmpn_hubSong_v1`; saved
+  songs carry `hub`), because about 25 places load a chart and none of them knows about it: another title means another chart. Typing a new
+  title keeps it, pasting a whole chart doesn't. Don't add "clear the song" calls to importers; the title check covers them.
+  A chart that arrives (`csm:handoff:v1`) or is opened from the library goes through `HubSong.arrived`: the same title without a reference is
+  another chart. A nameless chart never holds a song (every other one would match), so an arriving text without a title takes the sender's.
+  `window.onChartDrawn` (end of `updatePreview`) is how it learns the title of a chart loaded by code.
+- **`chartPdf.js`** builds the PDF for both Share rows. Pages end between rows, and never right under a section name (they used to end wherever the
+  paper did, through a row). Drawn about 1600 px wide even on a phone, within iOS's canvas limit; JPEG, because jsPDF stores PNG uncompressed
+  (the same two-page chart on a phone: 26 MB in 3.2 s before, 0.3 MB in 1.4 s now).
+- Charts from Band Maverick Pro are credited to Band Maverick Pro (it said Chord Sheet Maker).
+- Tests: `hubSong`, `chartPdf`, `familyContract`, and `editHandoff` now runs the sender instead of matching its source text. Real round trip:
+  Band Maverick Pro's `tools/ui-audit/hub-e2e.js`.
