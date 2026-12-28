@@ -981,6 +981,21 @@ test('Key control: − / +, ↺ and the shortcuts go through moveChartKey; the o
   assert.match(html, /resetBtn\.disabled = !st\.shift/, '↺ is off when the chart is as written');
 });
 
+test('Key control: undoing a rename also brings back the key the chart was moved from', () => {
+  const h = html.slice(html.indexOf("const sel = document.getElementById('setWrittenIn');"));
+  const change = h.slice(
+    h.indexOf("sel.addEventListener('change'"),
+    h.indexOf("sourceEl.addEventListener('input', sync)")
+  );
+  assert.match(change, /beforeAnchor = keyAnchor/);
+  const undo = change.slice(change.indexOf("label: 'Undo'"));
+  assert.ok(
+    undo.indexOf('keyAnchor = beforeAnchor') > -1 &&
+      undo.indexOf('keyAnchor = beforeAnchor') < undo.indexOf('_applyChartText(before)'),
+    'the anchor is back before the chart redraws'
+  );
+});
+
 test('Key control: "Written in" (Chart settings) renames only, and says so', () => {
   const f = html.slice(html.indexOf('<label for="setWrittenIn">'));
   assert.match(f.slice(0, 600), /renames it only[\s\S]*the chords stay/);

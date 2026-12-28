@@ -5207,7 +5207,7 @@ sourceEl.addEventListener('input', _debouncedPreview);
     if (sel.value !== k) sel.value = k;
   }
   sel.addEventListener('change', function(){
-    const before = sourceEl.value;
+    const before = sourceEl.value, beforeAnchor = keyAnchor;
     const was = window.KeyControl.keyLineOf(before);
     const next = window.SongDetails.setSongDetail(before, 'key', sel.value);
     if (next === before) return;
@@ -5220,6 +5220,7 @@ sourceEl.addEventListener('input', _debouncedPreview);
       text: text,
       action: { label: 'Undo', fn: function(){
         if (sourceEl.value !== next){ setStatus('The chart changed since \u2014 nothing undone.', 'warning'); return; }
+        keyAnchor = beforeAnchor;
         _applyChartText(before);
         setStatus(was ? 'Written in ' + was + ' again.' : 'Key removed again.');
       } },

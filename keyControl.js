@@ -71,7 +71,11 @@
     var text = String(o.text == null ? '' : o.text);
     var shift = anchorShift(o.anchor, text);
     var line = keyLineOf(text);
-    var current = line || o.detected || '';
+    // A moved chart without a Key line is in the key that was chosen: reading the moved chords
+    // again can settle a tie the other way and name a different one.
+    var movedTo =
+      shift && o.anchor && o.anchor.writtenKey ? tr(o.anchor.writtenKey, shift) : o.detected;
+    var current = line || movedTo || '';
     var source = line ? 'written' : o.detected ? 'detected' : 'none';
     var written = shift && o.anchor && o.anchor.writtenKey ? o.anchor.writtenKey : current;
     if (shift && !written) written = '';

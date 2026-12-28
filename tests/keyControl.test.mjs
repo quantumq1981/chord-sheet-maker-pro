@@ -185,3 +185,21 @@ test('an empty Key line is no key, not the row under it', () => {
   assert.equal(st.source, 'detected');
   assert.equal(st.current, 'C');
 });
+
+// Codex on #413: tied readings can resolve differently after a move, so the chip and the
+// picker named two different keys.
+test('without a Key line the moved key follows the choice, not a second reading of the chords', () => {
+  const infer = (t) =>
+    ctx.ChordTheory.inferKeyFromChords(t.split(/[|\s]+/).filter((c) => /^[A-G]/.test(c)));
+  const chart = '| C | C | Bb |';
+  assert.equal(infer(chart), 'C');
+  const r = KC.moveTo({ text: chart, anchor: null, step: -2, transposeText: tt, detected: 'C' });
+  assert.equal(infer(r.text), 'Cm', 'the second reading really differs here');
+  const st = KC.keyState({ text: r.text, anchor: r.anchor, detected: infer(r.text) });
+  assert.equal(st.current, 'Bb');
+  assert.equal(st.options.find((o) => o.current).name, 'Bb');
+  assert.equal(st.source, 'detected');
+  // typing ends the move: from then on the chords are read again
+  const typed = KC.keyState({ text: r.text + ' ', anchor: r.anchor, detected: 'Cm' });
+  assert.equal(typed.current, 'Cm');
+});
