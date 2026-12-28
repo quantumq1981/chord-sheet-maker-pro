@@ -92,7 +92,8 @@ The family is **recognize → write → finish** (was "normalize" until 2026-12-
 3. All dynamic HTML in `index.html` must pass through `escapeHtml()` — no raw interpolation
 4. Tests before features — every new exported function gets a corresponding test
 5. iOS Safari is the **primary browser** — always verify `.xml` (not `.musicxml`) download extension and `text/xml` MIME type so iOS opens the file in notation apps
-6. Lazy-load heavy CDN libs (abcjs, VexFlow) — they cost ~180 KB+ on initial iOS parse
+6. Third-party libraries load on first use through `cdnLibs.js` (`await window.CdnLibs.load('jspdf')`), never from a `<script>` tag in index.html, and every
+   `getDocument` call keeps `isEvalSupported: false` (see the 2026-12-28 section at the end)
 7. **Before every commit run all four:** `npm run lint` · `npm run format:check` · `npm run build` · `npm run test:all` — GitHub Actions is the only CI console (no local terminal on iOS)
 
 ## Quick Reference: Key Files
@@ -2962,3 +2963,22 @@ chords"): choosing a key in the chart toolbar TRANSPOSES; renaming the written k
 edited chord is marked ✎, never "*". `docs/FAMILY-DESIGN.md` §5 gained row **K** (byte-identical in all three repos again —
 this copy also gained the W5 / W6 rows it was missing). **Pending here:** the song-details **Key** chip renames the
 `Key:` header while ▲▼ transposes — the same confusion; fuse them the same way. No behaviour change in this commit.
+
+## Third-party libraries on first use, PDF safety, `{vt}` notation (2026-12-28)
+
+- **`cdnLibs.js`** (`window.CdnLibs`): pdf.js, html2canvas, jsPDF, abcjs, JSZip and VexFlow no longer load at start (608 KB gzipped; pdf.js held up the
+  first paint). `load(name)` → Promise of the library's global; a failure is a sentence and the next try starts over. `preload([...])` = the
+  same, failures ignored: the Share sheet does it when it opens, so PDF and Image still save on their own tap (iOS). `warm()` puts all seven files in the
+  offline cache 5 s after the page has loaded, without running them, so a feature never opened online still works on stage.
+- **Every file is one exact npm version with its SHA-384** (AlphaTab in `importGuitarPro.js` too). After changing a version run
+  `node scripts/check-cdn-hashes.mjs` (compares with the npm package; needs a network). pdf.js's worker is fetched with its hash and handed
+  over as a blob, because browsers don't check a worker URL. cdnjs is gone from the CSP.
+- **`isEvalSupported: false` on every `getDocument`** (CVE-2024-4367: pdf.js before 4.2.67 runs code hidden in a PDF's font). All four family apps share
+  one origin, so that code would reach every app's data. `tests/cdnLibs.test.mjs` fails on a call without it.
+- **`sw.js` never stores a CDN error page.** jsDelivr sometimes answers with a bot check (403); cache-first served it from then on.
+- **`{vt}` notation works.** Its parser was requested from `/src/utils/…` = the domain root, a 404 on the live site since it was added; it is
+  `vexflowNotation.js` in the root now. The drawing code behind it was written for VexFlow 4 and threw on every accidental, chord name, lyric and
+  articulation with the 3.0.9 in use (`addModifier(index, modifier)`); fixed, `tests/vtDrawing.test.mjs`. A guard fails on any script path from the
+  domain root.
+- Checked in Chromium at 390 / 820 / 1366 px: PDF (both views), PNG, `.mxl`, `.abc`, two PDFs, the ABC editor, `{vt}`, and an offline start
+  after one visit. **Device check pending:** PDF and Image from the Share sheet on an iPhone.

@@ -18,6 +18,7 @@
 
 const _GP_AT_CDN =
   'https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.8.1/dist/alphaTab.min.js';
+const _GP_AT_SRI = 'sha384-Qd9u736yofeMLjjxsrRPg8/jrR6bj9oqUY1oKH7XnmWWIVRChTGnHd+9oxa4kMkX';
 const _GP_FONT_CDN = 'https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.8.1/dist/font/';
 
 let _gpAtInstance = null;
@@ -69,6 +70,7 @@ function _loadAlphaTab() {
 
     var script = document.createElement('script');
     script.src = _GP_AT_CDN;
+    script.integrity = _GP_AT_SRI;
     script.crossOrigin = 'anonymous';
     script.onload = function () {
       var at = (typeof window !== 'undefined' && window.alphaTab) || null;

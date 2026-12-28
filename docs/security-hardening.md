@@ -14,16 +14,15 @@ that use `eval`, the policy keeps `'unsafe-inline'`/`'unsafe-eval'`. It still
 provides real defense-in-depth by:
 
 - **Origin-allowlisting scripts** — an injected `<script src="https://evil…">`
-  is blocked; only `cdnjs.cloudflare.com` and `cdn.jsdelivr.net` are allowed.
+  is blocked; only `cdn.jsdelivr.net` is allowed.
 - **`object-src 'none'`** — blocks `<object>`/`<embed>` plugin vectors.
 - **`base-uri 'self'`** — blocks `<base>`-tag hijacking of relative URLs.
 
-Allowed origins are the only five the app contacts at runtime:
+Allowed origins are the only four the app contacts at runtime:
 
 | Origin | Used for |
 |---|---|
-| `cdnjs.cloudflare.com` | pdf.js + its worker, html2canvas, jsPDF |
-| `cdn.jsdelivr.net` | abcjs, jszip, vexflow, AlphaTab + its SMuFL font |
+| `cdn.jsdelivr.net` | the libraries in `cdnLibs.js`, AlphaTab + its SMuFL font |
 | `fonts.googleapis.com` | Google Fonts stylesheet |
 | `fonts.gstatic.com` | Google Fonts font files |
 | `fonts.cdnfonts.com` | FreeSerif stylesheet + font files |
@@ -35,7 +34,7 @@ This change cannot be exercised in CI (which only lints/builds/tests `src/` +
 following still work — each touches a CSP-governed resource:
 
 1. App loads, fonts render (style/font-src).
-2. **Import a UG Pro PDF** (pdf.js worker from cdnjs → `worker-src`).
+2. **Import a UG Pro PDF** (pdf.js worker, a `blob:` URL → `worker-src`).
 3. **Import a Guitar Pro file** (AlphaTab + SMuFL font from jsdelivr).
 4. **Import an ABC / .mxl file** (abcjs / jszip from jsdelivr).
 5. **Export PDF / PNG** (html2canvas + jsPDF; canvas `data:`/`blob:` URLs).
@@ -43,25 +42,27 @@ following still work — each touches a CSP-governed resource:
 If any feature breaks, the browser console will name the blocked URL and the
 violated directive — add that origin to the matching directive in `index.html`.
 
-## 2. Subresource Integrity (SRI) — TODO (one command)
+## 2. Subresource Integrity (SRI) (DONE 2026-12-28)
 
-The six CDN `<script>` tags currently have no `integrity=` hash. Hashes can't be
-generated in the offline CI sandbox, so run, on a networked machine:
+`cdnLibs.js` and `importGuitarPro.js` pin one exact npm version per library with its
+SHA-384, and the browser refuses a file that doesn't match. pdf.js's worker is fetched
+with its hash and handed over as a blob, because browsers don't check worker URLs.
+After changing a version, on a machine with a network:
 
 ```bash
-bash scripts/compute-sri.sh
+node scripts/check-cdn-hashes.mjs
 ```
 
-Paste each printed `integrity="sha384-…" crossorigin="anonymous"` onto the
-matching `<script>` tag in `index.html`. Re-run whenever a pinned version
-changes. (The pdf.js **worker** URL is set in JS, not a `<script>` tag, so it is
-covered by `worker-src` in the CSP rather than SRI.)
+It compares every pin with the published npm package and prints the right hash.
 
-## 3. Other client-side notes
+## 3. PDFs can't run code (DONE 2026-12-28)
 
-- **PIN in `localStorage`** (`index.html`, `PIN_STORAGE_KEY`) is stored in
-  plaintext and is readable by any script on the origin — it is a UX lock, not a
-  security control. Do not gate anything sensitive on it.
+pdf.js before 4.2.67 runs JavaScript hidden in a PDF's font unless `isEvalSupported` is
+`false` (CVE-2024-4367). All four family apps share one origin, so such code could read
+every app's data. Every `getDocument` call sets it; `tests/cdnLibs.test.mjs` fails otherwise.
+
+## 4. Other client-side notes
+
 - **`localStorage` writes** (settings, library, setlist) swallow quota errors
   silently. Consider surfacing a "couldn't save — storage full" status on a
   caught `QuotaExceededError` so users aren't misled into thinking large

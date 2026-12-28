@@ -65,7 +65,7 @@ jobs:
         run: npm run format:check
 
       - name: Syntax-check root JS files
-        run: node --check renderer.js importPipeline.js settings.js utils.js chordProcessing.js csmpnParser.js chordGrammar.js chordTheory.js importGuitarPro.js powerTabImporter.js musicXmlCore.js brassTranspose.js musicFont.js backupRestore.js audioPlayback.js lyricsView.js stageSheets.js performanceLyrics.js handoffParts.js songDetails.js libraryList.js toast.js chordSheet.js theme.js icons.js audioCapture.js abcSuite.js midiImport.js chordsheetPdf.js realBook.js sheetOcr.js chordSlashMLRenderer.js recognitionBridge.js recognitionEngine.mjs offlineStore.js sw.js
+        run: node --check cdnLibs.js vexflowNotation.js renderer.js importPipeline.js settings.js utils.js chordProcessing.js csmpnParser.js chordGrammar.js chordTheory.js importGuitarPro.js powerTabImporter.js musicXmlCore.js brassTranspose.js musicFont.js backupRestore.js audioPlayback.js lyricsView.js stageSheets.js performanceLyrics.js handoffParts.js songDetails.js libraryList.js toast.js chordSheet.js theme.js icons.js audioCapture.js abcSuite.js midiImport.js chordsheetPdf.js realBook.js sheetOcr.js chordSlashMLRenderer.js recognitionBridge.js recognitionEngine.mjs offlineStore.js sw.js
 
   # ── Deploy to GitHub Pages ───────────────────────────────────────────────────
   deploy:
@@ -96,7 +96,7 @@ jobs:
 
       - name: Copy static root files into dist
         run: |
-          cp index.html settings.js renderer.js importPipeline.js \
+          cp index.html cdnLibs.js vexflowNotation.js settings.js renderer.js importPipeline.js \
              utils.js chordProcessing.js csmpnParser.js chordGrammar.js chordTheory.js importGuitarPro.js \
              powerTabImporter.js chordSlashMLRenderer.js musicXmlCore.js brassTranspose.js \
              musicFont.js backupRestore.js audioPlayback.js lyricsView.js stageSheets.js performanceLyrics.js handoffParts.js songDetails.js libraryList.js toast.js chordSheet.js theme.js icons.js audioCapture.js abcSuite.js midiImport.js chordsheetPdf.js realBook.js sheetOcr.js recognitionBridge.js recognitionEngine.mjs offlineStore.js sw.js \

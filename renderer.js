@@ -1909,9 +1909,10 @@ function makeStaveNoteFromEvent(VF, clef, event) {
     auto_stem: true,
   });
 
+  // VexFlow 3 takes (index, modifier); version 4 turned the two around.
   if (!isRest) {
     event.pitches.forEach((pitch, index) => {
-      if (pitch.accidental) note.addModifier(new VF.Accidental(pitch.accidental), index);
+      if (pitch.accidental) note.addModifier(index, new VF.Accidental(pitch.accidental));
     });
   }
 
@@ -1921,12 +1922,12 @@ function makeStaveNoteFromEvent(VF, clef, event) {
       VF.Dot.buildAndAttach([note], { all: true });
   }
 
-  const modifierPosition = VF.Modifier?.Position || { ABOVE: 3, BELOW: 4 };
+  const { TOP, BOTTOM } = VF.Annotation.VerticalJustify;
   const addAnnotation = (text, vertical) => {
     if (!text) return;
     note.addModifier(
-      new VF.Annotation(String(text)).setVerticalJustification(vertical).setFont('Arial', 11, ''),
-      0
+      0,
+      new VF.Annotation(String(text)).setVerticalJustification(vertical).setFont('Arial', 11, '')
     );
   };
 
@@ -1934,17 +1935,17 @@ function makeStaveNoteFromEvent(VF, clef, event) {
   const dynText = event.modifiers?.dyn;
   const freeText = event.modifiers?.text;
   const lyricText = event.modifiers?.lyric;
-  addAnnotation(chordText, modifierPosition.ABOVE);
-  addAnnotation(dynText, modifierPosition.ABOVE);
-  addAnnotation(freeText, modifierPosition.ABOVE);
-  addAnnotation(lyricText, modifierPosition.BELOW);
+  addAnnotation(chordText, TOP);
+  addAnnotation(dynText, BOTTOM);
+  addAnnotation(freeText, TOP);
+  addAnnotation(lyricText, BOTTOM);
 
   for (const articulation of event.modifiers?.articulations || []) {
     const code =
       articulation &&
       { staccato: 'a.', accent: 'a>', tenuto: 'a-', marcato: 'a^', fermata: 'a@a' }[articulation];
     if (!code) continue;
-    note.addModifier(new VF.Articulation(code).setPosition(modifierPosition.ABOVE), 0);
+    note.addModifier(0, new VF.Articulation(code).setPosition(VF.Modifier.Position.ABOVE));
   }
 
   if (event.modifiers?.grace?.length) {
@@ -1956,7 +1957,7 @@ function makeStaveNoteFromEvent(VF, clef, event) {
           slash: false,
         })
     );
-    note.addModifier(new VF.GraceNoteGroup(graceNotes, false), 0);
+    note.addModifier(0, new VF.GraceNoteGroup(graceNotes, false));
   }
 
   return note;
@@ -2124,11 +2125,6 @@ function renderVexFlowBlock(el) {
     el.innerHTML = '<div class="notation-error">Empty notation block.</div>';
     return;
   }
-  if (typeof Vex === 'undefined' || !Vex.Flow) {
-    el.innerHTML = '<div class="notation-error">VexFlow not loaded — check CDN connection.</div>';
-    return;
-  }
-
   try {
     const utils = getVtUtils();
     if (!utils?.parseVexFlowBlock) throw new Error('Enhanced notation parser not loaded.');
@@ -2149,5 +2145,19 @@ function renderVexFlowBlock(el) {
 
 function renderAllNotationBlocks() {
   const blocks = previewEl.querySelectorAll('.notation-block[data-vt]');
-  blocks.forEach((el) => renderVexFlowBlock(el));
+  if (!blocks.length) return;
+  if (window.CdnLibs.ready('vexflow')) {
+    blocks.forEach((el) => renderVexFlowBlock(el));
+    return;
+  }
+  const say = (html) => {
+    previewEl.querySelectorAll('.notation-block[data-vt]').forEach((el) => {
+      el.innerHTML = html;
+    });
+  };
+  say('<div class="notation-loading">Loading notation…</div>');
+  // Draw whatever blocks are on the page by then: the chart may have changed meanwhile.
+  window.CdnLibs.load('vexflow').then(renderAllNotationBlocks, (e) =>
+    say(`<div class="notation-error">${escapeHtml(e.message)}</div>`)
+  );
 }

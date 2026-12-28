@@ -35,6 +35,8 @@ var PRECACHE = [
   './',
   './index.html',
   './ui.css',
+  './cdnLibs.js',
+  './vexflowNotation.js',
   './utils.js',
   './chordGrammar.js',
   './chordTheory.js',
@@ -172,6 +174,8 @@ self.addEventListener('fetch', function (event) {
           hit ||
           fetch(req)
             .then(function (res) {
+              // Never keep a CDN's error page: cache-first would serve it from then on.
+              if (!res.ok && res.type !== 'opaque') return res;
               var copy = res.clone();
               caches
                 .open(CACHE)
@@ -208,11 +212,10 @@ self.addEventListener('fetch', function (event) {
 /*
  * HONEST LIMIT — third-party libraries.
  *
- * abcjs, VexFlow, AlphaTab and pdf.js load from CDNs and are fetched lazily, on
- * first use of the feature that needs them. They are cached here once fetched,
- * so a feature you have used before keeps working offline — but a feature you
- * have NEVER opened while online will not work offline the first time. Those
- * responses are also opaque (no-cors), so their success cannot be verified;
+ * The libraries in cdnLibs.js run on first use, but the page fetches them all once
+ * in the background (CdnLibs.warm), so they work offline after one online visit.
+ * AlphaTab (Tab View) is not part of that: open it once online to have it offline.
+ * Web fonts are opaque (no-cors) responses, so their success cannot be verified;
  * they are stored as-is.
  *
  * The core chart work — writing, rendering, Slash-Rhythm View, setlists,

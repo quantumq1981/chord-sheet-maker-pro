@@ -1468,9 +1468,7 @@ function normalizeMusicXMLText(rawText) {
    then feeds the XML to the existing importMusicXML parser.
 ========================================================= */
 async function importMXL(arrayBuffer) {
-  if (typeof JSZip === 'undefined')
-    throw new Error('JSZip library not loaded — check CDN connection.');
-
+  const JSZip = await window.CdnLibs.load('jszip');
   const zip = await JSZip.loadAsync(arrayBuffer);
 
   // Prefer META-INF/container.xml to find the rootfile path
@@ -2875,17 +2873,12 @@ const CHORD_TEXT_RE =
   /^[A-G][b#♭♯]?(maj|min|dim|aug|sus|add|m|M|Δ|°|ø|\+|-)?\d*(sus\d?|add\d+|b\d+|#\d+)*(\/[A-G][b#♭♯]?)?$/;
 
 async function importUGProPDF(file) {
-  if (!window.pdfjsLib) throw new Error('PDF.js not loaded.');
   statusEl.textContent = 'Reading PDF…';
+  const pdfjsLib = await window.CdnLibs.load('pdfjs');
   const arrayBuffer = await file.arrayBuffer();
-  const pdfOpts = { data: arrayBuffer };
-  // If the worker cannot be configured (common on iOS Safari), fall back to no-worker mode.
-  try {
-    if (!pdfjsLib?.GlobalWorkerOptions?.workerSrc) pdfOpts.disableWorker = true;
-  } catch (e) {
-    pdfOpts.disableWorker = true;
-  }
-  const loadingTask = pdfjsLib.getDocument(pdfOpts);
+  // isEvalSupported:false is a security setting, never remove it: pdf.js before 4.2.67 runs
+  // code hidden in a PDF's font otherwise (CVE-2024-4367), with all four apps' data in reach.
+  const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer, isEvalSupported: false });
   const pdf = await loadingTask.promise;
 
   // chordsheet.com fakebook PDFs use a private-use music font (not plain text) —
