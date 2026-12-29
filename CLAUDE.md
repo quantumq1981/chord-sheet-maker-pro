@@ -3049,3 +3049,10 @@ Owner's decision. Nothing linked to `app.html`, the UG Pro PDF importer, the UG 
 - Charts from Band Maverick Pro are credited to Band Maverick Pro (it said Chord Sheet Maker).
 - Tests: `hubSong`, `chartPdf`, `familyContract`, and `editHandoff` now runs the sender instead of matching its source text. Real round trip:
   Band Maverick Pro's `tools/ui-audit/hub-e2e.js`.
+
+## Two addresses: bandmaverickpro.com and GitHub's own (2026-12-29)
+
+The family gets its own site from the `bandmaverickpro.com` repo (a home page + `/app/` Band Maverick Pro, `/tabs/` Tab Translator Pro,
+`/write/` Chord Sheet Maker, `/charts/` Chord Sheet Maker Pro). The github.io addresses keep working. One build runs at both: contract 1.2.0
+`FamilyContract.channelUrl(channel, location.origin)` picks the path from the host. **Never write another app's path by hand**, and never
+give an app's repo its own domain or `CNAME`. Browser storage is separate per address.
