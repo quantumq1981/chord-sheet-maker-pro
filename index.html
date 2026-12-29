@@ -4322,9 +4322,6 @@ fileInputAudio.addEventListener('change', async () => {
     await new Promise((r) => setTimeout(r, 0));
     const res = await window.AudioCapture.pcmToChart({ ...pcm, mono: gate.mono }, {
       title: file.name.replace(/\.[A-Za-z0-9]{1,6}$/, ''),
-      // No tempo detection yet, so bars are laid out on an assumed grid. The
-      // player re-bars by editing the chart; the warning below says as much.
-      bpm: 120,
       timeSig: '4/4',
     });
     if (!res) {
@@ -4340,15 +4337,15 @@ fileInputAudio.addEventListener('change', async () => {
     importDiagnostics.durationMs = Math.round(performance.now() - importStart);
     importDiagnostics.warnings.push(
       'Chords were heard from audio, not read from a file — treat this as a sketch to correct. ' +
-      'Bar lines assume 120 BPM in 4/4 unless the recording happens to match; an isolated stem ' +
-      'is far more accurate than a full mix.'
+      (res.bpmHeard ? `The tempo (${res.bpm} BPM) was read from the recording; ` : `No steady beat was found, so bars are laid at ${res.bpm} BPM; `) +
+      'bar lines assume 4/4 and can sit a beat off. An isolated stem is far more accurate than a full mix.'
     );
     if (abNote) importDiagnostics.warnings.push(abNote);
     const finalCsmpn = res.csmpn; /* keep lyrics in source; render + exports hide them per includeLyrics */
     sourceEl.value = finalCsmpn;
     extractHeaderFromText(finalCsmpn);
     updatePreview();
-    setStatus(`Heard ${res.bars} bar(s)${res.key ? ' in ' + res.key : ''}${gate.applied ? ', vocals isolated' : ''} — a sketch, worth correcting before you play from it.`);
+    setStatus(`Heard ${res.bars} bar(s)${res.key ? ' in ' + res.key : ''}${res.bpmHeard ? ` at ${Math.round(res.bpm)} BPM` : ''}${gate.applied ? ', vocals isolated' : ''} — a sketch, worth correcting before you play from it.`);
     updateDiagnosticsPanel();
   } catch (err) {
     console.error(err);
