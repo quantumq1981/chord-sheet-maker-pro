@@ -15,6 +15,7 @@
  *     load, which on this app means a blank page
  *   - ui.css missing from the site list → 404 in production only
  */
+import { createHash } from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -37,7 +38,7 @@ test('stage nav renders exactly the four known places', () => {
 });
 
 test('stage nav precedes the inline script that wires it', () => {
-  const navAt = html.indexOf('class="stageNav"');
+  const navAt = html.indexOf('class="stageNav bmp-nav"');
   // The inline app script is the first <script> with no src attribute.
   const scriptAt = html.search(/<script>\s*\n\/\* =+\s*\n\s*Core constants/);
   assert.ok(navAt > 0, 'nav markup present');
@@ -179,6 +180,11 @@ const TOOL_GROUPS = [
       ['btnRealBookLayout', 'Real Book layout'],
       ['btnSettings', 'Scaffold rhythm'],
       ['btnConvertChordMark', 'ChordMark to chart'],
+    ],
+  ],
+  [
+    'In the other apps',
+    [
       ['btnDecodeTab', 'Read a tab with Tab Translator Pro ↗'],
       ['btnLinkRecording', 'Link a recording with Tab Translator Pro ↗'],
       ['btnEditInLab', 'Edit a tab in Chord Sheet Maker ↗'],
@@ -406,7 +412,7 @@ const inlineScriptAt = () => html.search(/<script>\s*\n\/\* =+\s*\n\s*Core const
 const uiCssScreenSmall = () => css.slice(css.indexOf('@media screen and (max-width: 999px)'));
 
 test('the places read Open · Chart · Perform · Library', () => {
-  const nav = html.slice(html.indexOf('class="stageNav"'), html.indexOf('</nav>'));
+  const nav = html.slice(html.indexOf('class="stageNav bmp-nav"'), html.indexOf('</nav>'));
   const labels = [...nav.matchAll(/class="stageLabel">([^<]+)</g)].map((m) => m[1]);
   assert.deepEqual(labels, ['Open', 'Chart', 'Perform', 'Library']);
   assert.ok(!/&#\d+;<\/span><span class="stageLabel"/.test(nav), 'nav icons are SVG, not glyphs');
@@ -781,7 +787,7 @@ test('Phase 6: Stage theme is the FAMILY-DESIGN Stage column, applied before fir
     ['--border', '#33333d'],
     ['--ink', '#efe9dc'],
     ['--muted', '#9aa0a6'],
-    ['--accent', '#ff6b35'],
+    ['--accent', '#ff6f1a'],
     ['--chord-ink', '#ffd9c7'],
   ])
     assert.match(block, new RegExp(k + ':' + v + ';'), k);
@@ -805,7 +811,10 @@ test('Phase 6: Stage theme is the FAMILY-DESIGN Stage column, applied before fir
 test('Phase 6: Tools → App has the theme switch and About; the version chip is gone from the header', () => {
   assert.match(html, /id="toolsThemeRow" role="switch" aria-checked="false"/);
   assert.match(html, /about: \{\s*title: "About",\s*body: "Chord Sheet Maker Pro v1\.10\.0/);
-  assert.match(html, /<div class="title">Chord Sheet Maker Pro<\/div>/);
+  assert.match(
+    html,
+    /<div class="title bmp-title"><span>Chord Sheet Maker <span class="bmp-pro">Pro<\/span><\/span><\/div>/
+  );
 });
 
 test('Phase 6: no emoji used as an icon on a button, heading or summary', () => {
@@ -1054,4 +1063,44 @@ test('Key control: the state the chips read is declared before the chips render 
     decl > 0 && anchor > 0 && decl < chips && anchor < chips,
     'no temporal-dead-zone crash on load'
   );
+});
+
+// ── Suite look (family-brand.css), 2026-12-29 ────────────────────────────────
+
+test('family-brand.css is the file FAMILY-DESIGN.md pins, and the page uses it', () => {
+  const sha = createHash('sha256').update(read('family-brand.css')).digest('hex');
+  assert.ok(read('docs/FAMILY-DESIGN.md').includes(sha), 'the same bytes in every app');
+  assert.match(html, /<html lang="en" class="bmp-paper">/);
+  assert.match(html, /<nav class="stageNav bmp-nav"/);
+  assert.ok(read('sw.js').includes("'./family-brand.css'"));
+  assert.ok(!/b8350f|ff6b35/i.test(html + css), 'the old oranges are gone');
+});
+
+test('Chart settings: every field sits under one of the six headings', () => {
+  const panel = html.slice(
+    html.indexOf('<div class="settingsGrid">'),
+    html.indexOf('class="viewSwitch"')
+  );
+  const groups = [...panel.matchAll(/<h4 class="settingsGroup">([^<]+)</g)].map((m) => m[1]);
+  assert.deepEqual(groups, [
+    'Key and look',
+    'Layout',
+    'Print',
+    'Typography',
+    'Chord names',
+    'Rhythm',
+  ]);
+  assert.ok(panel.indexOf('<div class="field"') > panel.indexOf('<h4 class="settingsGroup">'));
+});
+
+test('About lists the family, and the Perform shortcuts run rows of the Tools sheet', () => {
+  for (const id of [
+    'bandleaderhq',
+    'tab-translator-pro',
+    'chord-sheet-maker',
+    'chord-sheet-maker-pro',
+  ])
+    assert.match(html, new RegExp(`\\['${id}', '[^']+'\\]`));
+  for (const [, id] of html.matchAll(/data-tool-shortcut="([^"]+)"/g))
+    assert.ok(html.includes(`data-tool="${id}"`), id);
 });
