@@ -3056,3 +3056,15 @@ The family gets its own site from the `bandmaverickpro.com` repo (a home page + 
 `/write/` Chord Sheet Maker, `/charts/` Chord Sheet Maker Pro). The github.io addresses keep working. One build runs at both: contract 1.2.0
 `FamilyContract.channelUrl(channel, location.origin)` picks the path from the host. **Never write another app's path by hand**, and never
 give an app's repo its own domain or `CNAME`. Browser storage is separate per address.
+
+## Suite look (2026-12-29)
+
+From the owner's design fix list (checklist: `bandmaverickpro.com/docs/DESIGN-FIX-LIST-2026-12-29.md`; rules: `docs/FAMILY-DESIGN.md` §2, §4, row S).
+- **`family-brand.css`**: the same bytes in all three chart apps, SHA-256 pinned in FAMILY-DESIGN.md (`tests/uiShell.test.mjs` checks it). Holds the orange, the
+  app name + PRO pill and how the bar looks (`.bmp-nav`; `ui.css` only positions it). `<html class="bmp-paper">` = the light surface.
+- **Two orange tokens:** `--accent` = orange text, icons and rings (`#ad4000` on Desk, `#ff6f1a` on Stage); `--fill` = main buttons (`#ff6f1a`), always with
+  `--on-accent` (near-black) text. Never white on orange.
+- **Chart settings** has six headings: Key and look · Layout · Print · Typography · Chord names · Rhythm. A new field goes under one; keep option names short
+  enough for half a phone's width.
+- **Tools** has a group *In the other apps* for rows that leave the app. Play-Along and Brass Section also sit on Perform (`data-tool-shortcut` clicks the Tools row).
+- **About** lists the suite (names and paths from the family contract). `icons.js` is the family's full icon table (TTP's extras added).

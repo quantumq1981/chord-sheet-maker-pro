@@ -138,7 +138,7 @@
       '#bar{position:sticky;top:0;z-index:2;display:flex;gap:10px;align-items:center;',
       '  padding:10px 14px;background:#111;border-bottom:1px solid #333;font-size:14px;}',
       '#bar button{font:inherit;font-weight:700;padding:8px 14px;border:none;border-radius:8px;',
-      '  background:#b8350f;color:#fff;cursor:pointer;min-height:44px;}',
+      '  background:#ff6f1a;color:#0b0b0f;cursor:pointer;min-height:44px;}',
       '#bar label{opacity:.8}',
       '#scroll{padding:4vh 6vw 60vh;font-size:' + fs + 'px;line-height:1.45;}',
       '.song{margin:0 0 8vh;}',

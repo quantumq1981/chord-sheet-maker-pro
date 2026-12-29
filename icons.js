@@ -48,6 +48,23 @@
     up: 'M6 15l6-6 6 6',
     down: 'M6 9l6 6 6-6',
     reset: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',
+    // Tab Translator Pro's jobs (added 2026-12-29)
+    drums: 'M4 11c0-2 3.6-3 8-3s8 1 8 3-3.6 3-8 3-8-1-8-3zM4 11v6c0 2 3.6 3 8 3s8-1 8-3v-6M11 8L4 3M13 8l7-5',
+    guitar: 'M20 4l-7 7M18 2l4 4M13 11c-1.5-1.5-4-1.4-5 .2-.6 1-1.3 1.3-2.4 1.5-3.1.5-3.7 4.200-1.4 6.6s6.1 1.7 6.6-1.4c.2-1.1.5-1.800 1.5-2.4 1.6-1 1.7-3.5.7-4.5zM8.5 15.5h.01',
+    split: 'M4 12h5l4-7h7M9 12l4 7h7M17 2l3 3-3 3M17 16l3 3-3 3',
+    phone: 'M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2',
+    bolt: 'M13 2L5 14h6l-1 8 8-12h-6z',
+    link: 'M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+    target: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 12h.01',
+    page: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
+    lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
+    unlock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 7.5-2',
+    balance: 'M12 4v16M8 20h8M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z',
+    screen: 'M3 4h18v12H3zM8 20h8M12 16v4',
+    search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5',
+    check: 'M5 12l5 5 9-10',
+    warn: 'M12 4l9 16H3zM12 10v4M12 17h.01',
+    wait: 'M7 3h10M7 21h10M8 3c0 5 8 6 8 9s-8 4-8 9M16 3c0 5-8 6-8 9s8 4 8 9',
   };
 
   var CORE = ['open', 'chart', 'listen', 'perform', 'library', 'share', 'settings', 'tuner', 'play', 'loop', 'close', 'tools', 'write'];

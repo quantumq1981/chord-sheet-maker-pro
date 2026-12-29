@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="bmp-paper">
 <head>
 <meta charset="UTF-8" />
 <!--
@@ -42,6 +42,7 @@
      Loads BEFORE the inline <style> below, so the inline rules win any tie. The
      shell only adds new classes (.stageNav/.stageHead/.toolsBtn) plus stage
      visibility rules that carry !important, so nothing here is overridden. -->
+<link href="family-brand.css" rel="stylesheet">
 <link href="ui.css" rel="stylesheet">
 <!-- Desk / Stage theme (theme.js, UI redesign Phase 6): applied before the
      first paint so a Stage user never sees a Desk flash. -->
@@ -75,16 +76,18 @@
     --card:#ffffff;
     --ink:#20201c;
     --muted:#6c6656;
-    /* Deep burnt orange (was #2563eb blue). Legible ≥4.5:1 on this light UI both
-       as text and as a fill with white text. Drives all var(--accent) usages —
-       buttons, focus, links, borders. */
-    --accent:#b8350f;
-    --accent-hover:#992c0c;
-    --stamp-tint:#f0ddd0;
+    /* One brand orange (family-brand.css). --accent = orange TEXT, icons, rings and
+       borders: the brand hue darkened to 4.7:1 on this ground. --fill = the brand
+       orange itself, for main buttons and badges, always with --on-accent text. */
+    --accent:#ad4000;
+    --accent-hover:#8f3500;
+    --fill:var(--bmp-orange);
+    --fill-hover:var(--bmp-orange-hover);
+    --stamp-tint:#ffdcc4;
     --stamp-tint-border:#d9b7a6;
     --accent2:#26221c;
     --border:#d3c9b3;
-    --radius:14px;
+    --radius:var(--bmp-radius-card);
     /* Fake Book configurable defaults */
     --fb-font-scale:1;
     --fb-line-spacing:8px;
@@ -103,7 +106,7 @@
     --chord-ink:#20201c;    /* chord names (when Chart settings leaves the default) */
     --hover:#f0f0f0;        /* a quiet button under the pointer */
     --section-bg:#f0f0f0;   /* a section band on the sheet */
-    --on-accent:#ffffff;    /* text on a brand fill */
+    --on-accent:#0b0b0f;    /* text on a brand fill */
     --on-ink:#ffffff;       /* text on an ink fill (Transport) */
     --danger:#cc0000;
     --warn-bg:#fff7ed;
@@ -119,8 +122,8 @@
     --card:#17171d;
     --ink:#efe9dc;
     --muted:#9aa0a6;
-    --accent:#ff6b35;
-    --accent-hover:#ff8a5c;
+    --accent:#ff6f1a;
+    --accent-hover:#ff8a42;
     --stamp-tint:#3a2117;
     --stamp-tint-border:#6b3a26;
     --accent2:#efe9dc;
@@ -138,7 +141,7 @@
     --ui-on-accent:#0b0b0f;
     --ui-toast-bg:#33333d;
     --ui-toast-ink:#efe9dc;
-    --ui-toast-action:#ff8a5c;
+    --ui-toast-action:#ff8a42;
     --paper-edge:#33333d;
   }
 
@@ -224,7 +227,7 @@
     transition:transform .12s ease-out, opacity .12s ease-out;
   }
   button:active:not(:disabled){ transform:scale(.97); }
-  button.accent{ background:var(--accent); color:var(--on-accent); font-weight:700; }
+  button.accent{ background:var(--fill); color:var(--on-accent); font-weight:700; }
   button.secondary{ background:var(--accent2); color:var(--on-ink); border-radius:999px; }
   button.outline{
     background:transparent;
@@ -281,19 +284,16 @@
 
   /* Print / PDF primary CTA */
   button.cta{
-    background:var(--accent);
-    box-shadow:0 2px 8px rgba(184,53,15,0.28);
+    background:var(--fill);
     padding:11px 22px;
     font-size:15px;
     letter-spacing:0.01em;
   }
   button.cta:hover{
-    background:var(--accent-hover);
-    box-shadow:0 4px 14px rgba(184,53,15,0.4);
+    background:var(--fill-hover);
   }
   button.cta:active{
     transform:translateY(1px);
-    box-shadow:0 1px 4px rgba(184,53,15,0.25);
   }
 
   /* Tuner — a fixed card, because it is used while holding an instrument. */
@@ -356,8 +356,8 @@
     display:none; align-items:center; justify-content:center;
     width:52px; height:52px; padding:0; border:none; border-radius:50%;
     font-size:24px; line-height:1; cursor:pointer; color:var(--on-accent);
-    background:var(--accent);
-    box-shadow:0 3px 12px rgba(184,53,15,0.45);
+    background:var(--fill);
+    box-shadow:0 3px 12px rgba(32,32,28,0.3);
   }
   #btnPrintFloat.show{ display:flex; }
   #btnPrintFloat:active{ transform:translateY(1px); }
@@ -507,6 +507,18 @@
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
     gap:10px;
   }
+  .settingsGroup{
+    grid-column:1/-1;
+    margin:14px 0 0;
+    padding-top:12px;
+    border-top:1px solid var(--border);
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--muted);
+  }
+  .settingsGroup:first-child{ margin-top:0; padding-top:0; border-top:0; }
   .settingsGrid label{
     display:block;
     font-size:12px;
@@ -1237,9 +1249,9 @@ body.exporting .sectionBlock{
 
 /* Print and image/PDF exports are always black on white, whatever the theme
    (FAMILY-DESIGN §2): the Desk tokens are put back for everything in <body>. */
-body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --accent:#b8350f; --accent2:#26221c; --border:#d3c9b3; --stamp-tint:#f0ddd0; --paper:#ffffff; --paper-ink:#111111; --chord-ink:#20201c; --section-bg:#f0f0f0; --on-accent:#ffffff; --danger:#cc0000; }
+body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --accent:#ad4000; --accent2:#26221c; --border:#d3c9b3; --stamp-tint:#ffdcc4; --paper:#ffffff; --paper-ink:#111111; --chord-ink:#20201c; --section-bg:#f0f0f0; --on-accent:#0b0b0f; --danger:#cc0000; }
 @media print{
-    body{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --accent:#b8350f; --accent2:#26221c; --border:#d3c9b3; --stamp-tint:#f0ddd0; --paper:#ffffff; --paper-ink:#111111; --chord-ink:#20201c; --section-bg:#f0f0f0; --on-accent:#ffffff; --danger:#cc0000; background:#fff; color-scheme:light; }
+    body{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --accent:#ad4000; --accent2:#26221c; --border:#d3c9b3; --stamp-tint:#ffdcc4; --paper:#ffffff; --paper-ink:#111111; --chord-ink:#20201c; --section-bg:#f0f0f0; --on-accent:#0b0b0f; --danger:#cc0000; background:#fff; color-scheme:light; }
     .topbar, .card.editorCard, .tips, .status, .btnrow, .toolbar, .settingsPanel, .diagnosticsPanel, #feature-modal, .toolsWrap, #btnPrintFloat, #shareSheet, #toolsSheet, .viewSwitch, .miniPlayer, .songChips, #toastHost { display:none !important; }
     .app{ max-width:none; padding:0; }
     .previewWrap{ border:0; padding:0; }
@@ -1364,6 +1376,9 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
     width:calc(100% - 32px);
     box-shadow:0 8px 32px rgba(0,0,0,0.18);
     position:relative;
+    max-height:calc(100vh - 24px);
+    max-height:calc(100dvh - 24px);
+    overflow-y:auto;
   }
   #feature-modal .modal-content h3{
     margin:0 0 10px 0;
@@ -1377,8 +1392,14 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
     color:var(--muted);
     line-height:1.5;
   }
+  .familyList{ list-style:none; margin:0 0 16px; padding:0; border-top:1px solid var(--border); }
+  .familyList[hidden]{ display:none; }
+  .familyList li{ padding:10px 0; border-bottom:1px solid var(--border); }
+  .familyList a, .familyList strong{ display:block; font-size:16px; font-weight:700; color:var(--ink); }
+  .familyList a{ padding-block:4px; color:var(--accent); }
+  .familyList span{ font-size:14px; color:var(--muted); line-height:1.4; }
   #feature-modal #modal-close{
-    background:var(--accent);
+    background:var(--fill);
     color:var(--on-accent);
     border:0;
     border-radius:10px;
@@ -1416,7 +1437,7 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
     -webkit-tap-highlight-color:transparent;
   }
   .info-btn:hover{
-    background:var(--accent);
+    background:var(--fill);
     color:var(--on-accent);
     border-color:var(--accent);
   }
@@ -1553,7 +1574,7 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
     margin-bottom:6px;
     padding:2px 10px;
     border-radius:12px;
-    background:var(--accent);
+    background:var(--fill);
     color:var(--on-accent);
     font-size:11px;
     font-weight:600;
@@ -1631,7 +1652,7 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
   .guide-step{ display:flex; gap:14px; align-items:flex-start; }
   .step-num{
     flex-shrink:0; width:26px; height:26px; border-radius:50%;
-    background:var(--accent); color:var(--on-accent); font-size:12px; font-weight:700;
+    background:var(--fill); color:var(--on-accent); font-size:12px; font-weight:700;
     display:flex; align-items:center; justify-content:center;
   }
   .step-body{ flex:1; min-width:0; }
@@ -1648,7 +1669,7 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
     border:1px solid var(--accent); background:transparent; color:var(--accent);
     font-weight:600;
   }
-  .try-it-btn:hover{ background:var(--accent); color:var(--on-accent); }
+  .try-it-btn:hover{ background:var(--fill); color:var(--on-accent); }
   .guide-divider{ border:none; border-top:1px solid var(--border); margin:8px 0 4px; }
 
   /* ── ABC Notation Panel ──────────────────────────────────────── */
@@ -1816,7 +1837,7 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
   #csmlEditorInput:focus{
     outline:none;
     border-color:var(--accent);
-    box-shadow:0 0 0 2px rgba(184,53,15,.14);
+    box-shadow:0 0 0 2px rgba(173,64,0,.16);
   }
   .csml-preview-box{
     min-height:200px;
@@ -1876,11 +1897,11 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
   }
   .csml-editor-actions button:hover{ background:var(--border); }
   .csml-editor-actions button.primary{
-    background:var(--accent);
+    background:var(--fill);
     color:var(--on-accent);
     border-color:var(--accent);
   }
-  .csml-editor-actions button.primary:hover{ background:var(--accent-hover); border-color:var(--accent-hover); }
+  .csml-editor-actions button.primary:hover{ background:var(--fill-hover); border-color:var(--accent); }
 
   /* ── ChordSlashML Style Settings Panel ─────────────────────────── */
   .csml-style-toggle{
@@ -2017,7 +2038,7 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
   .setlist-item-btns .btn-sl-load{ color:var(--accent); border-color:var(--accent); }
   .setlist-item-btns .btn-sl-del{ color:var(--danger); border-color:var(--danger); }
   .setlist-badge{
-    display:inline-block; background:var(--accent); color:var(--on-accent);
+    display:inline-block; background:var(--fill); color:var(--on-accent);
     border-radius:10px; font-size:11px; padding:1px 7px; margin-left:4px;
     font-weight:700; vertical-align:middle;
   }
@@ -2075,7 +2096,7 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
     border-radius:5px; background:transparent; color:var(--accent);
     cursor:pointer; text-decoration:none;
   }
-  .brass-result-card .dl:hover{ background:var(--accent); color:var(--on-accent); }
+  .brass-result-card .dl:hover{ background:var(--fill); color:var(--on-accent); }
   @media print{ .brassPanel{ display:none !important; } }
 
   .gpn-header{
@@ -2186,7 +2207,7 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
     <!-- Tools (UI redesign Phase 5): every tool, grouped by job, in one sheet
          (#toolsSheet). Replaces the Advanced disclosure and the power-mode PIN. -->
     <div class="topRow">
-    <div class="title">Chord Sheet Maker Pro</div>
+    <div class="title bmp-title"><span>Chord Sheet Maker <span class="bmp-pro">Pro</span></span></div>
     <div class="toolsWrap">
       <button class="outline toolsBtn" id="btnTools" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" title="All tools (Ctrl/⌘ K)"><svg class="btnIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg> Tools</button>
     </div>
@@ -2259,6 +2280,8 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
         <!-- Performance Lyrics — chord-free auto-scrolling stage lyric sheet -->
         <div class="toolbar-group" data-stage-item="perform">
           <button class="secondary" id="btnPerfLyrics" data-icon="mic" title="Perform Lyrics — auto-scrolling stage lyric sheet. Load the current chart's lyrics, or paste a lyric page (chords/AZLyrics/Genius); auto-detects sections + BPM/duration timing">Perform Lyrics</button>
+          <button class="outline" type="button" data-tool-shortcut="btnRefAudio" data-icon="listen" title="Play a recording; the chart's chords light up in time">Play-Along</button>
+          <button class="outline" type="button" data-tool-shortcut="btnBrassSection" data-icon="perform" title="Transposed parts for horns and saxes">Brass Section</button>
         </div>
 
         <!-- Share — the one way out (family name, docs/FAMILY-DESIGN.md §3).
@@ -3001,6 +3024,7 @@ Tempo: 130
   <div id="settingsPanel" class="settingsPanel">
     <h3>Chart settings <button class="info-btn" onclick="openFeatureInfo('fakeBookLayout')" title="About Fake Book Layout">ⓘ</button></h3>
     <div class="settingsGrid">
+      <h4 class="settingsGroup">Key and look</h4>
       <div class="field" style="grid-column:1/-1">
         <label>Real Book (iGigBook) chart</label>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -3019,32 +3043,10 @@ Tempo: 130
         <label>Chart Style</label>
         <select id="setChartStyle">
           <option value="standard" selected>Standard (default)</option>
-          <option value="realbook">Real Book (iGigBook)</option>
+          <option value="realbook">Real Book</option>
         </select>
       </div>
-      <div class="field">
-        <label>Print Fit</label>
-        <select id="setPrintFit" title="Fit to one page: before printing, step the font size and line spacing down until the chart fits one page. Your settings are restored afterwards.">
-          <option value="off" selected>Off (default)</option>
-          <option value="onepage">Fit to one page</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>Print Size</label>
-        <select id="setPrintSize" title="Type size on paper only. Large and Stage make chords bigger for reading on a music stand; the chart runs over more pages and no row is split between pages.">
-          <option value="normal" selected>Normal (as on screen)</option>
-          <option value="large">Large (×1.3)</option>
-          <option value="stage">Stage (×1.6)</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>Font Size</label>
-        <select id="setFontSize">
-          <option value="M" selected>Medium (default)</option>
-          <option value="S">Small</option>
-          <option value="XS">Extra-Small</option>
-        </select>
-      </div>
+      <h4 class="settingsGroup">Layout</h4>
       <div class="field">
         <label>Bars Per Row <button class="info-btn" onclick="openFeatureInfo('barsPerRow')" title="About Bars Per Row">ⓘ</button></label>
         <select id="setBarsPerRow">
@@ -3081,15 +3083,6 @@ Tempo: 130
           <option value="center">Center</option>
         </select>
       </div>
-      <div class="field">
-        <label>Music/Chord Font Pack</label>
-        <select id="setChordFontPack" title="Default uses your Body Font for chords. The Serif and Sans-serif packs always render (EB Garamond / Helvetica). Pori/Norfolk additionally show angled slash chords (D/F♯) if you install the free SIL-OFL font on your device — otherwise they look like the Serif pack.">
-          <option value="default" selected>Default (follows Body Font)</option>
-          <option value="pori">Serif + Pori slash chords*</option>
-          <option value="norfolk">Serif + Norfolk slash chords*</option>
-          <option value="norfolksans">Sans-serif*</option>
-        </select>
-      </div>
       <!-- Option: include or hide lyrics comment lines in CSMPN output -->
       <div class="field">
         <label>Lyrics Lines</label>
@@ -3098,41 +3091,92 @@ Tempo: 130
           <option value="false" selected>Hide (default)</option>
         </select>
       </div>
+      <h4 class="settingsGroup">Print</h4>
       <div class="field">
-        <label>Slash-Rhythm View</label>
-        <select id="setHybridRhythmMode">
-          <option value="false" selected>Off (default)</option>
-          <option value="true">On</option>
+        <label>Print Fit</label>
+        <select id="setPrintFit" title="Fit to one page: before printing, step the font size and line spacing down until the chart fits one page. Your settings are restored afterwards.">
+          <option value="off" selected>Off (default)</option>
+          <option value="onepage">Fit to one page</option>
         </select>
       </div>
       <div class="field">
-        <label>Rhythm Pattern</label>
-        <select id="setHybridScaffoldPreset">
-          <option value="quarter" selected>Quarter hits (straight)</option>
-          <option value="eighth">Eighth-note drive</option>
-          <option value="swing">Swing feel</option>
-          <option value="funk-16">Funk 16ths</option>
-          <option value="bossa">Bossa nova</option>
-          <option value="waltz">Waltz / 3-feel</option>
-          <option value="slow-blues">Slow blues</option>
+        <label>Print Size</label>
+        <select id="setPrintSize" title="Type size on paper only. Large and Stage make chords bigger for reading on a music stand; the chart runs over more pages and no row is split between pages.">
+          <option value="normal" selected>As on screen</option>
+          <option value="large">Large (×1.3)</option>
+          <option value="stage">Stage (×1.6)</option>
         </select>
       </div>
       <div class="field">
-        <button class="outline" id="btnToHybrid" style="width:100%">&#8594; Scaffold Rhythm Blocks</button>
-      </div>
-      <div class="field">
-        <label>Strum Arrows</label>
-        <select id="setStrumMode">
-          <option value="none" selected>None</option>
-          <option value="down">&#8595;&#8595; All down</option>
-          <option value="alt">&#8595;&#8593; Alternating</option>
-          <option value="custom">Custom&#8230;</option>
+        <label>Page Orientation</label>
+        <select id="setPageOrientation">
+          <option value="portrait" selected>Portrait (default)</option>
+          <option value="landscape">Landscape</option>
         </select>
       </div>
-      <div class="field" id="strumPatternField" style="display:none">
-        <label>Custom Strum (D U X -)</label>
-        <input type="text" id="setStrumPattern" placeholder="e.g. D U D U" />
+      <div class="field">
+        <label>Page Footer</label>
+        <select id="setFooter">
+          <option value="visible" selected>Visible (default)</option>
+          <option value="hidden">Hidden</option>
+        </select>
       </div>
+      <h4 class="settingsGroup">Typography</h4>
+      <div class="field">
+        <label>Font Size</label>
+        <select id="setFontSize">
+          <option value="M" selected>Medium (default)</option>
+          <option value="S">Small</option>
+          <option value="XS">Extra small</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Headline Font</label>
+        <select id="setHeadlineFont">
+          <option value="patrickhand" selected>Patrick Hand SC</option>
+          <option value="caveat">Caveat</option>
+          <option value="kalam">Kalam</option>
+          <option value="architects">Architects Daughter</option>
+          <option value="permanent">Permanent Marker</option>
+          <option value="handlee">Handlee</option>
+          <option value="freeserif">FreeSerif</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Body / Chord Font</label>
+        <select id="setBodyFont">
+          <option value="helvetica" selected>Helvetica (default)</option>
+          <option value="kalam">Kalam</option>
+          <option value="caveat">Caveat</option>
+          <option value="handlee">Handlee</option>
+          <option value="architects">Architects Daughter</option>
+          <option value="permanent">Permanent Marker</option>
+          <option value="freesans">FreeSans</option>
+          <option value="freeserif">FreeSerif</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Music/Chord Font Pack</label>
+        <select id="setChordFontPack" title="Default uses your Body Font for chords. The Serif and Sans-serif packs always render (EB Garamond / Helvetica). Pori/Norfolk additionally show angled slash chords (D/F♯) if you install the free SIL-OFL font on your device — otherwise they look like the Serif pack.">
+          <option value="default" selected>Body font (default)</option>
+          <option value="pori">Serif, Pori*</option>
+          <option value="norfolk">Serif, Norfolk*</option>
+          <option value="norfolksans">Sans-serif*</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Background Color</label>
+        <input type="color" id="setBgColor" value="#ffffff" style="height:36px;padding:2px;">
+      </div>
+      <div class="field">
+        <label>Font Color</label>
+        <input type="color" id="setFgColor" value="#111111" style="height:36px;padding:2px;">
+      </div>
+      <div class="field">
+        <label>Chord Color</label>
+        <input type="color" id="setChordColor" value="#20201c" style="height:36px;padding:2px;">
+      </div>
+      <h4 class="settingsGroup">Chord names</h4>
       <div class="field">
         <label>Major 7th Style <button class="info-btn" onclick="openFeatureInfo('major7Style')" title="About Major 7th Style">ⓘ</button></label>
         <select id="setMaj7Style">
@@ -3163,56 +3207,41 @@ Tempo: 130
           <option value="m7b5">m7&#9837;5</option>
         </select>
       </div>
+      <h4 class="settingsGroup">Rhythm</h4>
       <div class="field">
-        <label>Page Orientation</label>
-        <select id="setPageOrientation">
-          <option value="portrait" selected>Portrait (default)</option>
-          <option value="landscape">Landscape</option>
+        <label>Slash-Rhythm View</label>
+        <select id="setHybridRhythmMode">
+          <option value="false" selected>Off (default)</option>
+          <option value="true">On</option>
         </select>
       </div>
       <div class="field">
-        <label>Page Footer</label>
-        <select id="setFooter">
-          <option value="visible" selected>Visible (default)</option>
-          <option value="hidden">Hidden</option>
+        <label>Rhythm Pattern</label>
+        <select id="setHybridScaffoldPreset">
+          <option value="quarter" selected>Quarter hits</option>
+          <option value="eighth">Eighth-note drive</option>
+          <option value="swing">Swing feel</option>
+          <option value="funk-16">Funk 16ths</option>
+          <option value="bossa">Bossa nova</option>
+          <option value="waltz">Waltz / 3-feel</option>
+          <option value="slow-blues">Slow blues</option>
         </select>
       </div>
       <div class="field">
-        <label>Background Color</label>
-        <input type="color" id="setBgColor" value="#ffffff" style="height:36px;padding:2px;">
+        <button class="outline" id="btnToHybrid" style="width:100%">&#8594; Scaffold Rhythm Blocks</button>
       </div>
       <div class="field">
-        <label>Font Color</label>
-        <input type="color" id="setFgColor" value="#111111" style="height:36px;padding:2px;">
-      </div>
-      <div class="field">
-        <label>Chord Color</label>
-        <input type="color" id="setChordColor" value="#20201c" style="height:36px;padding:2px;">
-      </div>
-      <div class="field">
-        <label>Headline Font</label>
-        <select id="setHeadlineFont">
-          <option value="patrickhand" selected>Patrick Hand SC (default)</option>
-          <option value="caveat">Caveat</option>
-          <option value="kalam">Kalam</option>
-          <option value="architects">Architects Daughter</option>
-          <option value="permanent">Permanent Marker</option>
-          <option value="handlee">Handlee</option>
-          <option value="freeserif">FreeSerif (Unicode)</option>
+        <label>Strum Arrows</label>
+        <select id="setStrumMode">
+          <option value="none" selected>None</option>
+          <option value="down">&#8595;&#8595; All down</option>
+          <option value="alt">&#8595;&#8593; Alternating</option>
+          <option value="custom">Custom&#8230;</option>
         </select>
       </div>
-      <div class="field">
-        <label>Body / Chord Font</label>
-        <select id="setBodyFont">
-          <option value="helvetica" selected>Helvetica / Arial (default)</option>
-          <option value="kalam">Kalam (handwritten)</option>
-          <option value="caveat">Caveat (handwritten)</option>
-          <option value="handlee">Handlee (handwritten)</option>
-          <option value="architects">Architects Daughter</option>
-          <option value="permanent">Permanent Marker (heavy)</option>
-          <option value="freesans">FreeSans (GNU Unicode)</option>
-          <option value="freeserif">FreeSerif (GNU Unicode)</option>
-        </select>
+      <div class="field" id="strumPatternField" style="display:none">
+        <label>Custom Strum (D U X -)</label>
+        <input type="text" id="setStrumPattern" placeholder="e.g. D U D U" />
       </div>
     </div>
   </div>
@@ -3248,6 +3277,7 @@ Tempo: 130
   <div class="modal-content">
     <h3 id="modal-title"></h3>
     <p id="modal-body"></p>
+    <ul class="familyList" id="familyList" hidden></ul>
     <button id="modal-close">Close</button>
   </div>
 </div>
@@ -3348,9 +3378,12 @@ Tempo: 130
       <button class="shareRow" type="button" data-tool="btnRealBookLayout" data-keywords="real book fake book jazz"><span class="shareRowName">Real Book layout</span><span class="shareRowHint">Box the sections, fold repeats, four bars a line.</span></button>
       <button class="shareRow" type="button" data-tool="btnSettings" data-panel="settingsPanel" data-focus="setHybridScaffoldPreset" data-keywords="rhythm strum groove hybrid slash"><span class="shareRowName">Scaffold rhythm</span><span class="shareRowHint">Pick a groove for Slash-Rhythm View, in Chart settings.</span></button>
       <button class="shareRow" type="button" data-tool="btnConvertChordMark" data-keywords="chordmark convert"><span class="shareRowName">ChordMark to chart</span><span class="shareRowHint">Turn ChordMark text in the editor into a chart.</span></button>
-      <button class="shareRow" type="button" data-tool="btnDecodeTab" data-keywords="decode tab translator guitar pro"><span class="shareRowName">Read a tab with Tab Translator Pro ↗</span><span class="shareRowHint">Send a Guitar Pro, Power Tab, MusicXML or PDF file for decoding.</span></button>
-      <button class="shareRow" type="button" data-tool="btnLinkRecording" data-keywords="link recording audio tab translator"><span class="shareRowName">Link a recording with Tab Translator Pro ↗</span><span class="shareRowHint">Send a score; read the chords from a recording with it.</span></button>
-      <button class="shareRow" type="button" data-tool="btnEditInLab" data-keywords="edit tab write guitar pro musicxml midi chord sheet maker"><span class="shareRowName">Edit a tab in Chord Sheet Maker ↗</span><span class="shareRowHint">Send a Guitar Pro, MusicXML or MIDI file to edit by hand.</span></button>
+    </section>
+    <section class="shareGroup toolsGroup" aria-labelledby="toolsFamily">
+      <h3 id="toolsFamily">In the other apps</h3>
+      <button class="shareRow" type="button" data-tool="btnDecodeTab" data-keywords="decode tab translator guitar pro"><span class="shareRowName">Read a tab with Tab Translator Pro ↗</span><span class="shareRowHint">Opens there with your Guitar Pro, Power Tab, MusicXML or PDF file, names the chords, then sends the chart back.</span></button>
+      <button class="shareRow" type="button" data-tool="btnLinkRecording" data-keywords="link recording audio tab translator"><span class="shareRowName">Link a recording with Tab Translator Pro ↗</span><span class="shareRowHint">Opens there with your score, reads the chords from a recording of it, then sends the chart back.</span></button>
+      <button class="shareRow" type="button" data-tool="btnEditInLab" data-keywords="edit tab write guitar pro musicxml midi chord sheet maker"><span class="shareRowName">Edit a tab in Chord Sheet Maker ↗</span><span class="shareRowHint">Opens there with your Guitar Pro, MusicXML or MIDI file, ready to edit by hand.</span></button>
     </section>
     <section class="shareGroup toolsGroup" aria-labelledby="toolsImport">
       <h3 id="toolsImport">Last import</h3>
@@ -3382,7 +3415,7 @@ Tempo: 130
 <!-- Workflow shell nav — the family's four places (docs/FAMILY-DESIGN.md).
      Must precede the inline <script> below, which wires it during parse.
      Bottom bar on phone/tablet, left rail from 1000px (ui.css). -->
-<nav class="stageNav" role="tablist" aria-label="Places">
+<nav class="stageNav bmp-nav" role="tablist" aria-label="Places">
   <button type="button" role="tab" data-stage="capture" aria-selected="false" title="Bring music in">
     <svg class="stageIcon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h6l2 2h8v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg><span class="stageLabel">Open</span>
   </button>
@@ -3576,7 +3609,7 @@ const featureInfo = {
   },
   about: {
     title: "About",
-    body: "Chord Sheet Maker Pro v1.10.0 — the finishing app of a family: Tab Translator Pro reads tabs, scores and recordings; Chord Sheet Maker converts MusicXML and Guitar Pro; this app lays out, plays, prints and performs the chart. Everything runs in your browser; nothing is uploaded."
+    body: "Chord Sheet Maker Pro v1.10.0, part of Band Maverick Pro. Everything stays on this device."
   },
   diagnostics: {
     title: "Import Details",
@@ -3584,12 +3617,38 @@ const featureInfo = {
   }
 };
 
+// About lists the whole suite (docs/FAMILY-DESIGN.md §4, same order in every app). Paths come from the family contract.
+const FAMILY_LIST = [
+  ['bandleaderhq', 'Set lists, gigs, players and Stage Mode.'],
+  ['tab-translator-pro', 'Reads chords and tab from recordings, scans, PDFs and Guitar Pro files.'],
+  ['chord-sheet-maker', 'Write and edit scores and tab, and hear them played.'],
+  ['chord-sheet-maker-pro', 'Lays out, plays, prints and performs the chart.']
+];
+function showFamily(on){
+  const list = document.getElementById('familyList');
+  const C = window.FamilyContract;
+  list.hidden = !on || !C;
+  if (list.hidden || list.childElementCount) return;
+  FAMILY_LIST.forEach(function(row){
+    const here = row[0] === 'chord-sheet-maker-pro';
+    const li = document.createElement('li');
+    const name = document.createElement(here ? 'strong' : 'a');
+    name.textContent = C.APP_NAMES[row[0]];
+    if (!here) name.href = C.appPath(row[0], location.origin);
+    const what = document.createElement('span');
+    what.textContent = here ? row[1] + ' You are here.' : row[1];
+    li.append(name, what);
+    list.appendChild(li);
+  });
+}
+
 function openFeatureInfo(key){
   const info = featureInfo[key];
   if (!info) return;
   const modal = document.getElementById('feature-modal');
   document.getElementById('modal-title').textContent = info.title;
   document.getElementById('modal-body').textContent = info.body;
+  showFamily(key === 'about');
   modal.classList.add('visible');
 }
 
@@ -6195,6 +6254,13 @@ document.getElementById('btnPerfLyrics').addEventListener('click', () => {
   const search = document.getElementById('toolsSearch');
   const empty = document.getElementById('toolsEmpty');
   if (!sheet || !openBtn || !search) return;
+  // The tools a gig needs most also sit on the Perform toolbar; each runs its own row here.
+  document.querySelectorAll('[data-tool-shortcut]').forEach(function(b){
+    b.addEventListener('click', function(){
+      const row = sheet.querySelector('[data-tool="' + b.dataset.toolShortcut + '"]');
+      if (row) row.click();
+    });
+  });
   const rows = Array.prototype.slice.call(sheet.querySelectorAll('[data-tool]'));
 
   // Import Details exists only after an import (its button is shown then).

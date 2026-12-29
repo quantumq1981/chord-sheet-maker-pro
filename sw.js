@@ -33,6 +33,7 @@ var CACHE = 'csmp-' + CACHE_VERSION;
 var PRECACHE = [
   './',
   './index.html',
+  './family-brand.css',
   './ui.css',
   './cdnLibs.js',
   './vexflowNotation.js',
