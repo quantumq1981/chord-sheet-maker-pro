@@ -10,12 +10,11 @@
   base URI. 'unsafe-inline'/'unsafe-eval' are required because index.html ships
   inline <script>/<style> blocks, inline event handlers, and CDN libs that use
   eval — and GitHub Pages (static hosting) cannot mint per-request nonces.
-  Allowed origins are the only five the app actually contacts:
-    cdnjs.cloudflare.com  (pdf.js + worker, html2canvas, jsPDF)
-    cdn.jsdelivr.net      (abcjs, jszip, vexflow, AlphaTab + its SMuFL font)
+  Allowed origins are the only four the app actually contacts:
+    cdn.jsdelivr.net      (the libraries in cdnLibs.js, AlphaTab + its SMuFL font)
     fonts.googleapis.com / fonts.gstatic.com / fonts.cdnfonts.com (web fonts)
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.cdnfonts.com; font-src 'self' data: https://fonts.gstatic.com https://fonts.cdnfonts.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.cdnfonts.com; font-src 'self' data: https://fonts.gstatic.com https://fonts.cdnfonts.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>ChordSheet CSMPN Builder v1.10.0</title>
 
@@ -49,24 +48,6 @@
 <script src="theme.js"></script>
 <script src="icons.js"></script>
 <script>try { Theme.applyTheme(document, Theme.readTheme(localStorage)); } catch (_) {}</script>
-
-<!-- PDF.js (required for UG Pro PDF text extraction) -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-
-<!-- html2canvas for image/PDF capture — defer: only used on explicit export action -->
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-
-<!-- jsPDF for optional PDF export — defer: print is the primary path; jsPDF is a fallback -->
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-
-<!-- abcjs for ABC import fallback — defer: only called on user-triggered ABC file import -->
-<script defer src="https://cdn.jsdelivr.net/npm/abcjs@6.2.2/dist/abcjs-basic-min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-
-<!-- JSZip for MXL decompression — defer: only used when user imports a .mxl file -->
-<script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
-
-<!-- VexFlow for {vt ...} notation blocks — defer: render-time only, null-checked at call site -->
-<script defer src="https://cdn.jsdelivr.net/npm/vexflow@3.0.9/releases/vexflow-min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 
 <!-- Recognition bridge — lazily imports recognitionEngine.mjs (the vendored
      Tab Translator Pro engine) on the first binary import. This is the primary
@@ -1469,6 +1450,7 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
     border-radius: 4px;
     margin: 4px 0;
   }
+  .notation-loading{ color:var(--muted); font-size:12px; padding:4px 0; }
   @media print{
     .notation-block{ overflow: visible; }
   }
@@ -3413,7 +3395,9 @@ Tempo: 130
   </button>
 </nav>
 
-<script type="module" src="/src/utils/vexflowNotation.js"></script>
+<!-- pdf.js, html2canvas, jsPDF, abcjs, JSZip and VexFlow: loaded on first use. -->
+<script src="cdnLibs.js"></script>
+<script src="vexflowNotation.js"></script>
 <script src="utils.js"></script>
 <script src="chordGrammar.js"></script>
 <script src="chordTheory.js"></script>
@@ -3455,16 +3439,10 @@ const sourceEl = document.getElementById('source');
 const previewEl = document.getElementById('preview');
 const statusEl = document.getElementById('status');
 
-// PDF.js worker config (required when loading PDF.js from a CDN on GitHub Pages)
-if (window.pdfjsLib && pdfjsLib.GlobalWorkerOptions) {
-  try {
-    if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
-    }
-  } catch (e) {
-    console.warn('pdf.js workerSrc assignment skipped:', e);
-  }
-}
+// Once the page is quiet, keep the on-demand libraries (cdnLibs.js) for offline use.
+window.addEventListener('load', function(){
+  setTimeout(function(){ window.CdnLibs.warm(); }, 5000);
+});
 
 // Song details live in the chart text's header lines (single source of truth —
 // UI redesign Phase 3). Read them here; the chips above the chart write them
@@ -5550,7 +5528,7 @@ fileInput.addEventListener('change', async () => {
       importDiagnostics.sourceFlavor = 'unknown-text';
       importDiagnostics.confidence = 'medium';
       try {
-        const song = mineABCToSongModel(text);
+        const song = await importABCToSongModel(text);
         importDiagnostics.sections = song.sections.length;
         importDiagnostics.bars = countSongModelBars(song);
         const contentLines = text.split(/\r?\n/).filter(l => l.trim() && !/^[A-Za-z]\s*:/.test(l.trim()) && !l.trim().startsWith('%')).length;
@@ -6167,6 +6145,8 @@ document.getElementById('btnPerfLyrics').addEventListener('click', () => {
   function openSheet(){
     if (fit) fit.checked = fbSettings.printFit === 'onepage';
     if (size) size.value = fbSettings.printSize || 'normal';
+    // Fetched while the sheet is read, so PDF and Image still save on their own tap (iOS).
+    window.CdnLibs.preload(['jspdf', 'html2canvas']);
     if (typeof sheet.showModal === 'function') { if (!sheet.open) sheet.showModal(); }
     else sheet.setAttribute('open', '');
   }
@@ -6373,7 +6353,7 @@ document.getElementById('btnDownloadPdf').addEventListener('click', async () => 
         setStatus('Nothing to export — add a chart first.', 'warning');
         return;
       }
-      const { jsPDF } = window.jspdf;
+      const { jsPDF } = await window.CdnLibs.load('jspdf');
       const pdf = new jsPDF({ orientation: 'portrait', unit: 'px', format: [paginated.width, paginated.height] });
       for (let i = 0; i < paginated.svgs.length; i++){
         const canvas = await svgStringToCanvas(paginated.svgs[i], paginated.width, paginated.height, 2, fbSettings.bgColor || '#ffffff');
@@ -6392,6 +6372,10 @@ document.getElementById('btnDownloadPdf').addEventListener('click', async () => 
     // The mobile grid override is scoped to :not(.exporting), so the per-row
     // templates already survive into the export — nothing to force here.
 
+    const [html2canvas, { jsPDF }] = await Promise.all([
+      window.CdnLibs.load('html2canvas'), window.CdnLibs.load('jspdf'),
+    ]);
+
     // Brief layout settle for the browser to apply exporting styles
     await new Promise(r => setTimeout(r, 50));
 
@@ -6407,7 +6391,6 @@ document.getElementById('btnDownloadPdf').addEventListener('click', async () => 
       windowWidth: renderWidth
     });
 
-    const { jsPDF } = window.jspdf;
     const orientation = fbSettings.pageOrientation || 'portrait';
     const pdf = new jsPDF({ orientation: orientation, unit: 'pt', format: 'letter' });
     const pageWidth = pdf.internal.pageSize.getWidth();
@@ -6487,6 +6470,7 @@ document.getElementById('btnPng').addEventListener('click', async () => {
       const vbH = vbMatch ? parseFloat(vbMatch[2]) : 400;
       canvas = await svgStringToCanvas(svgStr, vbW, vbH, 2, fbSettings.bgColor || '#ffffff');
     } else {
+      const html2canvas = await window.CdnLibs.load('html2canvas');
       await new Promise(r => setTimeout(r, 50));
       const pngSheetEl = document.querySelector('.sheet');
       const pngRenderWidth = pngSheetEl ? pngSheetEl.offsetWidth : previewEl.offsetWidth;
@@ -8819,9 +8803,9 @@ function csmpnToCsml(csmpnText) {
         previewEl.innerHTML = '<div class="abc-preview-empty">Render error.</div>';
         setAbcStatus(String(err && err.message || err), true);
       }
-    }).catch(() => {
-      previewEl.innerHTML = '<div class="abc-preview-empty">abcjs failed to load.</div>';
-      setAbcStatus('abcjs failed to load (check your connection).', true);
+    }).catch((err) => {
+      previewEl.innerHTML = '<div class="abc-preview-empty">No notation to show.</div>';
+      setAbcStatus(err.message, true);
     });
   }
 

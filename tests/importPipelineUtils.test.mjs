@@ -34,8 +34,7 @@ function makeContext(fbOverrides = {}) {
       createElement: () => ({ href: '', download: '', rel: '', click() {}, remove() {} }),
       body: { appendChild: () => {} },
     },
-    window: { ABCJS: null },
-    JSZip,
+    window: { ABCJS: null, CdnLibs: { load: async (name) => ({ jszip: JSZip })[name] } },
     navigator: { canShare: null, share: null },
     URL: { createObjectURL: () => 'blob:mock', revokeObjectURL: () => {} },
     setTimeout: globalThis.setTimeout,
@@ -859,5 +858,45 @@ describe('toPureFakeBook', () => {
   it('is safe on empty input', () => {
     assert.equal(ctx.toPureFakeBook(''), '');
     assert.equal(ctx.toPureFakeBook(null), '');
+  });
+});
+
+// ── ABC import and the optional abcjs reading ─────────────────────────────────
+
+describe('importABCToSongModel — abcjs only when the text reading is thin', () => {
+  const FULL = 'X:1\nT:Four\nM:4/4\nK:C\n"C"C4|"F"F4|"G"G4|"C"C4|';
+  const THIN = 'X:1\nT:Two\nM:4/4\nK:C\n"C"C4|"F"F4|';
+  const bars = (song) => Array.from(song.sections).flatMap((s) => Array.from(s.bars));
+
+  it('a chart with enough bars never asks for the library', async () => {
+    const ctx = makeContext();
+    let asked = 0;
+    ctx.window.CdnLibs.load = async () => void asked++;
+    const song = await ctx.importABCToSongModel(FULL);
+    assert.deepEqual(bars(song), ['C', 'F', 'G', 'C']);
+    assert.equal(asked, 0);
+  });
+
+  it('a thin one is read again once abcjs arrives', async () => {
+    const ctx = makeContext();
+    ctx.document.getElementById = () => ({});
+    const chord = (name) => ({ chord: [{ name }] });
+    ctx.window.CdnLibs.load = async (name) => {
+      assert.equal(name, 'abcjs');
+      ctx.window.ABCJS = {
+        renderAbc: () => [{ lines: [{ staff: [{ voices: [[chord('Am'), chord('G')]] }] }] }],
+      };
+    };
+    assert.ok(bars(await ctx.importABCToSongModel(THIN)).includes('Am'));
+  });
+
+  it('imports from the text alone when abcjs fails or takes too long', async () => {
+    for (const load of [() => Promise.reject(new Error('offline')), () => new Promise(() => {})]) {
+      const ctx = makeContext();
+      ctx.window.CdnLibs.load = load;
+      const t0 = Date.now();
+      assert.deepEqual(bars(await ctx.importABCToSongModel(THIN, 40)), ['C', 'F']);
+      assert.ok(Date.now() - t0 < 1000);
+    }
   });
 });

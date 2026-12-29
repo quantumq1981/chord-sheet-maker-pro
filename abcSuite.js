@@ -630,24 +630,11 @@
   }
 
   /**
-   * Wait for the deferred abcjs CDN script to finish loading. Resolves with the
-   * ABCJS global, rejects after ~8s. (The <script defer> already requests it; we
-   * just await its presence on first ABC-panel open — idle cost stays zero.)
+   * Promise of the ABCJS global, loaded the first time the ABC panel needs it
+   * (cdnLibs.js) — idle cost stays zero.
    */
   function ensureAbcjs() {
-    return new Promise(function (resolve, reject) {
-      if (abcjsReady()) return resolve(window.ABCJS);
-      var waited = 0;
-      var iv = setInterval(function () {
-        if (abcjsReady()) {
-          clearInterval(iv);
-          resolve(window.ABCJS);
-        } else if ((waited += 100) >= 8000) {
-          clearInterval(iv);
-          reject(new Error('abcjs failed to load'));
-        }
-      }, 100);
-    });
+    return window.CdnLibs.load('abcjs');
   }
 
   /**

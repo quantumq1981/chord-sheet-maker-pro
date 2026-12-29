@@ -17,6 +17,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
+import vm from 'node:vm';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => readFileSync(join(root, f), 'utf8');
@@ -88,6 +89,43 @@ test('only complete same-origin responses are written to the cache', () => {
   // Caching an opaque or error response would serve it back as though it were real.
   assert.match(sw, /response\.status !== 200/);
   assert.match(sw, /response\.type !== 'basic'/);
+});
+
+test('a CDN error page is passed on but never kept', async () => {
+  // Cache-first would serve it from then on, and the integrity check would refuse it every time.
+  const put = [];
+  const listeners = {};
+  const ctx = vm.createContext({
+    URL,
+    self: { addEventListener: (n, fn) => (listeners[n] = fn), location: { origin: 'https://app' } },
+    caches: {
+      match: async () => undefined,
+      open: async () => ({ put: (req, res) => put.push([req.url, res.status]) }),
+    },
+    fetch: async (req) => ({
+      ok: !req.url.includes('blocked'),
+      status: req.url.includes('blocked') ? 403 : 200,
+      type: 'cors',
+      clone() {
+        return this;
+      },
+    }),
+  });
+  vm.runInContext(sw, ctx);
+  const get = async (url) => {
+    let answer;
+    listeners.fetch({
+      request: { method: 'GET', mode: 'cors', url },
+      respondWith: (p) => (answer = p),
+    });
+    const res = await answer;
+    await new Promise((r) => setImmediate(r));
+    return res.status;
+  };
+  assert.equal(await get('https://cdn/blocked.js'), 403);
+  assert.deepEqual(put, []);
+  assert.equal(await get('https://cdn/lib.js'), 200);
+  assert.deepEqual(put, [['https://cdn/lib.js', 200]]);
 });
 
 test('every precached path is relative — the app is served from a subpath', () => {

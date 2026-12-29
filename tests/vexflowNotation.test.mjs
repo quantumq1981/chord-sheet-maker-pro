@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseVexFlowBlock, supportsEnhancedVexflowSyntax } from '../src/utils/vexflowNotation.js';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
+
+// Loaded the way the page loads it: a plain script that puts VTNotationUtils on window.
+const ctx = vm.createContext({});
+ctx.window = ctx;
+vm.runInContext(readFileSync(new URL('../vexflowNotation.js', import.meta.url), 'utf8'), ctx);
+const { parseVexFlowBlock, supportsEnhancedVexflowSyntax } = ctx.VTNotationUtils;
 
 test('legacy single-bar snippets stay valid', () => {
   const parsed = parseVexFlowBlock('C4/q, D4/q, E4/q, F4/q');
@@ -30,7 +37,7 @@ test('modifiers parse articulations, lyrics, text and grace notes', () => {
     'C4/8[staccato,lyric="Hel",grace="D4/16 E4/16"] D4/8[text="rit."]'
   );
   const [first, second] = parsed.measures[0].events;
-  assert.deepEqual(first.modifiers.articulations, ['staccato']);
+  assert.deepEqual(Array.from(first.modifiers.articulations), ['staccato']);
   assert.equal(first.modifiers.lyric, 'Hel');
   assert.equal(first.modifiers.grace.length, 2);
   assert.equal(second.modifiers.text, 'rit.');
