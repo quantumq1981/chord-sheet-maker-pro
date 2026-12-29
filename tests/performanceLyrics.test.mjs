@@ -450,16 +450,27 @@ test('parseLyrics: an extremely long line is handled and timed', () => {
   assert.equal(m.sections[0].lines[0].split(' ').length, 400);
 });
 
-test('parseLyrics: 10k-line input parses under 500ms', () => {
+// Counted in this process's own processor time: a stopwatch failed a publish run (524 ms) because the machine was busy
+// with the other test files. Every verse is different (seeded words), so the two limits that keep a huge paste cheap
+// are really used: without either one this costs 0.6 s or more, with them about 0.05 s.
+test('parseLyrics: a 10k-line paste takes under 500ms of processor time', () => {
   const PL = loadPL();
+  let seed = 7;
+  const word = () => {
+    seed = (seed * 48271) % 2147483647;
+    return seed.toString(36).replace(/\d/g, 'e').slice(0, 5);
+  };
   const big = Array.from({ length: 10000 }, (_, i) =>
-    i % 5 === 4 ? '' : `line number ${i} words here`
+    i % 5 === 4 ? '' : `${word()} ${word()} ${word()} ${word()}`
   ).join('\n');
-  const t0 = Date.now();
-  const m = PL.parseLyrics(big);
-  const dt = Date.now() - t0;
-  assert.ok(m.sections.length > 0);
-  assert.ok(dt < 500, `parse took ${dt}ms (budget 500ms)`);
+  let ms = Infinity;
+  for (let k = 0; k < 2; k++) {
+    const from = process.cpuUsage();
+    assert.ok(PL.parseLyrics(big).sections.length > 0);
+    const used = process.cpuUsage(from);
+    ms = Math.min(ms, (used.user + used.system) / 1000);
+  }
+  assert.ok(ms < 500, `parse took ${ms}ms (budget 500ms)`);
 });
 
 test('sheetToText flattens a LyricsView sheet into headers + blank-separated stanzas', () => {

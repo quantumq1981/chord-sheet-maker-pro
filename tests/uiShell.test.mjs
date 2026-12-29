@@ -546,6 +546,7 @@ test('the Share sheet keeps the family row order', () => {
   const order = [...sheet.matchAll(/data-share="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(order, [
     'btnPrint',
+    'btnSaveToHub',
     'btnDownloadPdf',
     'btnPng',
     'btnCopy',

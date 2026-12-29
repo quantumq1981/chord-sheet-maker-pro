@@ -52,7 +52,14 @@ const mistakes = {
 };
 
 export default [
-  { ignores: ['dist/', 'node_modules/', 'recognitionEngine.mjs' /* vendored: edited upstream */] },
+  {
+    ignores: [
+      'dist/',
+      'node_modules/',
+      'vendor/',
+      'recognitionEngine.mjs' /* vendored: edited upstream */,
+    ],
+  },
   {
     files: [...scripts, 'index.html'],
     languageOptions: {

@@ -2,6 +2,7 @@
 // (contract: chord-sheet-maker/docs/HANDOFF-CONTRACT.md, "Edit in Chord Sheet Maker").
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -27,22 +28,59 @@ test('it opens the shared file picker with the edit intent', () => {
   assert.match(click, /fileInputDecode\.click\(\)/);
 });
 
-test('the file goes over csm:edit:v1 to ?import=edit, never over ttp:decode:v1', () => {
-  const send = between("fileInputDecode.addEventListener('change'", '\n});');
-  const edit = send.slice(send.indexOf('if (toLab)'), send.indexOf("if (decodeIntent === 'link')"));
-  assert.match(edit, /v: 1, source: 'chord-sheet-maker-pro'/);
-  assert.match(edit, /filename: file\.name, b64, open: 'write'/);
-  assert.match(edit, /localStorage\.setItem\('csm:edit:v1'/);
-  assert.match(edit, /'\/chord-sheet-maker\/\?import=edit'/);
-  assert.match(
-    edit,
-    /import=edit'\);\s*return;\s*}/,
-    'returns before the decode envelope is written'
+// The change handler itself, run with a file, a store and the family contract.
+async function pick(intent, name, bytes) {
+  const src = between("fileInputDecode.addEventListener('change', ", '\n});');
+  const fn = src.slice("fileInputDecode.addEventListener('change', ".length) + '\n}';
+  const out = { stored: {}, said: [], went: null };
+  const ctx = vm.createContext({
+    console: { error() {} },
+    TextEncoder,
+    TextDecoder,
+    btoa,
+    atob,
+    fileInputDecode: { files: [{ name, arrayBuffer: async () => bytes.buffer }] },
+    localStorage: { setItem: (k, v) => (out.stored[k] = v) },
+    setStatus: (text) => out.said.push(text),
+  });
+  vm.runInContext(
+    readFileSync(new URL('../vendor/family-contract.js', import.meta.url), 'utf8'),
+    ctx
   );
-  assert.ok(
-    send.indexOf('if (toLab)') < send.indexOf("'ttp:decode:v1'"),
-    'checked before the decode write'
+  ctx.window = {
+    FamilyContract: ctx.FamilyContract,
+    location: { origin: 'https://x.test', assign: (u) => (out.went = u) },
+  };
+  await vm.runInContext(`let decodeIntent = ${JSON.stringify(intent)}; (${fn})()`, ctx);
+  return { ...out, FC: ctx.FamilyContract };
+}
+
+test('Edit goes over csm:edit:v1 to Chord Sheet Maker, Decode and Link over ttp:decode:v1', async () => {
+  const bytes = new Uint8Array(70000).map((_, i) => i % 251);
+  const edit = await pick('edit', 'Peg.gp5', bytes);
+  assert.deepEqual(Object.keys(edit.stored), ['csm:edit:v1']);
+  assert.equal(edit.went, 'https://x.test/chord-sheet-maker/?import=edit');
+  const e = edit.FC.readEditEnvelope(edit.stored['csm:edit:v1']);
+  assert.equal(e.ok, true);
+  assert.deepEqual(
+    [e.value.source, e.value.title, e.value.filename, e.value.open],
+    ['chord-sheet-maker-pro', 'Peg', 'Peg.gp5', 'write']
   );
-  assert.match(send, /b64\.length > 4500000/, 'the same ~3 MB guard');
-  assert.match(send, /Couldn't send to \$\{appName\}/, 'errors name the right app');
+  assert.deepEqual(Buffer.from(e.value.b64, 'base64'), Buffer.from(bytes));
+
+  for (const [intent, sent] of [
+    [null, undefined],
+    ['link', 'link'],
+  ]) {
+    const d = await pick(intent, 'Peg.gp5', bytes);
+    assert.deepEqual(Object.keys(d.stored), ['ttp:decode:v1']);
+    assert.equal(d.went, 'https://x.test/Tab-Translator-Pro/?import=decode');
+    assert.equal(d.FC.readDecodeEnvelope(d.stored['ttp:decode:v1']).value.intent, sent);
+  }
+});
+
+test('a file too large to hand over is refused with a sentence, and nothing is sent', async () => {
+  const big = await pick('edit', 'Huge.pdf', new Uint8Array(4_000_000));
+  assert.deepEqual([big.stored, big.went], [{}, null]);
+  assert.match(big.said.at(-1), /too large/);
 });
