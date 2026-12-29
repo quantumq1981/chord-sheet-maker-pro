@@ -64,6 +64,15 @@
     }
   }
 
+  /** The library's record of the open chart. It replaces an older one with the same title, but never takes that one's
+      reference: that chart may have come from another song. */
+  function libraryEntry(t, title, content, now) {
+    var entry = { title: title, content: content, savedAt: now || new Date().toISOString() };
+    var hub = hubFor(t, title);
+    if (hub) entry.hub = hub;
+    return entry;
+  }
+
   var MAJOR_MINOR = /^([A-Ga-g][b#♭♯]?)\s*(m|min|minor|maj|major)?\.?$/;
 
   /** Song details (songDetails.js) → what Band Maverick Pro files the chart under. */
@@ -107,6 +116,7 @@
     hubFor: hubFor,
     afterEdit: afterEdit,
     read: read,
+    libraryEntry: libraryEntry,
     songMeta: songMeta,
     artifacts: artifacts,
   };

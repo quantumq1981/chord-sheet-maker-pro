@@ -6793,13 +6793,7 @@ document.getElementById('btnSave').addEventListener('click', () => {
 
   const library = getSongLibrary();
   const existing = library.findIndex(s => s.title === songTitle);
-  const entry = {
-    title: songTitle,
-    content: text,
-    savedAt: new Date().toISOString(),
-  };
-  const hub = window.HubSong.hubFor(hubTie, songTitle) || (existing >= 0 && library[existing].hub);
-  if (hub) entry.hub = hub;
+  const entry = window.HubSong.libraryEntry(hubTie, songTitle, text);
 
   if (existing >= 0){
     library[existing] = entry;

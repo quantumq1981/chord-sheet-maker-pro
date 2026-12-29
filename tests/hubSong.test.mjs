@@ -47,6 +47,29 @@ test('a chart without a name never holds a song: every other nameless chart woul
   assert.equal(H.hubFor({ hub: HUB, title: '' }, ''), null);
 });
 
+test('a library song keeps the reference of the chart that is saved, never of the one it replaces', () => {
+  const t = H.tie(HUB, 'Peg');
+  assert.deepEqual(plain(H.libraryEntry(t, 'Peg', '| G |', 'now')), {
+    title: 'Peg',
+    content: '| G |',
+    savedAt: 'now',
+    hub: HUB,
+  });
+  assert.deepEqual(plain(H.libraryEntry(H.arrived(t, undefined, 'Peg'), 'Peg', '| C |', 'now')), {
+    title: 'Peg',
+    content: '| C |',
+    savedAt: 'now',
+  });
+  // The page writes exactly this: an older version of the song with the same title must not lend its reference.
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const save = page.slice(
+    page.indexOf("getElementById('btnSave')"),
+    page.indexOf('saveSongLibrary(library);', page.indexOf("getElementById('btnSave')"))
+  );
+  assert.match(save, /HubSong\.libraryEntry\(hubTie, songTitle, text\)/);
+  assert.doesNotMatch(save, /\.hub\b/);
+});
+
 test('it survives storage, and damage reads as nothing', () => {
   const t = H.tie(HUB, 'Peg');
   assert.deepEqual(plain(H.read(JSON.stringify(t))), plain(t));
