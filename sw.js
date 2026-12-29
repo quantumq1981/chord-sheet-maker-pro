@@ -26,10 +26,9 @@ var CACHE_VERSION = 'v1';
 var CACHE = 'csmp-' + CACHE_VERSION;
 
 /*
- * The app shell. These are exactly the files the deploy step copies into dist/,
- * so tests/pwa.test.mjs pins this list against the CI copy list — a script that
- * ships but is not precached would work online and vanish offline, which is the
- * kind of bug that only shows up on stage.
+ * The app shell, and the ONE list of what ships: scripts/assemble.mjs copies exactly these files
+ * (plus this worker and the Android icon) into dist/, and tests/pwa.test.mjs fails when a script in
+ * the root is not here. A file that ships but isn't kept would work online and vanish offline.
  */
 var PRECACHE = [
   './',
@@ -69,7 +68,6 @@ var PRECACHE = [
   './midiImport.js',
   './chordsheetPdf.js',
   './realBook.js',
-  './sheetOcr.js',
   './offlineStore.js',
   './recognitionBridge.js',
   './recognitionEngine.mjs',

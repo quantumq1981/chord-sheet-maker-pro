@@ -6625,7 +6625,6 @@ document.getElementById('btnExportMusicXml').addEventListener('click', () => {
 
   if (!panelEl || !btnOpen) return;
 
-  let uploadedName = '';
   let uploadedText = '';
   let uploadedFmt = ''; // 'musicxml' | 'abc'
 
@@ -6673,7 +6672,6 @@ document.getElementById('btnExportMusicXml').addEventListener('click', () => {
     if (!f) return;
     try {
       uploadedText = await f.text();
-      uploadedName = f.name;
       const low = f.name.toLowerCase();
       uploadedFmt = low.endsWith('.abc') ? 'abc' : 'musicxml';
       fileNameEl.textContent = f.name + ' (' + uploadedFmt.toUpperCase() + ')';
@@ -8643,7 +8641,6 @@ function csmpnToCsml(csmpnText) {
   const btnClose  = document.getElementById('btnAbcClose');
   const inputEl   = document.getElementById('abcInput');
   const previewEl = document.getElementById('abcPreview');
-  const transport = document.getElementById('abcTransport');
   const statusEl  = document.getElementById('abcStatus');
   const fileInput = document.getElementById('abcFileInput');
   const btnFile   = document.getElementById('btnAbcOpen');

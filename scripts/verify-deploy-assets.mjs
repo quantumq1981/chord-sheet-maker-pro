@@ -1,17 +1,12 @@
 /**
  * Deploy asset guard.
  *
- * GitHub Pages serves the Vite `dist/` build. Root JS files (renderer.js,
- * importGuitarPro.js, powerTabImporter.js, …) are NOT part of the Vite bundle —
- * they're copied into dist/ by a hand-maintained list in the deploy workflow.
- * If a new root script is wired into a page but forgotten in that copy list, it
- * 404s in production and the feature silently breaks (see PR #279, where every
- * .ptb import appeared broken because powerTabImporter.js wasn't deployed).
+ * GitHub Pages serves dist/, which scripts/assemble.mjs fills from the PRECACHE list in sw.js. If a new
+ * root script is wired into a page but not listed, it 404s in production and the feature silently breaks
+ * (PR #279: every .ptb import appeared broken because powerTabImporter.js wasn't deployed).
  *
- * This guard runs after the copy step and fails the build if any deployed HTML
- * page references a local (non-CDN, non-Vite-bundled) script that isn't present
- * in dist/. CDN URLs (http/https) and absolute Vite asset paths (/…) are
- * bundled or external and therefore skipped.
+ * This guard runs after the copy and fails the build if a page references a local (non-CDN) script or
+ * stylesheet that isn't in dist/.
  *
  * Usage: node scripts/verify-deploy-assets.mjs [distDir]   (default: dist)
  */
@@ -37,7 +32,9 @@ const SRC_RE = /<script\b[^>]*\bsrc=["']([^"']+)["']/gi;
 // two steps because rel and href appear in either order in real markup.
 const LINK_TAG_RE = /<link\b[^>]*>/gi;
 const linkStylesheetHref = (tag) =>
-  /\brel=["']?stylesheet["']?/i.test(tag) ? (tag.match(/\bhref=["']([^"']+)["']/i) || [])[1] : undefined;
+  /\brel=["']?stylesheet["']?/i.test(tag)
+    ? (tag.match(/\bhref=["']([^"']+)["']/i) || [])[1]
+    : undefined;
 // Relative dynamic-import specifiers inside a local script. Only string literals
 // are followable; a computed specifier is out of scope by construction.
 const DYNAMIC_IMPORT_RE = /\bimport\(\s*["'](\.[^"']+)["']\s*\)/g;
@@ -66,7 +63,7 @@ for (const html of htmlFiles) {
 
   {
     for (const ref of refs) {
-      // External (CDN) or Vite-bundled absolute asset — not our responsibility.
+      // External (CDN) or absolute — not our responsibility (tests/cdnLibs.test.mjs refuses "/…" scripts).
       if (/^https?:\/\//i.test(ref) || ref.startsWith('//') || ref.startsWith('/')) continue;
       checked++;
       const target = join(distDir, dirname(html), ref);
@@ -93,7 +90,7 @@ if (missing.length > 0) {
   console.error('verify-deploy-assets: the deploy would 404 on these local assets:\n');
   for (const line of missing) console.error('  ✗ ' + line);
   console.error(
-    '\nAdd the missing file(s) to the "Copy static root files into dist" step in .github/workflows/ci.yml.'
+    '\nAdd the missing file(s) to PRECACHE in sw.js: it is the list scripts/assemble.mjs copies.'
   );
   process.exit(1);
 }

@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 import vm from 'node:vm';
+import { siteFiles } from '../scripts/assemble.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -145,7 +146,6 @@ test('sync and recover degrade to a no-op when there is no IndexedDB', async () 
   assert.equal(await os.requestPersistence(), false);
 });
 
-test('offlineStore ships — it is in the deploy copy list', () => {
-  const ci = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8').replace(/\\\n/g, ' ');
-  assert.ok(/cp [^\n]*\bofflineStore\.js\b/s.test(ci), 'offlineStore.js in the cp step');
+test('offlineStore ships', () => {
+  assert.ok(siteFiles().includes('offlineStore.js'));
 });

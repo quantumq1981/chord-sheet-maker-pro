@@ -14,10 +14,11 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 import vm from 'node:vm';
+import { siteFiles, UNCACHED } from '../scripts/assemble.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => readFileSync(join(root, f), 'utf8');
@@ -25,9 +26,6 @@ const read = (f) => readFileSync(join(root, f), 'utf8');
 const sw = read('sw.js');
 const manifest = JSON.parse(read('manifest.webmanifest'));
 const indexHtml = read('index.html');
-// Line continuations joined so the multi-line `cp` reads as one string.
-const ci = read('.github/workflows/ci.yml').replace(/\\\n/g, ' ');
-
 /** The precache array, as the worker actually declares it. */
 function precacheList() {
   const m = sw.match(/var PRECACHE = \[([\s\S]*?)\];/);
@@ -35,38 +33,37 @@ function precacheList() {
   return [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]);
 }
 
-/** The root files the deploy step copies into dist/. */
-function deployedFiles() {
-  const m = ci.match(/cp ([^\n]*?) dist\//);
-  assert.ok(m, 'cp step not found in ci.yml');
-  return m[1].split(/\s+/).filter(Boolean);
-}
+// ── One list: what the worker keeps is what ships ────────────────────────────
 
-// ── The precache list vs what actually ships ─────────────────────────────────
-
-test('every precached file is real and is copied into the deploy', () => {
-  const deployed = new Set(deployedFiles());
-  for (const url of precacheList()) {
-    if (url === './') continue; // the navigation root, served as index.html
-    const file = url.replace(/^\.\//, '');
-    assert.ok(existsSync(join(root, file)), `precached ${file} does not exist`);
-    assert.ok(deployed.has(file), `precached ${file} is missing from the deploy cp list`);
-  }
+test('every listed file exists, once', () => {
+  const list = precacheList();
+  assert.equal(new Set(list).size, list.length, 'listed twice');
+  for (const file of siteFiles())
+    assert.ok(existsSync(join(root, file)), `${file} is listed but does not exist`);
 });
 
-test('every deployed script is precached — no asset works online but not offline', () => {
-  const precached = new Set(precacheList().map((u) => u.replace(/^\.\//, '')));
-  // Deliberate exclusions, both of which would be wrong to precache:
-  //  - sw.js: the browser fetches and version-checks the worker script itself.
-  //    A worker that caches its own script can serve itself back and block its
-  //    own update — the exact "stuck on an old build" failure this design avoids.
-  //  - the standalone importer pages are separate entry points, not this shell.
-  const notShell = new Set(['sw.js', 'ug-txt-importer.html', 'sheet-ocr-importer.html']);
-  for (const file of deployedFiles()) {
-    if (!/\.(js|mjs|css)$/.test(file)) continue;
-    if (notShell.has(file)) continue;
-    assert.ok(precached.has(file), `${file} deploys but is not in the sw.js PRECACHE list`);
-  }
+test('every script and stylesheet in the root ships and works offline', () => {
+  // A new root script that isn't in PRECACHE would 404 on the live site. sw.js is the exception: a worker
+  // that keeps its own script can serve itself back and block its own update.
+  const kept = new Set(precacheList().map((u) => u.replace(/^\.\//, '')));
+  const mine = readdirSync(root).filter((f) => /\.(m?js|css)$/.test(f) && f !== 'eslint.config.js');
+  assert.ok(mine.length > 30);
+  for (const f of mine)
+    if (f !== 'sw.js') assert.ok(kept.has(f), `${f} is not in PRECACHE (sw.js)`);
+  assert.deepEqual(
+    siteFiles().filter((f) => !kept.has(f)),
+    UNCACHED
+  );
+});
+
+test('the deploy is built from that list, and the retired pages are gone', () => {
+  const pkg = JSON.parse(read('package.json'));
+  assert.equal(pkg.scripts.build, 'node scripts/assemble.mjs');
+  assert.match(read('.github/workflows/ci.yml'), /run: npm run build/);
+  assert.deepEqual(
+    readdirSync(root).filter((f) => f.endsWith('.html')),
+    ['index.html']
+  );
 });
 
 // ── The properties that keep a bad worker from being unrecoverable ───────────
@@ -170,9 +167,9 @@ test('index.html links the manifest and the iOS icon, which ignores the manifest
 });
 
 test('the manifest and icons are copied into the deploy', () => {
-  const deployed = new Set(deployedFiles());
+  const deployed = new Set(siteFiles());
   for (const f of ['manifest.webmanifest', 'sw.js', 'apple-touch-icon.png']) {
-    assert.ok(deployed.has(f), `${f} is missing from the deploy cp list`);
+    assert.ok(deployed.has(f), `${f} does not ship`);
   }
   for (const icon of manifest.icons) {
     assert.ok(deployed.has(icon.src.replace(/^\.\//, '')), `${icon.src} is not deployed`);

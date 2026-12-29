@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 import vm from 'node:vm';
+import { siteFiles } from '../scripts/assemble.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -553,9 +554,8 @@ test('supported() is false without Web Audio rather than throwing', () => {
   assert.equal(ac.supported(), false, 'no AudioContext in the vm');
 });
 
-test('audioCapture ships — it is in the deploy copy list', () => {
-  const ci = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8').replace(/\\\n/g, ' ');
-  assert.ok(/cp [^\n]*\baudioCapture\.js\b/s.test(ci), 'audioCapture.js in the cp step');
+test('audioCapture ships', () => {
+  assert.ok(siteFiles().includes('audioCapture.js'));
 });
 
 test('Play-Along aligns on drum-suppressed (HPSS) chroma by default, with an opt-out', async () => {

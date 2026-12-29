@@ -3,11 +3,8 @@
  * (browser global + window.ChordTheory).
  *
  * The canonical note spelling (`NOTE_NAMES`, the family enharmonic default
- * Bb·C#·Eb·F#·Ab) and the chord-template table (`CHORD_PATTERNS`) used to be copied
- * into importGuitarPro.js, midiImport.js, and src/utils/fretToChord.ts — a drift
- * risk every time a pattern was added or the spelling changed. They now live here
- * once; the two browser-global importers read `window.ChordTheory`, and the TS twin
- * (fretToChord.ts) is pinned to this file by tests/chordTheoryParity.test.ts.
+ * Bb·C#·Eb·F#·Ab) and the chord-template table (`CHORD_PATTERNS`) live here once;
+ * importGuitarPro.js and midiImport.js read `window.ChordTheory`.
  *
  * Loaded as a classic <script> before midiImport.js (and before the deferred
  * importGuitarPro.js). Plain object export so it also loads in the Node vm tests.

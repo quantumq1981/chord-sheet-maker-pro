@@ -6,11 +6,6 @@
  *   window.csml.toSvg(text, opts)   → SVG string
  *   window.csml.toLilypond(text)    → LilyPond .ly string
  *   window.csml.warnings            → last parse warnings[]
- *
- * Generated from:
- *   src/parsers/chordSlashMLParser.ts
- *   src/renderers/chordSlashMLSvgRenderer.ts
- *   src/converters/chordSlashMLToLilypond.ts
  */
 (function () {
   'use strict';
@@ -282,7 +277,7 @@
 
   const PAGE_W = 760, MARGIN_H = 36, CLEF_W = 50;
   const LINE_GAP = 8, STAFF_LINES = 5, STAFF_H = 32;
-  const CHORD_AREA_H = 38, SYSTEM_PAD_BOT = 40, SYSTEM_ROW_H = 110;
+  const CHORD_AREA_H = 38, SYSTEM_ROW_H = 110;
   const SECTION_LABEL_H = 22, TITLE_AREA_H = 56;
   const SN_W = 9, SN_H = 5.5, SN_LEAN = 5;
 

@@ -994,11 +994,6 @@ function _ptbTexEscape(s) {
   return String(s == null ? '' : s).replace(/\\/g, '').replace(/"/g, "'");
 }
 
-/** Octave-correct AlphaTex tuning token, e.g. midi 40 → "e2". */
-function _ptbMidiToTexNote(m) {
-  return _ptbMidiToName(m).toLowerCase();
-}
-
 /** One AlphaTex note token: fret.string, dead = x.string, tie = -.string. */
 function _ptbNoteToTex(n) {
   var head = n.dead ? 'x' : n.tied ? '-' : String(n.fret);

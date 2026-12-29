@@ -1473,9 +1473,6 @@ function renderHybridPageSvgs(sourceText) {
 // visual beat, with repeat barlines, volta endings, and section rehearsal marks.
 
 // MusicXML primitives — delegated to the shared core (musicXmlCore.js).
-function hrChordKind(quality) {
-  return mxChordKind(quality);
-}
 function hrKeyMode(keyStr) {
   return mxKeyMode(keyStr);
 }

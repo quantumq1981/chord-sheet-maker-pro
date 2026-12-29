@@ -41,8 +41,6 @@ rhythm blocks and `{tab}` fingering blocks removed — see `toPureFakeBook` belo
 | ChordPro → CSMPN | `importChordPro(text)` | `importPipeline.js` |
 | CSMPN → ChordPro | `exportToChordPro(text)` | `index.html` (`#btnExportChordPro`) |
 | CSMPN → pure fake book | `toPureFakeBook(text)` | `importPipeline.js` (`#btnExportFakeBook`) |
-| Parser (React track) | `parseChordPro` | `src/parsers/chordProParser.ts` |
-| Serializer (React track) | `serializeChordPro` | `src/parsers/serializeChordPro.ts` |
 
 Lyrics inside CSMPN are `;`-prefixed lines. `fbSettings.includeLyrics` (default
 **false**) hides them at render time without removing them from the source, so a
