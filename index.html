@@ -6352,6 +6352,7 @@ document.getElementById('btnPerfLyrics').addEventListener('click', () => {
     window.Theme.saveTheme(localStorage, t);
     window.Theme.applyTheme(document, t);
     if (typeof applyFBSettings === 'function') applyFBSettings();
+    window.dispatchEvent(new Event('csmp-theme'));
     sync();
   }
   btn.addEventListener('click', function(){
@@ -8169,6 +8170,11 @@ function csmpnToCsml(csmpnText) {
   let lastRenderedSrc = null;   // reset the instrument when a new file loads
   let currentTrackList = [];    // instrument names for the print picker
 
+  // AlphaTab's own print copies the colours on screen; paper needs the Desk ones.
+  function printCurrent() {
+    if (typeof currentApi.print === 'function') currentApi.print(undefined, { display: { resources: window.tabInk('desk') } });
+  }
+
   function closePrintDialog() { if (printDialog) printDialog.style.display = 'none'; }
 
   function showLoading(msg) {
@@ -8216,6 +8222,7 @@ function csmpnToCsml(csmpnText) {
         layoutMode: 0,
         trackIndex: selectedTrackIndex,
         showSections: !!(sectionsEl && sectionsEl.checked),
+        theme: document.documentElement.getAttribute('data-theme'),
         onInfo: (kind, data) => {
           if (kind === 'rendered') rendered = true;
           if (kind === 'loaded' && data) populateTracks(data.trackList);
@@ -8263,6 +8270,11 @@ function csmpnToCsml(csmpnText) {
     if (panel.classList.contains('open')) renderNotation();
   });
 
+  // The ink is drawn into the score, so a theme change draws it again.
+  window.addEventListener('csmp-theme', () => {
+    if (panel.classList.contains('open')) renderNotation();
+  });
+
   // Section markers overlap the first chord of each system in AlphaTab's engraving,
   // so they are hidden by default; toggling re-renders the score.
   if (sectionsEl) sectionsEl.addEventListener('change', () => {
@@ -8297,7 +8309,7 @@ function csmpnToCsml(csmpnText) {
     // Single-track files: print directly via AlphaTab's native print.
     if (!currentTrackList || currentTrackList.length <= 1) {
       closePrintDialog();
-      if (typeof currentApi.print === 'function') currentApi.print();
+      printCurrent();
       return;
     }
     // Multi-track: toggle the instrument print picker.
@@ -8328,7 +8340,7 @@ function csmpnToCsml(csmpnText) {
       });
       if (!ok) setStatus('Could not open the print view — allow pop-ups for this site, then try again.', 'err');
     } else if (typeof currentApi.print === 'function') {
-      currentApi.print();
+      printCurrent();
     }
   });
 

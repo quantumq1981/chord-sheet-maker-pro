@@ -1104,3 +1104,9 @@ test('About lists the family, and the Perform shortcuts run rows of the Tools sh
   for (const [, id] of html.matchAll(/data-tool-shortcut="([^"]+)"/g))
     assert.ok(html.includes(`data-tool="${id}"`), id);
 });
+
+test('song-detail chips: the text sits in the middle of the chip, not on its top edge', () => {
+  const css = readFileSync(new URL('../ui.css', import.meta.url), 'utf8');
+  const chip = css.match(/\n\.songChip \{([^}]*)\}/)[1];
+  assert.match(chip, /align-items: center/);
+});

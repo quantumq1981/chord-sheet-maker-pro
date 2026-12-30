@@ -3067,4 +3067,8 @@ From the owner's design fix list (checklist: `bandmaverickpro.com/docs/DESIGN-FI
 - **Chart settings** has six headings: Key and look · Layout · Print · Typography · Chord names · Rhythm. A new field goes under one; keep option names short
   enough for half a phone's width.
 - **Tools** has a group *In the other apps* for rows that leave the app. Play-Along and Brass Section also sit on Perform (`data-tool-shortcut` clicks the Tools row).
+- **Tab View ink (2026-12-30):** AlphaTab has fixed colours, so on Stage the tab was black on near-black, and its string lines were too pale on Desk. `tabInk(theme)`
+  in importGuitarPro.js sets them; the view draws again on `csmp-theme`; **printing always passes the Desk ink** (`printCurrent`), because
+  AlphaTab's own print copies the colours on screen. A new AlphaTab view needs the same.
+- **Song chips** centre their text (`align-items: center`); on baseline it sat 7 px high in a 44 px chip.
 - **About** lists the suite (names and paths from the family contract). `icons.js` is the family's full icon table (TTP's extras added).
