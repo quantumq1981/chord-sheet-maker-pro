@@ -1365,3 +1365,56 @@ test('_buildCsmpnFromScore: emits ; lyric lines from beat lyrics', () => {
   assert.ok(joined.includes('When I was young'), 'should contain first bar lyrics');
   assert.ok(joined.includes('I played guitar'), 'should contain third bar lyrics');
 });
+
+// ── Tab view ink ──────────────────────────────────────────────────────────────
+
+const luminance = (hex) =>
+  [1, 3, 5]
+    .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+const contrast = (a, b) => {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const papers = [...html.matchAll(/--paper:(#[0-9a-f]{6})/g)].map((m) => m[1]);
+
+test('tab view: notes and string lines can be read on each theme’s paper', () => {
+  const { tabInk } = loadGpConverter();
+  for (const [theme, paper] of [
+    ['desk', papers[0]],
+    ['stage', papers[1]],
+  ]) {
+    const ink = tabInk(theme);
+    for (const [name, colour] of Object.entries(ink)) {
+      const need = name === 'staffLineColor' ? 3.5 : 4.5;
+      assert.ok(contrast(colour, paper) >= need, `${theme} ${name} ${colour} on ${paper}`);
+    }
+  }
+  assert.equal(tabInk(null).mainGlyphColor, '#000000', 'no theme attribute = Desk');
+});
+
+test('tab view: the ink goes on AlphaTab’s settings, and a build without Color is left alone', () => {
+  const { tabInk, _applyTabInk } = loadGpConverter();
+  const settings = { display: { resources: {} } };
+  _applyTabInk({ model: { Color: { fromJson: (v) => ({ v }) } } }, settings, 'stage');
+  assert.equal(settings.display.resources.mainGlyphColor.v, tabInk('stage').mainGlyphColor);
+  _applyTabInk({ model: {} }, { display: { resources: {} } }, 'stage');
+  _applyTabInk({}, {}, 'stage');
+});
+
+test('tab view: drawn for the theme on screen, again when it changes, printed black on white', () => {
+  assert.match(html, /theme: document\.documentElement\.getAttribute\('data-theme'\)/);
+  assert.match(html, /addEventListener\('csmp-theme'/);
+  assert.match(html, /dispatchEvent\(new Event\('csmp-theme'\)\)/);
+  assert.match(
+    html,
+    /currentApi\.print\(undefined, \{ display: \{ resources: window\.tabInk\('desk'\) \} \}\)/
+  );
+  assert.equal(
+    (html.match(/currentApi\.print\(/g) || []).length,
+    1,
+    'every print goes through printCurrent'
+  );
+});

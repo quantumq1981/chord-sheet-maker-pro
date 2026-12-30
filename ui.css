@@ -344,7 +344,7 @@ body.has-stage-nav {
 
 .songChip {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
   max-width: 100%;
   min-height: 34px;

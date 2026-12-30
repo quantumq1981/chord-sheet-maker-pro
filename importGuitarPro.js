@@ -888,6 +888,47 @@ function _buildCsmpnFromScore(score, opts) {
   return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+// ── Tab view ink ──────────────────────────────────────────────────────────────
+
+/* AlphaTab has fixed colours: black notes, pale grey string lines (2.5:1 on white),
+   red bar numbers. On the Stage theme's dark paper the notes vanished, and red means
+   an error in this family. Desk = on --paper white, Stage = on --paper #22222b.
+   Paper is always Desk: api.print() copies the settings on screen, so pass it these. */
+var _TAB_INK = {
+  desk: {
+    staffLineColor: '#857f70',
+    barSeparatorColor: '#20201c',
+    barNumberColor: '#6c6656',
+    mainGlyphColor: '#000000',
+    secondaryGlyphColor: '#5c574b',
+    scoreInfoColor: '#000000',
+  },
+  stage: {
+    staffLineColor: '#83838f',
+    barSeparatorColor: '#c9c3b6',
+    barNumberColor: '#9aa0a6',
+    mainGlyphColor: '#efe9dc',
+    secondaryGlyphColor: '#b5afa2',
+    scoreInfoColor: '#efe9dc',
+  },
+};
+
+/** The tab view's colours for a theme ('stage', anything else = Desk). */
+function tabInk(theme) {
+  return Object.assign({}, theme === 'stage' ? _TAB_INK.stage : _TAB_INK.desk);
+}
+
+/** Put a theme's ink on AlphaTab settings. A build without Color keeps its own colours. */
+function _applyTabInk(at, settings, theme) {
+  var Color = at && at.model && at.model.Color;
+  var res = settings && settings.display && settings.display.resources;
+  if (!res || !Color || typeof Color.fromJson !== 'function') return;
+  var ink = tabInk(theme);
+  Object.keys(ink).forEach(function (k) {
+    res[k] = Color.fromJson(ink[k]);
+  });
+}
+
 // ── Public API ────────────────────────────────────────────────────────────────
 
 /**
@@ -943,6 +984,7 @@ async function importGuitarProToCSMPN(input, opts) {
 // Expose on window for index.html
 if (typeof window !== 'undefined') {
   window.importGuitarProToCSMPN = importGuitarProToCSMPN;
+  window.tabInk = tabInk;
 
   /**
    * Render GP / Power Tab notation into a DOM container using AlphaTab's
@@ -951,6 +993,7 @@ if (typeof window !== 'undefined') {
    * opts:
    *   staveProfile  1=ScoreTab (default), 2=Score, 3=Tab
    *   layoutMode    0=Page (default), 1=Horizontal
+   *   theme         'stage' = light ink for the dark paper, else black on white
    */
   // Toggle AlphaTab's section-marker (rehearsal) engraving. Defensive across builds:
   // `notation.elements` is a Map keyed by the NotationElement enum, and the enum member
@@ -982,6 +1025,8 @@ if (typeof window !== 'undefined') {
         'https://cdn.jsdelivr.net/npm/@coderline/alphatab@1.8.1/dist/font/';
       settings.core.scriptFile = _GP_AT_CDN;
     }
+
+    _applyTabInk(at, settings, o.theme);
 
     if (settings.display) {
       settings.display.staveProfile = o.staveProfile !== undefined ? o.staveProfile : 1;
@@ -1147,6 +1192,7 @@ if (typeof window !== 'undefined') {
         s.display.scale = 0.8;
         s.display.stretchForce = 0.8;
       }
+      _applyTabInk(at, s, 'desk'); // paper is white in every theme
       // Mirror the on-screen setting: hide overlapping section markers unless asked.
       _setMarkerVisibility(at, s, !!o.showSections);
       if (s.player) {
@@ -1228,6 +1274,8 @@ if (typeof window !== 'undefined') {
 // Expose pure helpers for Node.js vm.runInContext tests
 // (The vm context will see these as globals since the script runs in context scope)
 var _GP_TEST_EXPORTS = {
+  tabInk: tabInk,
+  _applyTabInk: _applyTabInk,
   _describeGpFormat: _describeGpFormat,
   importGuitarProToCSMPN: importGuitarProToCSMPN,
   _gpKeyToStr: _gpKeyToStr,
