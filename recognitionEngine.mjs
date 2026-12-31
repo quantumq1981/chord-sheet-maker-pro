@@ -2881,7 +2881,7 @@ function scoreToMusicPrompt(score, opts = {}) {
  *
  * The load-bearing decision is chord-vs-word disambiguation. `_parseSym` is too
  * loose for this (its suffix is `.*`, so it treats the word "Cab" as C+"ab"), so
- * we use the shared chord-name grammar in STRICT mode (isChordToken; `_CHORD_RE` is the old regex, kept for reference) and then
+ * we use the shared chord-name grammar in STRICT mode (isChordToken) and then
  * classify at LINE level: a line is a chord line only when EVERY token is a chord
  * or a repeat/barline marker — so a single ordinary word protects the whole lyric
  * line. Ambiguity note: a lone `[A]`/`[B]` is both a valid chord and a possible
@@ -2891,11 +2891,6 @@ function scoreToMusicPrompt(score, opts = {}) {
  * Everything here is pure + headless-testable; the LyricsCapture UI renders the
  * returned structure (centered/underlined section headers, stanza spacing). */
 
-// Strict chord-symbol matcher — root + a suffix built ONLY from real chord-quality
-// tokens, optional /bass. The tight suffix alphabet is what stops lyric words
-// (Add, Cab, Bad, Fed, Gem, Bee…) reading as chords; line-level classification
-// (below) then needs ALL tokens to be chords, so one plain word saves the line.
-const _CHORD_RE = /^[A-G][#b♯♭]?(?:maj|min|sus|add|aug|dim|m|M|Δ|ø|°|\+|-|\d|[#b♯♭]|\(|\))*(?:\/[A-G][#b♯♭]?)?$/;
 // Tokens allowed to ride ON a chord line without disqualifying it (repeat counts,
 // barlines, no-chord) — so "C G Am (x2) |" is still recognised as a chord line.
 const _CHORD_LINE_MARK = /^(?:x\d+|\d+x|\(x?\d+x?\)|N\.?C\.?|\||\|\||:\||\|:|:|-|–|—|%|\*|>|\.)$/i;
@@ -3029,6 +3024,81 @@ function parseLyrics(text, opts = {}) {
   return parsed;
 }
 
+/** A chord chart from chords-over-lyrics (Ultimate Guitar text, chordsheet.com) or ChordPro text — the chords
+ *  parseLyrics strips, kept. A lyric sheet has no bar lines, so each chord is one bar (the chart convention), except
+ *  where the text writes bars: on a chord line with "|" the chords between two bar lines share one bar. "%" repeats the
+ *  bar before, N.C. is no chord, {sot}…{eot} tab blocks and lyric words are skipped. Section headers ([Verse], {soc},
+ *  a bare "Chorus" line, {c: Chorus}) label the next bar. → the chordChartScore shape (source "chart", 4/4), or null
+ *  when the text holds no chord. opts: { title, tempo }. */
+function chordTextToScore(text, opts = {}) {
+  const lines = String(text == null ? "" : text).replace(/\r\n?/g, "\n").split("\n");
+  const bars = [];
+  let inTab = false, pending = null, title = opts.title || null;
+  const name = (t) => { const w = chordFromWritten(t); return w ? w.name : t; };
+  const addBar = (chords) => {
+    if (!chords.length) return;
+    const n = chords.length;
+    const bar = { number: bars.length + 1, timeSig: [4, 4], melody: [], chords: chords.map((c, k) => ({ ...c, x: k / n })) };
+    if (pending) { bar.section = pending; pending = null; }
+    bars.push(bar);
+  };
+  const chordOf = (t) => {
+    if (/^N\.?C\.?$/i.test(t)) return { symbol: "—", midis: [], noChord: true };
+    if (!isChordToken(t)) return null;
+    const sym = name(t);
+    return { symbol: sym, midis: chordChartVoicing(sym) || [] };
+  };
+  const repeatLast = () => { const b = bars[bars.length - 1]; if (b) addBar(b.chords.map((c) => ({ symbol: c.symbol, midis: c.midis, noChord: c.noChord }))); };
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const dir = trimmed.match(/^\{\s*([a-z_]+)\s*(?::\s*(.*?))?\s*\}$/i);
+    if (dir) {
+      const d = dir[1].toLowerCase(), val = (dir[2] || "").trim();
+      if (d === "sot" || d === "start_of_tab") inTab = true;
+      else if (d === "eot" || d === "end_of_tab") inTab = false;
+      else if ((d === "title" || d === "t") && !title) title = val || null;
+      else if (d === "sov" || d === "start_of_verse") pending = val || "Verse";
+      else if (d === "soc" || d === "start_of_chorus") pending = val || "Chorus";
+      else if (d === "sob" || d === "start_of_bridge") pending = val || "Bridge";
+      else if ((d === "comment" || d === "c" || d === "ci" || d === "cb") && val && _isBareSectionLabel(val)) pending = _cleanLabel(val);
+      continue;
+    }
+    if (inTab || !trimmed) continue;
+    const brk = trimmed.match(/^\[([^\]]+)\]$/);
+    if (brk && !isChordBracket(brk[1].trim())) { pending = _cleanLabel(brk[1].trim()); continue; }
+    if (/\[[^\]]*\]/.test(line)) {                        // ChordPro: inline [chord] tags (or a [G_C] beat)
+      for (const m of line.matchAll(/\[([^\]]*)\]/g)) {
+        // "_" joins chords into one bar ([G_C]); spaces separate bars ([C Em Bb F])
+        for (const grp of m[1].trim().split(/\s+/)) addBar(grp.split(/_/).map(chordOf).filter(Boolean));
+      }
+      continue;
+    }
+    // a chord line: chords over lyrics, or bars of chords / % / N.C. only (isChordLine needs a real chord)
+    const barOnly = trimmed.split(/\s+/).every((t) => /^(\||\|\||:\||\|:|%|N\.?C\.?)$/i.test(t))
+      && /%|N\.?C/i.test(trimmed);
+    if (barOnly || isChordLine(line)) {                             // chords-over-lyrics chord line
+      const toks = trimmed.split(/\s+/);
+      if (toks.some((t) => /^(\||\|\||:\||\|:)$/.test(t))) {
+        let cur = [];
+        for (const t of toks) {
+          if (/^(\||\|\||:\||\|:)$/.test(t)) { addBar(cur); cur = []; continue; }
+          if (t === "%") { repeatLast(); continue; }
+          const c = chordOf(t); if (c) cur.push(c);
+        }
+        addBar(cur);
+      } else {
+        for (const t of toks) { if (t === "%") { repeatLast(); continue; } const c = chordOf(t); if (c) addBar([c]); }
+      }
+      continue;
+    }
+    if (_isBareSectionLabel(trimmed)) pending = _cleanLabel(trimmed);
+  }
+  if (!bars.some((b) => b.chords.some((c) => !c.noChord))) return null;
+  const sc = chordChartScore(bars, { title: title || "", tempo: opts.tempo || 100 });
+  sc.fromText = true; sc.title = title || null;
+  return sc;
+}
+
 // Render a parsed lyric structure to a clean plain-text sheet: optional title,
 // UPPERCASE section headers, a blank line between stanzas and between sections.
 function lyricsToText(parsed) {
@@ -3052,15 +3122,6 @@ function lyricsToText(parsed) {
  * playable music — that's what the in-app preview / play-sheet-music consume.
  * ------------------------------------------------------------------------- */
 const _ovSym = (bar, e, ov) => (ov && ov[`${bar.number}.${e.beat}`] != null ? ov[`${bar.number}.${e.beat}`] : e.symbol);
-const _ABC_LTR = ["C", "C", "D", "D", "E", "F", "F", "G", "G", "A", "A", "B"];
-const _ABC_ACC = ["", "^", "", "^", "", "", "^", "", "^", "", "^", ""];
-function midiToAbc(m) {
-  const pc = ((m % 12) + 12) % 12, oct = Math.floor(m / 12) - 1;
-  let note = _ABC_LTR[pc];
-  if (oct >= 5) { note = note.toLowerCase(); for (let o = 6; o <= oct; o++) note += "'"; }
-  else { for (let o = oct; o < 4; o++) note += ","; }
-  return _ABC_ACC[pc] + note;
-}
 const _gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) { const t = b; b = a % b; a = t; } return a || 1; };
 function abcDur(durBeats, beatType) {
   // ABC length multiplier (relative to L:1/4) = durBeats·4/beatType, as a reduced
@@ -6766,6 +6827,21 @@ function _besselI0(x) {
   for (let k = 1; k < 40; k++) { t *= (x / (2 * k)) * (x / (2 * k)); s += t; if (t < 1e-14 * s) break; }
   return s;
 }
+/* Three or more channels → [left, right], the usual fold-down: a centre goes to both sides at −3 dB, surrounds to their
+ * own side at −3 dB, the LFE is left out. Orders are the WAV / browser ones: L R C · L R Ls Rs · L R C Ls Rs ·
+ * L R C LFE Ls Rs · L R C LFE Cs Ls Rs · L R C LFE Lb Rb Ls Rs. One or two channels come back as they are. */
+function foldToStereo(channels) {
+  const n = channels ? channels.length : 0; if (n < 3) return channels || [];
+  const h = Math.SQRT1_2, C = [h, h], Ls = [h, 0], Rs = [0, h], none = [0, 0];
+  const mid = n === 4 ? [] : n >= 6 ? [C, none] : [C], sides = n - 2 - mid.length;
+  const gains = [[1, 0], [0, 1], ...mid, ...(sides % 2 ? [C] : [])];
+  while (gains.length < n) gains.push(Ls, Rs);
+  return [0, 1].map((side) => {
+    const y = new Float32Array(channels[0].length);
+    channels.forEach((x, c) => { const g = gains[c][side]; if (g) for (let i = 0; i < y.length; i++) y[i] += g * x[i]; });
+    return y;
+  });
+}
 function resampleTo(samples, srIn, srOut, opts = {}) {
   if (!samples || !samples.length || !(srIn > 0) || !(srOut > 0)) return new Float32Array(0);
   if (Math.abs(srIn - srOut) < 1e-9) return Float32Array.from(samples);
@@ -7034,6 +7110,21 @@ function _trebleWeight(m) { return m <= 40 ? 0 : m >= 52 ? (m > 88 ? Math.max(0.
 /* PCM → NNLS chroma frames { t, chroma (treble), bass, level (dB) } + { tuning }.
  * The frame shape is the one `beatSegments` already consumes (plus `level`), so the
  * downstream segmentation is shared. */
+/* FULL RECORDS decode differently from isolated instruments. Tuned on the dev half of real recordings scored against the band's
+ * own charts (tests/bench/realpairs.mjs, realsweep.mjs): a record's chart moves at ~21 chords a minute where the decoder changed
+ * 38 times, and a whole song says each progression several times. So a full record gets a higher change price and Stage D
+ * (repetitionSmooth) — +5…7 points on the dev songs, and −3…−6 on rendered isolated stems, which is why it is gated — plus a
+ * temperature that keeps the shown percentages honest under it (0.05 said 94 % where the root was right 69 %) and a
+ * last pass that leans toward the chords the song already used (songPrior: a record uses few; +1…2 points).
+ * The gate = the share of the log-frequency spectrogram's energy below B2 (~120 Hz): bass guitar + kick. Dev records 0.40–0.95
+ * (one thin master 0.10), rendered comping parts ≤ 0.24 (an organ), isolated vocals ≤ 0.001. Repetition needs a whole song, so
+ * clips under `minSec` keep the ordinary settings, and so does a decode that already has a score as evidence. */
+const FULL_RECORD = { lowMidi: 47, lowShare: 0.3, minSec: 90, decode: { changePenalty: 0.5, repetition: true, threshold: 0.75, songPrior: 0.1, temperature: 0.1 } ,
+  withModel: { changePenalty: 0.6, temperature: 0.15 } };           // with the trained chord model's evidence added (opts.chordModel)
+function isFullRecord(fr) {
+  const f = fr && fr.frames;
+  return !!(f && f.length && fr.lowShare >= FULL_RECORD.lowShare && f[f.length - 1].t - f[0].t >= FULL_RECORD.minSec);
+}
 function nnlsChromagram(samples, sampleRate, opts = {}) {
   const lf = logFreqSpectrogram(samples, sampleRate, opts);
   const { spec, times, J, minMidi } = lf;
@@ -7042,6 +7133,10 @@ function nnlsChromagram(samples, sampleRate, opts = {}) {
   // raw level per frame (dB), BEFORE any masking — the gate's evidence
   const level = new Float64Array(T);
   for (let t = 0; t < T; t++) { let e = 0; const r = spec[t]; for (let j = 0; j < J; j++) e += r[j] * r[j]; level[t] = 10 * Math.log10(e + 1e-20); }
+  // the share of the recording's energy below ~120 Hz (bass guitar + kick), BEFORE any masking: see FULL_RECORD
+  let eLow = 0, eAll = 0;
+  const jLow = Math.max(0, Math.round((FULL_RECORD.lowMidi - minMidi) * _LF_BPS));
+  for (let t = 0; t < T; t++) { const row = spec[t]; for (let j = 0; j < J; j++) { const e = row[j] * row[j]; eAll += e; if (j < jLow) eLow += e; } }
   if (opts.hpss !== false) {
     const hopS = lf.hop / sampleRate;
     _hpssLogFreq(spec, { hpssTimeFrames: Math.round((opts.hpssTimeSec != null ? opts.hpssTimeSec : 0.6) / hopS), hpssFreqBins: opts.hpssFreqBins });
@@ -7121,7 +7216,7 @@ function nnlsChromagram(samples, sampleRate, opts = {}) {
     }
     frames[t] = { t: times[t], chroma: tr, bass: bs, level: level[t], energy: lf.energy[t] };
   }
-  return { frames, tuning, tuningMeasured: lf.tuning, tuningReliability: +lf.tuningR.toFixed(3) };
+  return { frames, tuning, tuningMeasured: lf.tuning, tuningReliability: +lf.tuningR.toFixed(3), lowShare: eAll > 0 ? +(eLow / eAll).toFixed(4) : 0 };
 }
 
 /* ---- Stage C: chord states with inversions -------------------------------
@@ -7181,6 +7276,143 @@ function chordStatesV2(opts = {}) {
     }
   }
   return states;
+}
+
+/* A TRAINED CHORD MODEL as evidence (opts.chordModel; without it nothing here runs). The model is a small network
+ * trained on annotated records (models/chord-net) that says, per ~23 ms frame, how likely every triad, bass note and
+ * extension is. `chordModel` = { dt, dim, logp } — log-probabilities per head, frame k centred at k·dt (chordModelLogp).
+ * Heads (chord-structure decomposition, Jiang et al. 2019): triad 73 = none, then maj min sus4 sus2 dim aug × 12 roots ·
+ * bass 13 = none, C…B · 7th 4 = none 7 ♭7 𝄫7 · 9th 4 = none 9 ♯9 ♭9 · 11th 3 = none 11 ♯11 · 13th 3 = none 13 ♭13. */
+const CHORD_MODEL = { heads: [73, 13, 4, 4, 3, 3], floor: -9, weight: 0.03, chroma: 1, bass: 1, seventh: 1, ext: 0.5,
+  /* a chord quality → [triad, 7th, 9th, 11th, 13th] class; a power chord has no triad class (−1: the mean of maj and min, so it wins only where the 3rd is undecided) */
+  suffix: { "": [0, 0, 0, 0, 0], m: [1, 0, 0, 0, 0], 7: [0, 2, 0, 0, 0], maj7: [0, 1, 0, 0, 0], m7: [1, 2, 0, 0, 0], "m7♭5": [4, 2, 0, 0, 0], dim: [4, 0, 0, 0, 0], dim7: [4, 3, 0, 0, 0],
+    sus4: [2, 0, 0, 0, 0], "7sus4": [2, 2, 0, 0, 0], sus2: [3, 0, 0, 0, 0], aug: [5, 0, 0, 0, 0], 6: [0, 0, 0, 0, 1], m6: [1, 0, 0, 0, 1], add9: [0, 0, 1, 0, 0], "m(maj7)": [1, 1, 0, 0, 0],
+    "6/9": [0, 0, 1, 0, 1], 9: [0, 2, 1, 0, 0], m9: [1, 2, 1, 0, 0], maj9: [0, 1, 1, 0, 0], "7♭9": [0, 2, 3, 0, 0], "7♯9": [0, 2, 2, 0, 0], m11: [1, 2, 0, 1, 0], 5: [-1, 0, 0, 0, 0] } };
+/* The network's raw outputs [frames × 100] → log-probabilities per head, floored (one sure-but-wrong frame must not veto a chord). */
+function chordModelLogp(logits, dt, opts = {}) {
+  const dim = CHORD_MODEL.heads.reduce((a, b) => a + b, 0), n = Math.floor(logits.length / dim), out = new Float32Array(n * dim), floor = opts.floor != null ? opts.floor : CHORD_MODEL.floor;
+  for (let i = 0; i < n; i++) {
+    let o = i * dim;
+    for (const h of CHORD_MODEL.heads) {
+      let mx = -Infinity; for (let k = 0; k < h; k++) if (logits[o + k] > mx) mx = logits[o + k];
+      let z = 0; for (let k = 0; k < h; k++) z += Math.exp(logits[o + k] - mx);
+      const lz = mx + Math.log(z);
+      for (let k = 0; k < h; k++) out[o + k] = Math.max(floor, logits[o + k] - lz);
+      o += h;
+    }
+  }
+  return { dt, dim, logp: out };
+}
+/* The model's score for every decoder state (+ no chord, last) over one segment: the mean log-probability of its parts. */
+function _chordModelScore(model, t0, t1, states, opts) {
+  const { dt, dim, logp } = model, n = logp.length / dim, S = states.length, out = new Float64Array(S + 1);
+  let a = Math.max(0, Math.ceil(t0 / dt)), b = Math.min(n, Math.ceil(t1 / dt));
+  if (b <= a) { a = Math.max(0, Math.min(n - 1, Math.round((t0 + t1) / 2 / dt))); b = a + 1; }
+  if (b > n || !(n > 0)) return null;
+  const m = new Float64Array(dim);
+  for (let i = a; i < b; i++) for (let k = 0, o = i * dim; k < dim; k++) m[k] += logp[o + k];
+  for (let k = 0; k < dim; k++) m[k] /= b - a;
+  const W = (k) => (opts["model" + k[0].toUpperCase() + k.slice(1)] != null ? opts["model" + k[0].toUpperCase() + k.slice(1)] : CHORD_MODEL[k]), wB = W("bass"), w7 = W("seventh"), wE = W("ext");
+  for (let s = 0; s < S; s++) {
+    const st = states[s], c = CHORD_MODEL.suffix[st.quality.suffix] || CHORD_MODEL.suffix[""], tri = (q) => m[1 + q * 12 + st.root];
+    out[s] = (c[0] < 0 ? (tri(0) + tri(1)) / 2 : tri(c[0])) + wB * m[74 + st.bassPc] + w7 * m[86 + c[1]] + wE * (m[90 + c[2]] + m[94 + c[3]] + m[97 + c[4]]);
+  }
+  out[S] = m[0] + wB * m[73] + w7 * m[86] + wE * (m[90] + m[94] + m[97]);
+  return out;
+}
+
+/* ---- the chord network's front end and runner (models/chord-net, scripts/chord_net_export.py) ----
+ * Input: constant-Q magnitudes, 36 bins an octave, one frame per 512 samples at 22.05 kHz — librosa's `hybrid_cqt`, which the
+ * network was trained on (checked against it: tests/fixtures/chord-net-cqt.json). Two parts, as there:
+ *  - bins whose filter is longer than 512 samples: |Σ y·conj(w)|·√L with an L1-normalised Hann wavelet w of length L = Q·sr/f,
+ *    computed octave by octave on a signal halved each time, so every octave needs only a 512-point FFT;
+ *  - the top bins: magnitude filters over a 1024-point Hann spectrogram ("pseudo" constant-Q).
+ * The grid is moved by the recording's own tuning (opts.tuningCents, nnlsChromagram's estimate). */
+const CHORD_NET = { sr: 22050, hop: 512, bins: 252, dim: 100, first: 18, total: 288, bpo: 36, fmin: 23.124651419477154, window: 1000, context: 100 };
+const _halfBand = (() => { let h = null; return () => {        // 47-tap Kaiser half-band: flat to 0.11 of the input rate, −90 dB from 0.39
+  if (h) return h;
+  const M = 23, b = 9, i0 = _besselI0(b); h = new Float64Array(2 * M + 1);
+  let sum = 0; for (let i = -M; i <= M; i++) { const x = i / 2, v = (i ? Math.sin(Math.PI * x) / (Math.PI * x) : 1) * 0.5 * _besselI0(b * Math.sqrt(1 - (i / (M + 1)) ** 2)) / i0; h[i + M] = v; sum += v; }
+  for (let i = 0; i < h.length; i++) h[i] /= sum;
+  return h;
+}; })();
+function _halve(x) {
+  const h = _halfBand(), M = (h.length - 1) / 2, n = Math.ceil(x.length / 2), y = new Float32Array(n), N = x.length;
+  for (let i = 0; i < n; i++) {
+    const c = 2 * i; let a = h[M] * x[c];
+    if (c >= M && c + M < N) for (let j = 1; j <= M; j += 2) a += h[M + j] * (x[c - j] + x[c + j]);   // the even taps of a half-band are 0
+    else for (let j = 1; j <= M; j += 2) a += h[M + j] * ((c >= j ? x[c - j] : 0) + (c + j < N ? x[c + j] : 0));
+    y[i] = a;
+  }
+  return y;
+}
+/* librosa's wavelet for one frequency, centred in n points → its spectrum over bins 0…n/2 (the smallest 1 % of it dropped, as there). */
+function _cqWavelet(f, sr, L, n) {
+  const re = new Float64Array(n), im = new Float64Array(n), a = Math.floor(-L / 2), len = Math.ceil(Math.floor(L / 2) - a), at = (n - len) >> 1;
+  let l1 = 0; for (let i = 0; i < len; i++) l1 += 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / len);
+  for (let i = 0; i < len; i++) { const w = (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / len)) / l1, ph = (2 * Math.PI * f * (a + i)) / sr; re[at + i] = w * Math.cos(ph); im[at + i] = w * Math.sin(ph); }
+  _fft(re, im);
+  const half = n / 2 + 1, mag = Array.from({ length: half }, (_, k) => Math.hypot(re[k], im[k])), sorted = mag.slice().sort((x, y) => x - y), tot = mag.reduce((x, y) => x + y, 0);
+  let acc = 0, thr = 0; for (const v of sorted) { acc += v; if (acc / tot >= 0.01) { thr = v; break; } }
+  let k0 = 0, k1 = half - 1; while (k0 < half && mag[k0] < thr) k0++; while (k1 > k0 && mag[k1] < thr) k1--;
+  const on = mag.map((v) => v >= thr);
+  return { k0, re: Float64Array.from({ length: k1 - k0 + 1 }, (_, i) => (on[k0 + i] ? re[k0 + i] : 0)), im: Float64Array.from({ length: k1 - k0 + 1 }, (_, i) => (on[k0 + i] ? im[k0 + i] : 0)), mag: Float64Array.from({ length: k1 - k0 + 1 }, (_, i) => (on[k0 + i] ? mag[k0 + i] : 0)) };
+}
+/* The spectra of frames k·hop (centred, zeros outside), two real frames per complex FFT: visit(frame, re, im, sign) sees frame's bin b as
+ * (re[b] ± …) — unpacked into the scratch arrays given to it. */
+function _eachSpectrum(x, n, hop, T, win, visit) {
+  const re = new Float64Array(n), im = new Float64Array(n), half = n / 2 + 1, ar = new Float64Array(half), ai = new Float64Array(half), br = new Float64Array(half), bi = new Float64Array(half), N = x.length;
+  for (let t = 0; t < T; t += 2) {
+    const s0 = t * hop - n / 2, s1 = s0 + hop, two = t + 1 < T;
+    for (let i = 0; i < n; i++) { const w = win ? win[i] : 1, p = s0 + i, q = s1 + i; re[i] = p >= 0 && p < N ? x[p] * w : 0; im[i] = two && q >= 0 && q < N ? x[q] * w : 0; }
+    _fft(re, im);
+    for (let k = 0; k < half; k++) { const j = (n - k) & (n - 1); ar[k] = (re[k] + re[j]) / 2; ai[k] = (im[k] - im[j]) / 2; br[k] = (im[k] + im[j]) / 2; bi[k] = (re[j] - re[k]) / 2; }
+    visit(t, ar, ai); if (two) visit(t + 1, br, bi);
+  }
+}
+/* PCM → { cqt: Float32Array [T × 252], frames }. */
+function chordNetCqt(samples, sampleRate, opts = {}) {
+  const C = CHORD_NET, y0 = sampleRate === C.sr ? samples : resampleTo(samples, sampleRate, C.sr), T = Math.floor(y0.length / C.hop) + 1, out = new Float32Array(T * C.bins);
+  const f0 = C.fmin * Math.pow(2, (opts.tuningCents || 0) / 1200), Q = 1 / Math.tanh(Math.LN2 / C.bpo), freq = (k) => f0 * Math.pow(2, k / C.bpo), last = C.first + C.bins;
+  let split = 0; while (split < C.total && (Q * C.sr) / freq(split) > C.hop) split++;                       // the first bin whose filter fits 512 samples
+  let x = y0;
+  for (let oct = 0, hi = split; hi > C.first; oct++, hi -= C.bpo) {
+    x = _halve(x);
+    const sr = C.sr / Math.pow(2, oct + 1), hop = C.hop / Math.pow(2, oct + 1), n = 512, F = [];
+    for (let k = Math.max(C.first, hi - C.bpo); k < Math.min(hi, last); k++) { const L = (Q * sr) / freq(k), w = _cqWavelet(freq(k), sr, L, n); F.push({ ...w, at: k - C.first, g: Math.sqrt((Q * C.sr) / freq(k)) / n }); }
+    if (F.length) _eachSpectrum(x, n, hop, T, null, (t, re, im) => {
+      for (const f of F) { let a = 0, b = 0; for (let i = 0, k = f.k0; i < f.re.length; i++, k++) { a += f.re[i] * re[k] - f.im[i] * im[k]; b += f.re[i] * im[k] + f.im[i] * re[k]; } out[t * C.bins + f.at] = f.g * Math.hypot(a, b); }
+    });
+  }
+  const n = 1024, win = Float64Array.from({ length: n }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n)), F = [];
+  for (let k = Math.max(split, C.first); k < last; k++) { const L = (Q * C.sr) / freq(k), w = _cqWavelet(freq(k), C.sr, L, n); F.push({ ...w, at: k - C.first, g: L / n / Math.sqrt(n) }); }
+  const mag = new Float64Array(n / 2 + 1);
+  if (F.length) _eachSpectrum(y0, n, C.hop, T, win, (t, re, im) => {
+    for (let k = 0; k < mag.length; k++) mag[k] = Math.sqrt(re[k] * re[k] + im[k] * im[k]);
+    for (const f of F) { let a = 0; for (let i = 0, k = f.k0; i < f.mag.length; i++, k++) a += f.mag[i] * mag[k]; out[t * C.bins + f.at] = f.g * a; }
+  });
+  return { cqt: out, frames: T };
+}
+/* The network reads ~23 s at a time (its training length) with ~2 s of context on each side: → [{ from, to, a, b }], read from…to, keep a…b. */
+function chordNetWindows(T, W = CHORD_NET.window, ctx = CHORD_NET.context) {
+  const out = [];
+  for (let a = 0; a < T;) { const from = Math.max(0, Math.min(a - ctx, T - W)), to = Math.min(T, from + W), b = to === T ? T : to - ctx; out.push({ from, to, a, b }); a = b; }
+  return out;
+}
+/* The recording's tuning in cents from ~40 s of its middle, shrunk by how sure the estimate is (as nnlsChromagram does). */
+function chordNetTuning(samples, sampleRate) {
+  const n = Math.min(samples.length, Math.round(40 * sampleRate)), at = (samples.length - n) >> 1, lf = logFreqSpectrogram(samples.subarray(at, at + n), sampleRate, {});
+  return lf.spec.length && lf.tuning === lf.tuning ? lf.tuning * Math.max(0, Math.min(1, (lf.tuningR - 0.15) / 0.35)) : 0;
+}
+/* PCM + `run(cqt, frames) → Promise<Float32Array [frames × 100]>` → the evidence analyzeAudioChords takes as opts.chordModel. */
+async function chordModelFromAudio(samples, sampleRate, run, opts = {}) {
+  const { cqt, frames } = chordNetCqt(samples, sampleRate, { tuningCents: opts.tuningCents != null ? opts.tuningCents : chordNetTuning(samples, sampleRate) }), B = CHORD_NET.bins, D = CHORD_NET.dim, wins = chordNetWindows(frames), logits = new Float32Array(frames * D);
+  for (let i = 0; i < wins.length; i++) {
+    const w = wins[i], y = await run(cqt.subarray(w.from * B, w.to * B), w.to - w.from);
+    logits.set(y.subarray((w.a - w.from) * D, (w.b - w.from) * D), w.a * D);
+    if (opts.onProgress) { try { opts.onProgress(i + 1, wins.length); } catch (_) { /* a listener can't stop the job */ } }
+  }
+  return chordModelLogp(logits, CHORD_NET.hop / CHORD_NET.sr);
 }
 
 /* Emission score per (beat, state). Cosine of the treble chroma to the template, plus
@@ -7274,19 +7506,36 @@ function _scorePriorBonus(p, states, opts) {
   return { bonus, best };
 }
 
+/* A linked score says WHERE chords change, even where it names them wrong. So a dear chord change (the full-record settings) stays
+ * dear only inside what the score holds; where the score itself goes to another chord the change costs `changePrice`. Without this a
+ * dense score lost its quick changes (Peg against its own Guitar Pro file: majmin 92 → 87). */
+function _scoreChangePrices(priors, states, opts) {
+  const at = opts.scoreChangePrice != null ? opts.scoreChangePrice : SCORE_LINK.changePrice, near = opts.scoreChangeNear || 0, out = new Float64Array(priors.length).fill(opts.changePenalty);
+  let last = null;
+  priors.forEach((p, t) => {
+    if (!p) return;
+    const st = states[p.best], name = st.root + "|" + (st.writeQ || st.quality).suffix;
+    if (last !== null && name !== last) for (let u = Math.max(0, t - near); u <= Math.min(out.length - 1, t + near); u++) out[u] = Math.min(out[u], at);
+    last = name;
+  });
+  return out;
+}
+
 /* Forward–backward + Viterbi on the "stay, or jump anywhere" chord HMM. Emissions
  * are exp(score/τ); a jump costs exp(−changePenalty/τ). The Viterbi path is the MAP
  * chord SEQUENCE (consistent labels); the posteriors γ_t are the bidirectional,
  * per-beat belief (v2 Stage C/D) that confidence + alternatives are read from.
  * O(T·S) both ways — the uniform jump lets each step use one running sum. `gated[t]`
- * forces the no-chord state (silence is not a chord). */
+ * forces the no-chord state (silence is not a chord). `opts.changePrices[t]` = the price of a
+ * change INTO unit t, where it isn't the same everywhere (a linked score: see transcribeChordsV2). */
 function hmmChordDecode(E, gated, opts = {}) {
   const T = E.length;
   if (!T) return { path: [], post: [] };
   const K = E[0].length;                                          // S chord states + no-chord
   const tau = opts.temperature != null ? opts.temperature : 0.05;
   const cp = opts.changePenalty != null ? opts.changePenalty : 0.14;
-  const m = Math.exp(-cp / tau);
+  const cps = opts.changePrices || null, cpAt = (t) => (cps ? cps[t] : cp);
+  const m0 = Math.exp(-cp / tau), mAt = (t) => (cps ? Math.exp(-cps[t] / tau) : m0);
   const em = new Array(T);
   for (let t = 0; t < T; t++) {
     const e = new Float64Array(K);
@@ -7302,7 +7551,7 @@ function hmmChordDecode(E, gated, opts = {}) {
   for (let t = 0; t < T; t++) {
     const a = new Float64Array(K);
     let tot = 0; for (let k = 0; k < K; k++) tot += prev[k];
-    let z = 0;
+    let z = 0; const m = mAt(t);
     for (let k = 0; k < K; k++) { a[k] = em[t][k] * (t ? prev[k] + m * (tot - prev[k]) : prev[k]); z += a[k]; }
     z = z || 1; for (let k = 0; k < K; k++) a[k] /= z;
     alpha[t] = a; prev = a;
@@ -7316,7 +7565,7 @@ function hmmChordDecode(E, gated, opts = {}) {
     z = z || 1; for (let k = 0; k < K; k++) g[k] /= z;
     post[t] = g;
     if (t > 0) {
-      const nb = new Float64Array(K);
+      const nb = new Float64Array(K), m = mAt(t);
       let s = 0; for (let k = 0; k < K; k++) s += em[t][k] * beta[k];
       let zz = 0;
       for (let k = 0; k < K; k++) { nb[k] = em[t][k] * beta[k] + m * (s - em[t][k] * beta[k]); zz += nb[k]; }
@@ -7332,9 +7581,9 @@ function hmmChordDecode(E, gated, opts = {}) {
   for (let k = 0; k < K; k++) pv[k] = emitAt(0, k);
   for (let t = 1; t < T; t++) {
     let bi = 0; for (let k = 1; k < K; k++) if (pv[k] > pv[bi]) bi = k;
-    const cur = new Float64Array(K), bp = new Int32Array(K);
+    const cur = new Float64Array(K), bp = new Int32Array(K), move = pv[bi] - cpAt(t);
     for (let k = 0; k < K; k++) {
-      const stay = pv[k], move = pv[bi] - cp;
+      const stay = pv[k];
       const base = stay >= move ? stay : move;
       bp[k] = stay >= move ? k : bi;
       cur[k] = base + emitAt(t, k);
@@ -7362,7 +7611,7 @@ function minDurationChordPath(E, gated, minUnits, opts = {}) {
   const T = E.length;
   if (!T) return [];
   const K = E[0].length, NC = K - 1;
-  const cp = opts.changePenalty != null ? opts.changePenalty : 0.14;
+  const cp = opts.changePenalty != null ? opts.changePenalty : 0.14, cps = opts.changePrices || null;
   const D = Math.max(1, Math.round(minUnits));
   if (D <= 1) return null;                                        // caller keeps the HMM's Viterbi
   const Lmax = 2 * D - 1;
@@ -7386,7 +7635,8 @@ function minDurationChordPath(E, gated, minUnits, opts = {}) {
           const a = top1[u], same = V[u * K + k];
           const other = a === k ? (top2[u] >= 0 ? V[u * K + top2[u]] : -Infinity) : (a >= 0 ? V[u * K + a] : -Infinity);
           const oK = a === k ? top2[u] : a;
-          if (same >= other - cp) { base = same; from = k; } else { base = other - cp; from = oK; }
+          const price = cps ? cps[u] : cp;
+          if (same >= other - price) { base = same; from = k; } else { base = other - price; from = oK; }
           if (!(base > -Infinity)) continue;
         }
         const sc = base + P[t * K + k] - P[u * K + k];
@@ -7615,7 +7865,12 @@ function transcribeChordsV2(samples, sampleRate, opts = {}) {
    * split (−6 on a 12-bar blues, where bars sharing a groove but not a chord borrow each
    * other's evidence); a longer 4-bar context erased the dev gain. It did not
    * generalise, so it is not a default. */
-  if (opts.repetition === true) segs = repetitionSmooth(segs, opts);
+  if (opts.repetition === true) {
+    // the passes of one analysis share their frames and grid, so the smoothing (O(beats²)) is done once
+    const memo = opts._repMemo;
+    if (memo && memo.segs && memo.n === segs.length) segs = memo.segs;
+    else { const n = segs.length; segs = repetitionSmooth(segs, opts); if (memo) { memo.segs = segs; memo.n = n; } }
+  }
   const states = chordStatesV2(opts);
   let keyFit = null;
   if (opts.keyScale && opts.keyScale.length === 12) {
@@ -7623,9 +7878,16 @@ function transcribeChordsV2(samples, sampleRate, opts = {}) {
   }
   // the user's key (opts.key, "G" / { tonic, mode }) — see keyLockPenalties
   const keyPen = opts.key && opts.keyLock !== "off" ? keyLockPenalties(states, opts.key, opts) : null;
+  // the song's own chords (opts.songPrior with opts._songChords = name → share of the time, slash left off)
+  const songPen = opts.songPrior && opts._songChords ? states.map((st, k) => (keyPen ? keyPen[k] : 0) - (opts.songPrior / 6) * Math.log((opts._songChords.get(NOTE_SHARP[st.root] + (st.writeQ || st.quality).suffix) || 0) + 0.003)) : null;
   const priors = typeof opts.scorePrior === "function" ? segs.map((s) => _scorePriorBonus(opts.scorePrior(s.t0, s.t1), states, opts)) : null;
-  let E = segs.map((s, i) => _emitV2(s, states, opts, keyFit, keyPen, priors && priors[i]));
+  let E = segs.map((s, i) => _emitV2(s, states, opts, keyFit, songPen || keyPen, priors && priors[i]));
+  if (opts.chordModel) {                                         // the trained model's evidence, added to our own (chordModel… above)
+    const wm = opts.modelWeight != null ? opts.modelWeight : CHORD_MODEL.weight, wc = opts.modelChroma != null ? opts.modelChroma : CHORD_MODEL.chroma;
+    E = E.map((e, i) => { const v = _chordModelScore(opts.chordModel, segs[i].t0, segs[i].t1, states, opts); return v ? e.map((x, k) => wc * x + wm * v[k]) : e; });
+  }
   if (typeof opts.tieKeyAt === "function") E = tieChordEvidence(E, segs, gated, opts.tieKeyAt, opts.tieWeight);
+  if (priors && opts.changePenalty > SCORE_LINK.changePrice) opts = { ...opts, changePrices: _scoreChangePrices(priors, states, opts) };
   const hm = hmmChordDecode(E, gated, opts);
   const post = hm.post;
   /* Minimum chord length in BEATS (opts.minChordBeats; 0/absent = as decoded, one grid unit).
@@ -7785,6 +8047,20 @@ function sectionTieKeyAt(sections, beats) {
   };
 }
 
+/* One more decode that leans toward the chords the song already used (FULL_RECORD.decode.songPrior). */
+function _songChordPass(r, base, samples, sampleRate) {
+  if (!(base.songPrior > 0) || !r.events.length) return r;
+  const names = base.useSharp !== false ? NOTE_SHARP : NOTE_FLAT, share = new Map();
+  let T = 0; for (const e of r.events) T += e.durSec;
+  for (const e of r.events) {
+    const m = /^([A-G][#b]?)(.*)$/.exec(e.symbol.replace(/\/[A-G][#b]?$/, "")); if (!m) continue;
+    const n = NOTE_SHARP[names.indexOf(m[1])] + m[2]; share.set(n, (share.get(n) || 0) + e.durSec / T);
+  }
+  base._songChords = share;                                    // on base, so a later pass (_consistentPass) keeps it
+  const q = transcribeChordsV2(samples, sampleRate, base);
+  return q.events.length ? { ...q, evidence: r.evidence, adapted: r.adapted } : r;
+}
+
 /* The v2 panel entry point (same contract as analyzeAudioChords, plus `tuning`).
  * Two passes like v1: decode, read the key off the decode, re-decode with the
  * diatonic prior when the key reading is confident. The NNLS front-end is computed
@@ -7794,6 +8070,8 @@ function analyzeAudioChordsV2(samples, sampleRate, opts = {}) {
   // frames passes them in, so every chart of a song shares ONE grid (see chartsFromStems)
   const bt = opts.beats && opts.beats.length >= 3 ? { beats: opts.beats, bpm: opts.bpm || 0 } : detectBeats(samples, sampleRate, opts);
   const fr = opts._frames || nnlsChromagram(samples, sampleRate, opts);
+  const fullRecord = opts.fullRecord != null ? !!opts.fullRecord : opts.changePenalty == null && opts.adaptive !== false && typeof opts.scorePrior !== "function" && isFullRecord(fr);
+  if (fullRecord) opts = { ...FULL_RECORD.decode, ...(opts.chordModel ? FULL_RECORD.withModel : {}), _repMemo: {}, ...opts };
   const base = { ...opts, beats: bt.beats && bt.beats.length >= 3 ? bt.beats : null, bpm: bt.bpm, _frames: fr };
   /* The user's key: decode ONCE with it (the diatonic prior + the key lock); no guessing. */
   const userKey = _keyOf(opts.key);
@@ -7801,8 +8079,8 @@ function analyzeAudioChordsV2(samples, sampleRate, opts = {}) {
     const scale = new Array(12).fill(false);
     for (const rel of _KEY_SCALE[userKey.mode]) scale[(userKey.tonic + rel) % 12] = true;
     const kb = { ...base, key: userKey, keyScale: scale };
-    const r1 = _consistentPass(_adaptToEvidence(transcribeChordsV2(samples, sampleRate, kb), kb, samples, sampleRate, opts), kb, samples, sampleRate, opts);
-    return { events: r1.events, sections: r1.sections || null, bpm: base.beats ? bt.bpm : 0, beats: bt.beats || [], key: { ...userKey, confidence: 1, set: true }, evidence: r1.evidence, adapted: !!r1.adapted, tuning: +fr.tuning.toFixed(1), tuningMeasured: fr.tuningMeasured != null ? +fr.tuningMeasured.toFixed(1) : null, tuningReliability: fr.tuningReliability, method: base.beats ? "synharmonics-v2" : "synharmonics-v2-grid" };
+    const r1 = _consistentPass(_songChordPass(_adaptToEvidence(transcribeChordsV2(samples, sampleRate, kb), kb, samples, sampleRate, opts), kb, samples, sampleRate), kb, samples, sampleRate, opts);
+    return { events: r1.events, sections: r1.sections || null, bpm: base.beats ? bt.bpm : 0, beats: bt.beats || [], key: { ...userKey, confidence: 1, set: true }, evidence: r1.evidence, adapted: !!r1.adapted, fullRecord, tuning: +fr.tuning.toFixed(1), tuningMeasured: fr.tuningMeasured != null ? +fr.tuningMeasured.toFixed(1) : null, tuningReliability: fr.tuningReliability, method: base.beats ? "synharmonics-v2" : "synharmonics-v2-grid" };
   }
   let r = transcribeChordsV2(samples, sampleRate, base);
   r = _adaptToEvidence(r, base, samples, sampleRate, opts);
@@ -7820,8 +8098,8 @@ function analyzeAudioChordsV2(samples, sampleRate, opts = {}) {
       if (second.events.length) { second.evidence = r.evidence; second.adapted = r.adapted; r = second; }
     } else key = null;
   }
-  r = _consistentPass(r, base, samples, sampleRate, opts);
-  return { events: r.events, sections: r.sections || null, bpm: base.beats ? bt.bpm : 0, beats: bt.beats || [], key, evidence: r.evidence, adapted: !!r.adapted, tuning: +fr.tuning.toFixed(1), tuningMeasured: fr.tuningMeasured != null ? +fr.tuningMeasured.toFixed(1) : null, tuningReliability: fr.tuningReliability, method: base.beats ? "synharmonics-v2" : "synharmonics-v2-grid" };
+  r = _consistentPass(_songChordPass(r, base, samples, sampleRate), base, samples, sampleRate, opts);
+  return { events: r.events, sections: r.sections || null, bpm: base.beats ? bt.bpm : 0, beats: bt.beats || [], key, evidence: r.evidence, adapted: !!r.adapted, fullRecord, tuning: +fr.tuning.toFixed(1), tuningMeasured: fr.tuningMeasured != null ? +fr.tuningMeasured.toFixed(1) : null, tuningReliability: fr.tuningReliability, method: base.beats ? "synharmonics-v2" : "synharmonics-v2-grid" };
 }
 
 /* ============================================================================
@@ -7858,6 +8136,39 @@ function stemRoleFromName(name) {
   return null;
 }
 const STEM_ROLE_NAMES = { band: "Full band", guitar: "Guitar", piano: "Keys", other: "Guitar / keys (other)", bass: "Bass", vocals: "Vocals", drums: "Drums" };
+
+/* Guitar → Tab from separated tracks — WHICH track(s) the tab should be read from.
+ * A six-stem split (Moises, the Guitar-Piano app) gives the guitar its own track, and a tab read from it is far
+ * better … when the separator recognised the guitar. When it didn't (clean / jazz electric guitars get filed under
+ * keys or "other") that track is nearly empty and the tab collapses. So: the guitar track alone when it holds at
+ * least `minShare` of the guitar + keys + other energy, else the whole group; a split with no guitar track reads
+ * "other" (where a four-stem separator puts guitars). Measured by tests/bench/stemcompare/source.mjs.
+ * stems = [{ role, L, R? }] (Float32 or Int16). → { roles, share, reason } or null when no track can hold a guitar.
+ *   reason: "guitar" · "thin-guitar" (fell back to the group) · "group" (no guitar track). share is null for "group". */
+const GUITAR_TAB_SOURCE = { minShare: 0.55, group: ["guitar", "piano", "other"] };
+function stemEnergy(tr) {
+  const one = (ch) => {
+    if (!ch) return 0;
+    const g = ch instanceof Int16Array ? 1 / 32768 : 1, step = Math.max(1, Math.floor(ch.length / 500000)); // a whole song: every ~20th sample is plenty
+    let e = 0;
+    for (let i = 0; i < ch.length; i += step) { const v = ch[i] * g; if (v === v) e += v * v; }
+    return e * step;
+  };
+  if (!tr) return 0;
+  const l = one(tr.L);
+  return tr.R && tr.R !== tr.L ? (l + one(tr.R)) / 2 : l;
+}
+function guitarTabSource(stems, opts = {}) {
+  const minShare = opts.minShare != null ? opts.minShare : GUITAR_TAB_SOURCE.minShare;
+  const energy = {};
+  for (const tr of stems || []) if (tr && GUITAR_TAB_SOURCE.group.includes(tr.role)) energy[tr.role] = (energy[tr.role] || 0) + stemEnergy(tr);
+  const roles = GUITAR_TAB_SOURCE.group.filter((r) => r in energy);
+  const total = roles.reduce((sum, r) => sum + energy[r], 0);
+  if (!(total > 0)) return null;
+  if (!("guitar" in energy)) return energy.other > 0 ? { roles: ["other"], share: null, reason: "group" } : null;
+  const share = energy.guitar / total;
+  return share >= minShare ? { roles: ["guitar"], share, reason: "guitar" } : { roles, share, reason: "thin-guitar" };
+}
 
 /* Drum hits — semi-adaptive NMF drum transcription (after Dittmar & Gärtner 2014;
  * Wu et al. 2018's ADT review). A band-energy detector fails on real kits for a physical
@@ -8297,11 +8608,12 @@ function drumLikeness(samples, sampleRate, opts = {}) {
  * of freezing until the next event (a single SCNet chunk is over a minute on WASM).
  * Returns seconds ≥ 0, or null until a unit has finished (no rate to extrapolate). Pure. */
 function progressEta(prog, now) {
-  if (!prog || !(prog.total > 0) || !(prog.done > 0) || prog.t0 == null) return null;
+  const from = (prog && prog.from) || 0;                  // a resumed job starts here: that part took no time in this run
+  if (!prog || !(prog.total > 0) || !(prog.done > from) || prog.t0 == null) return null;
   const tAt = prog.tAt != null ? prog.tAt : now;
   if (!(tAt > prog.t0)) return null;
   const done = Math.min(prog.done, prog.total);
-  const remaining = ((tAt - prog.t0) / done) * (prog.total - done) - (now - tAt);
+  const remaining = ((tAt - prog.t0) / (done - from)) * (prog.total - done) - (now - tAt);
   return Math.max(0, remaining / 1000);
 }
 
@@ -8336,9 +8648,25 @@ function _sumStems(list) {
 }
 const _HARMONIC_ROLES = ["guitar", "piano", "other"];
 
+/* Two or more NNLS readings of the same moment as one: each frame's chroma (and bass) scaled to its own peak and added, so
+ * no reading outweighs another by loudness. `basses` may come from other readings than the chroma. */
+function _blendFrames(base, chromas, basses) {
+  const peak = (v) => { let m = 1e-9; for (let p = 0; p < 12; p++) if (v[p] > m) m = v[p]; return m; };
+  const sum = (list, j, key) => {
+    const out = new Float64Array(12);
+    for (const f of list) { const v = f.frames[j] && f.frames[j][key]; if (!v) continue; const m = peak(v); for (let p = 0; p < 12; p++) out[p] += v[p] / m; }
+    return out;
+  };
+  return { ...base, frames: base.frames.map((f, j) => ({ ...f, chroma: sum(chromas, j, "chroma"), bass: sum(basses, j, "bass") })) };
+}
+
 /* stems: { vocals?, drums?, bass?, guitar?, piano?, other?, mix? } — mono Float32Arrays at
  * `sampleRate`, sample-aligned (as a separator or a stem export delivers them). Returns
- * { bpm, beats, key, tuning, charts:[{ role, name, kind:"chords"|"notes"|"drums", … }] }. */
+ * { bpm, beats, key, tuning, charts:[{ role, name, kind:"chords"|"notes"|"drums", … }] }.
+ *
+ * A SPLIT RECORD (harmonic + bass + vocals or drums, ≥ 90 s) is read with the full-record settings (FULL_RECORD), and its band
+ * chart from the record AND its stems together: on real records the stems alone were no better than the mix (docs
+ * SYNHARMONICS-V2 §12), the two together were. */
 function chartsFromStems(stems, sampleRate, opts = {}) {
   const S = stems || {};
   const has = (r) => S[r] && S[r].length > 0;
@@ -8353,10 +8681,17 @@ function chartsFromStems(stems, sampleRate, opts = {}) {
   const charts = [];
   let key = null, tuning = 0;
   const harmonic = _HARMONIC_ROLES.filter(has);
+  const splitRecord = opts.fullRecord !== false && harmonic.length > 0 && has("bass") && (has("vocals") || has("drums")) &&
+    Math.max(...harmonic.map((r) => S[r].length)) >= FULL_RECORD.minSec * sampleRate;
+  if (splitRecord) shared.fullRecord = true;
   // the full band: harmonic stems for the chord, the bass stem for the bass note
   if (harmonic.length || has("bass")) {
     const treble = harmonic.length ? _sumStems(harmonic.map((r) => S[r])) : S.bass;
-    const fr = nnlsChromagram(treble, sampleRate, opts);
+    let fr = nnlsChromagram(treble, sampleRate, opts);
+    if (splitRecord) {
+      const mix = nnlsChromagram(S.mix || _sumStems(Object.keys(S).map((k) => S[k])), sampleRate, opts), low = nnlsChromagram(S.bass, sampleRate, opts);
+      fr = _blendFrames(mix, [mix, fr], [mix, low]);
+    } else
     /* Bass-stem fusion is OPT-IN: on the stems benchmark it was within ±1 point of no fusion
      * with perfect stems and cost 2–3 points with realistically leaky ones (a walking bass's
      * passing notes pull roots off). The harmonic stems' own lowest notes stay the default. */
@@ -8379,7 +8714,7 @@ function chartsFromStems(stems, sampleRate, opts = {}) {
   }
   if (opts.perStemChords !== false) for (const role of harmonic) {
     if (harmonic.length === 1 && !has("bass")) break;                      // identical to the band chart
-    const r = analyzeAudioChordsV2(S[role], sampleRate, shared);
+    const r = analyzeAudioChordsV2(S[role], sampleRate, { ...shared, chordModel: null });   // the model listened to the whole record, not to this stem
     charts.push({ role, name: STEM_ROLE_NAMES[role], kind: "chords", events: r.events });
   }
   const yinWin = (minF) => { let w = 512; while (w < (2.2 * sampleRate) / minF) w <<= 1; return w; };
@@ -9072,6 +9407,65 @@ function applySectionsToScore(score, sections, opts = {}) {
     }
   }
   return { ...score, bars };
+}
+
+/* ==== SECTIONS ON THE CHORD CHANGES (2026-12-18) =============================================================
+ * The owner: "converted it to Chord Sheet Maker Pro — no consistency with verses and different sections that should be
+ * consistent with the chord changes". Sections found in the AUDIO (timbre, energy, lyrics) land on seconds, and the bar a
+ * second maps to is often one that only HOLDS the chord before it — a Verse began on the last bar of the intro's E♭7.
+ *   _barChordSigs           — each bar's harmony as a comparable key: root (+ m for minor, /bass); a bar with no chord
+ *                             holds the one before.
+ *   snapSectionsToChanges   — each bar.section that sits on a bar holding the previous bar's chord moves to the nearest
+ *                             bar within opts.maxShift (2) where the harmony changes (never onto another label).
+ *   applySectionOverrides   — { "<bar number>": name | "" } → bar.section set / removed (the chart editor's Section field).
+ * Measured and NOT shipped: naming sections from repeated chord progressions (a phrase grid, then a small dynamic program
+ * over 2–8-bar phrases). On a real chart with long held chords (Rockin' Around the Christmas Tree: five bars of E♭7,
+ * three of A♭6) the repeats can be cut at several equally good places, and every scoring tried named "Interlude 1–4".
+ * A wrong suggestion is worse than none; sections stay the user's (or the audio's, snapped here). */
+function _barChordSigs(score) {
+  const key = (sym) => {
+    if (!sym || sym === "—") return "—";
+    const w = chordFromWritten(sym); if (!w || !w.parsed) return sym;
+    const p = w.parsed, tones = (p.formula && p.formula.tones || []).map((t) => ((t.semi % 12) + 12) % 12);
+    const minor = tones.includes(3) && !tones.includes(4);
+    return p.rootPc + (minor ? "m" : "") + (p.bassPc != null && p.bassPc !== p.rootPc ? "/" + p.bassPc : "");
+  };
+  let held = "—";
+  return (score && score.bars || []).map((b) => {
+    const evs = (b.events || []).filter((e) => e.symbol && !e.held);
+    if (!evs.length) return { first: held, last: held, held: true };
+    const ks = []; for (const e of evs) { const k = key(e.symbol); if (ks[ks.length - 1] !== k) ks.push(k); }
+    const out = { first: ks[0], last: ks[ks.length - 1], held: false };
+    held = out.last;
+    return out;
+  });
+}
+function snapSectionsToChanges(score, opts = {}) {
+  if (!score || !score.bars || !score.bars.some((b) => b.section)) return score;
+  const sig = _barChordSigs(score), n = sig.length, maxShift = opts.maxShift != null ? opts.maxShift : 2;
+  const moves = (i) => i === 0 || (!sig[i].held && sig[i].first !== sig[i - 1].last);
+  const labels = []; score.bars.forEach((b, i) => { if (b.section) labels.push({ i, name: b.section }); });
+  const taken = new Set(labels.filter((l) => moves(l.i)).map((l) => l.i)), placed = [];
+  for (const l of labels) {
+    let to = l.i;
+    if (!moves(l.i)) {
+      for (let d = 1; d <= maxShift && to === l.i; d++) for (const j of [l.i + d, l.i - d]) if (j >= 0 && j < n && moves(j) && !taken.has(j)) { to = j; break; }
+    }
+    if (to !== l.i && taken.has(to)) to = l.i;
+    taken.add(to); placed.push({ i: to, name: l.name });
+  }
+  const bars = score.bars.map((b) => { const { section, ...rest } = b; return rest; });
+  for (const pl of placed) if (!bars[pl.i].section) bars[pl.i] = { ...bars[pl.i], section: pl.name };
+  return { ...score, bars };
+}
+function applySectionOverrides(score, ov) {
+  if (!score || !score.bars || !ov || !Object.keys(ov).length) return score;
+  return { ...score, bars: score.bars.map((b) => {
+    if (!(String(b.number) in ov)) return b;
+    const v = String(ov[String(b.number)] || "").trim();
+    if (!v) { const { section, ...rest } = b; return rest; }
+    return { ...b, section: v };
+  }) };
 }
 
 /* One frame of PCM → recognised chord. (Thin wrapper: chroma → chord.) */
@@ -10148,6 +10542,8 @@ const SCORE_LINK = {
   melodicWeight: 0.35,   // a single-line part (melody, solo, bass line) counts this much in the score's chroma
   priorWeight: 0.3,      // score evidence in the chord HMM (≈ the spread between rival chords' audio scores)
   priorBassWeight: 0.1,  // … and for the score's bass note
+  changePrice: 0.05,     // what a chord change costs where the score itself changes chord (elsewhere the decoder's own changePenalty)
+  withModel: 2,          // priorWeight × this when the trained chord model reads along (opts.chordModel): it argues with the score more than our own reading does
   minConfidence: 0.55,   // mean beat similarity below this → the link is reported as weak
   snapSec: 0.12,         // a linked quarter moves onto a tracked beat this close
   refineBandQ: 1,        // the fine pass searches ±this many quarters around the beat-level path
@@ -10157,6 +10553,10 @@ const SCORE_LINK = {
   jumpPenalty: 4,        // form-aware link: one jump (D.S., an extra chorus, a cut verse) costs this many beats of mismatch
   formMinGain: 2,        // … and the jump path must beat the plain path's total cost by at least this much
   phraseBars: 4,         // a chart with no section/repeat marks may jump only at every this-many bars
+  gridOffWeight: 0.3,    // no ♩ marking: a beat grid's path is judged by its match less this × its off-diagonal share
+  paceRange: [60, 200],  // no ♩ marking: the quarter-note pace a written chart plausibly has; a path outside it pays…
+  paceWeight: 0.1,       // …this × the octaves (log2) it lies outside (Rockin', 2026-12-19: ♩≈40 stretched bars 23–43 over the song)
+  holdSim: 0.98,         // score quarters this alike are one held chord: the quarters inside it are spaced evenly
 };
 const _LINK_DRUM_NAME = /\b(drums?|drum\s*kit|percussion|perc|kit)\b/i;
 const _LINK_VOICE_NAME = /\b(voice|vocals?|vox|choir|singers?|soprano|alto|tenor|baritone)\b/i;
@@ -10446,6 +10846,15 @@ function linkScoreToAudio(samples, sampleRate, partScores, opts = {}) {
   let sbpm = opts.tempo > 0 ? opts.tempo : 0;
   if (!sbpm) sbpm = (len / Math.max(1, frames[frames.length - 1].t - frames[0].t)) * 60 || abpm;   // no ♩ marking: the lengths
   const grids = _linkBeatGrids(beats, abpm / sbpm);
+  /* Without a ♩ marking the ratio above comes from the LENGTHS — it assumes the recording plays the
+   * whole page. A scanned chart rarely matches its recording (a take of part of the song, an intro, a
+   * repeat, an extra chorus): a page twice the take's length snapped the grid to ×½, and on that grid the
+   * right path pays a squeeze every beat while a double-speed one pays nothing wherever a chord is held —
+   * measured on the owner's chart, bars 1–12 exact, then 7.5 bars ahead by bar 24 (5 bars of one E♭7).
+   * So every ratio a tracker reads a pulse at (its own beat, ×½, ×2, and the 3:2 / 2:3 of a dotted or
+   * triplet feel) is a candidate too, chosen by the same total cost. */
+  if (!(opts.tempo > 0) && opts.ratioCandidates !== false)
+    for (const r of [1, 0.5, 2, 2 / 3, 1.5]) if (!grids.some((g) => g.r === r)) grids.push(..._linkBeatGrids(beats, r));
   /* …and a plain grid at the score's own ♩ (when it has one). A tracker that reads the pulse a few
    * percent off (130 against a real 124) drifts through every bar, and on a repetitive vamp the
    * beat path then follows that wrong pace for bars on end — measured on the corpus bench: a
@@ -10462,9 +10871,12 @@ function linkScoreToAudio(samples, sampleRate, partScores, opts = {}) {
   const hs = new Float64Array(12);
   for (const c of cols) { let mx = 0; for (let p = 0; p < 12; p++) if (c.chroma[p] > mx) mx = c.chroma[p]; if (mx) for (let p = 0; p < 12; p++) hs[p] += c.chroma[p] / mx; }
   const trials = [];
+  const maxCells = opts.maxCells || SCORE_LINK.maxCells;
   for (const g of grids) {
     const segs = _linkAudioSegs(frames, g.beats, gateDb, bw);
-    if (segs.length * m > (opts.maxCells || SCORE_LINK.maxCells)) return { ok: false, reason: "This recording and score are too long to link in one piece (more than " + Math.round(Math.sqrt(opts.maxCells || SCORE_LINK.maxCells)) + " beats each)." };
+    // a grid too dense for the DTW cap is skipped, not fatal: the ×½ / 2:3 candidates (no ♩) have more segments than
+    // the grid a link used before, and one of them must not refuse a link the others can make (Codex on #207)
+    if (segs.length * m > maxCells) continue;
     const ha = new Float64Array(12);
     for (const s of segs) if (!s.quiet) { let mx = 0; for (let p = 0; p < 12; p++) if (s.chroma[p] > mx) mx = s.chroma[p]; if (mx) for (let p = 0; p < 12; p++) ha[p] += s.chroma[p] / mx; }
     const rank = [];
@@ -10476,14 +10888,37 @@ function linkScoreToAudio(samples, sampleRate, partScores, opts = {}) {
       const r = linkBeatDTW(segs.map((s) => s.v), B, opts);
       let sim = 0, ns = 0;
       for (const [i, j] of r.path) { const s = _linkSim(segs[i].v, B[j]); if (s != null) { sim += s; ns++; } }
-      trials.push({ k, grid: g, segs, path: r.path, cost: r.cost, sim: ns ? sim / ns : 0, n: ns });
+      // the path's own pace: score quarters per second over the stretch it matched, and how often it left the diagonal
+      let off = 0; for (let q = 1; q < r.path.length; q++) if (r.path[q][0] === r.path[q - 1][0] || r.path[q][1] === r.path[q - 1][1]) off++;
+      const p0 = r.path[0], p1 = r.path[r.path.length - 1];
+      const aSec = p0 && p1 ? segs[p1[0]].t1 - segs[p0[0]].t0 : 0;
+      // how much of the page (score quarters) and of the recording (its sounding span) the path explains — reported per trial
+      const sounding = segs.filter((sg) => !sg.quiet), audSec = sounding.length ? sounding[sounding.length - 1].t1 - sounding[0].t0 : 0;
+      const scov = p0 && p1 ? (p1[1] - p0[1] + 1) / m : 0, acov = audSec > 0 ? Math.min(1, aSec / audSec) : 0;
+      trials.push({ k, grid: g, segs, path: r.path, cost: r.cost, sim: ns ? sim / ns : 0, n: ns, off: r.path.length > 1 ? off / (r.path.length - 1) : 0, aSec, bpm: aSec > 0 ? (60 * (p1[1] - p0[1] + 1)) / aSec : 0, scov, acov });
     }
   }
-  /* The winner is the lowest TOTAL path cost (mismatch + skipped beats + off-diagonal steps), not
+  /* With a ♩ marking the winner is the lowest TOTAL path cost (mismatch + skipped beats + off-diagonal steps), not
    * the best mean similarity: a grid denser than the score's quarters (a tracker reading 130 for a
    * 124 song) can match slightly better per step while needing a skip or a squeeze every few bars
    * — exactly the drift to avoid. Same score, same audio length → the totals compare. */
-  trials.sort((a, b) => a.cost - b.cost);
+  /* Without a ♩ marking the candidates span several grid densities, and total cost is biased by density:
+   * a coarse grid pays less per second for the audio it leaves out, so a page shorter than its recording got
+   * stretched over the whole take (♩67 for a 118 song). There the pick is the best match on the path, less
+   * `gridOffWeight` × the share of its steps that leave the diagonal: at the right pace the path walks the grid,
+   * a stretched or squeezed one keeps stepping off it. Dev split (bench/scorelink.mjs, 128 links of pages 0.6–2×
+   * their recording): the path's pace right 116 times, against 85 by total cost and 110 by match alone. */
+  if (!trials.length) return { ok: false, reason: "This recording and score are too long to link in one piece (more than " + Math.round(Math.sqrt(maxCells)) + " beats each)." };
+  const freePace = !(opts.tempo > 0) && opts.ratioCandidates !== false && opts.paceBy !== "cost";
+  /* …and a path at a pace no chart is written at is suspect: a coarse grid (×2: two tracker beats per score quarter)
+   * lets the DTW stretch a STRETCH of the page over the whole recording at ♩≈40 and skip the rest — on held, repetitive
+   * changes its mean match is as good as the right path's. Measured on the owner's Rockin' Around the Christmas Tree
+   * (53-bar PVG page, Brenda Lee's record): bars 23–43 over all 2 minutes at ♩≈41 (match 0.700, off 0.125) beat the
+   * page front to back at ♩≈127 (0.694, 0.110) by 0.002, so bars 1–22 fell before the recording and showed empty.
+   * A soft hinge: no cost inside `paceRange`, `paceWeight` per octave outside it. */
+  const [pLo, pHi] = SCORE_LINK.paceRange, paceOut = (b) => (b > 0 ? Math.max(0, Math.log2(pLo / b), Math.log2(b / pHi)) : 0);
+  const pick = (t) => (freePace ? -(t.sim - SCORE_LINK.gridOffWeight * t.off - (opts.pacePrior === false ? 0 : SCORE_LINK.paceWeight * paceOut(t.bpm))) : t.cost);
+  trials.sort((a, b) => pick(a) - pick(b));
   const best = trials[0];
   const runnerUp = trials.find((t) => t.k !== best.k);
   /* FORM. The plain path above plays the score front to back. Re-run on the winning grid and key
@@ -10533,6 +10968,7 @@ function linkScoreToAudio(samples, sampleRate, partScores, opts = {}) {
   for (let j = known[kE] + 1; j <= m; j++) beatTimes[j] = beatTimes[j - 1] + spq1;
   for (let j = 1; j <= m; j++) if (beatTimes[j] <= beatTimes[j - 1]) beatTimes[j] = beatTimes[j - 1] + 1e-3;   // strictly increasing
   if (opts.refine !== false && matchedTo - matchedFrom >= 4) _linkRefine(frames, cols, beatTimes, matchedFrom, matchedTo, best.k, bw, gateDb, opts);
+  if (opts.evenHolds !== false) _linkEvenHolds(beatTimes, cols, matchedFrom, matchedTo, bw, opts);
   /* Precision: the fine pass works at the 0.1 s frame rate; the beat tracker's beats sit on real
    * onsets. Where a tracked beat (any phase / subdivision) is within `snapSec` (or a fifth of a
    * quarter) of a linked quarter, the quarter moves onto it. Where none is near (the tracker is
@@ -10566,7 +11002,7 @@ function linkScoreToAudio(samples, sampleRate, partScores, opts = {}) {
     tempo: matchedBpm.length ? matchedBpm[matchedBpm.length >> 1] : sbpm, scoreTempo: opts.tempo > 0 ? opts.tempo : null, beatRatio: best.grid.r,
     tuning: fr.tuning != null ? +fr.tuning.toFixed(1) : 0,
     parts: parts.map((p) => ({ name: p.name, weight: p.weight, voice: p.voice })),
-    trials: trials.map((t) => ({ transpose: t.k > 6 ? t.k - 12 : t.k, grid: t.grid.uniform ? "uniform" : `tracker×${+t.grid.r.toFixed(3)}${t.grid.phase ? "+" + t.grid.phase : ""}`, sim: +t.sim.toFixed(4), cost: +t.cost.toFixed(2) })),
+    trials: trials.map((t) => ({ transpose: t.k > 6 ? t.k - 12 : t.k, grid: t.grid.uniform ? "uniform" : `tracker×${+t.grid.r.toFixed(3)}${t.grid.phase ? "+" + t.grid.phase : ""}`, sim: +t.sim.toFixed(4), cost: +t.cost.toFixed(2), segs: t.segs.length, off: +t.off.toFixed(3), matchedSec: +t.aSec.toFixed(2), bpm: +t.bpm.toFixed(1), scoreCov: +t.scov.toFixed(3), audioCov: +t.acov.toFixed(3) })),
   };
 }
 
@@ -10637,6 +11073,30 @@ function _linkRefine(frames, cols, beatTimes, from, to, k, bw, gateDb, opts = {}
   for (let j = from + 1; j < beatTimes.length; j++) if (beatTimes[j] <= beatTimes[j - 1]) beatTimes[j] = beatTimes[j - 1] + 1e-3;
 }
 
+/* HELD CHORDS. Where the score does not change from one quarter to the next (a chord held for bars, a rest),
+ * the recording's chroma says nothing about WHERE inside that stretch each quarter falls: every placement
+ * matches equally well, and the beat path and the fine pass put their off-diagonal steps wherever they like.
+ * On a chord chart that is most bars (dev bench: bar lines inside holds median 359 ms off, at chord changes
+ * 42 ms). So the quarters strictly inside a hold are spaced evenly in time between the changes on either side,
+ * which the audio DOES fix (held bars: median 359 → 243 ms, p90 1.19 → 0.89 s; nothing else moves). The
+ * tracked-beat snap that follows still moves each onto a real onset nearby. Measured and not kept: spacing them
+ * evenly along the tracked beats instead (266 ms — inside a hold the tracker has no attacks to follow). A score
+ * whose columns change every quarter (a melody) is left as it is. Mutates beatTimes. */
+function _linkEvenHolds(beatTimes, cols, from, to, bw, opts = {}) {
+  const same = opts.holdSim != null ? opts.holdSim : SCORE_LINK.holdSim;
+  const end = Math.min(to, cols.length);
+  if (end - from < 3) return;
+  const feat = cols.slice(from, end).map((c) => _linkFeat(c.chroma, c.bass, bw));
+  const silent = (v) => { for (let q = 0; q < 24; q++) if (v[q]) return false; return true; };
+  const changes = (x, y) => { const s = _linkSim(x, y); return s == null ? silent(x) !== silent(y) : s < same; };
+  let a = from;                                            // start of the current hold (a change, or the matched start)
+  for (let j = from + 1; j <= end; j++) {
+    if (j < end && !changes(feat[j - from], feat[j - 1 - from])) continue;
+    if (j - a >= 2) { const t0 = beatTimes[a], t1 = beatTimes[j]; for (let q = a + 1; q < j; q++) beatTimes[q] = t0 + ((t1 - t0) * (q - a)) / (j - a); }
+    a = j;
+  }
+}
+
 /* Recording second → score quarter on a link (inverse of beatTimes; linear outside). */
 function linkSecToQ(link, t) {
   const bt = link.beatTimes, m = bt.length - 1;
@@ -10676,7 +11136,7 @@ function linkQToSec(link, q) {
  * { link } when the link failed / is weak and opts.force is not set. */
 function analyzeAudioWithScore(samples, sampleRate, partScores, opts = {}) {
   const fr = opts._frames || nnlsChromagram(samples, sampleRate, opts);
-  const link = linkScoreToAudio(samples, sampleRate, partScores, { ...opts, _frames: fr });
+  const link = opts._link || linkScoreToAudio(samples, sampleRate, partScores, { ...opts, _frames: fr });   // _link: the same score already linked to these samples
   if (!link.ok || (link.weak && !opts.force)) return { link };
   const parts = scoreLinkParts(partScores, linkOrderOpts(link, opts));
   const step = 0.5, cols = scoreLinkPriorGrid(parts, link.len, step);
@@ -10695,7 +11155,12 @@ function analyzeAudioWithScore(samples, sampleRate, partScores, opts = {}) {
   /* The same written bar played again (a repeat, a D.S., an extra chorus) is tied to itself:
    * one call for every pass, unless a pass clearly plays something else (opts.consistent false = off). */
   const tieKeyAt = opts.consistent === false ? null : linkTieKeyAt(link);
-  const r = analyzeAudioChordsV2(samples, sampleRate, { ...opts, _frames: fr, beats: grid.length >= 3 ? grid : null, bpm: link.tempo, scorePrior: prior, adaptive: false, ...(tieKeyAt ? { tieKeyAt } : {}) });
+  /* A whole record is decoded with the full-record settings here too, and with the chord model's evidence when it was read
+   * (measured on real records against damaged sheets: tests/bench/reallink.mjs, docs/SCORE-AUDIO-LINK.md). */
+  const w0 = opts.scoreWeight != null ? opts.scoreWeight : SCORE_LINK.priorWeight, kw = opts.scoreWithModel != null ? opts.scoreWithModel : SCORE_LINK.withModel;
+  const r = analyzeAudioChordsV2(samples, sampleRate, { ...opts, _frames: fr, beats: grid.length >= 3 ? grid : null, bpm: link.tempo, scorePrior: prior, adaptive: false,
+    fullRecord: opts.fullRecord != null ? opts.fullRecord : opts.changePenalty == null && isFullRecord(fr),
+    scoreWeight: opts.chordModel ? kw * w0 : w0, ...(tieKeyAt ? { tieKeyAt } : {}) });
   /* Where the recording and the score disagree, the chord goes to the REVIEW list with the
    * score's reading as the first alternative — one tap writes the score's chord, one tap keeps
    * the recording's. Agreement is reported as a share of the score-covered time. */
@@ -10745,6 +11210,81 @@ function _sameChordClass(a, b) {
   const strip = (s) => String(s).replace(/\/[A-G][#b]?$/, "");
   const pa = _parseSym(strip(a)), pb = _parseSym(strip(b));
   return pa.pc != null && pa.pc === pb.pc && strip(a).replace(/^[A-G][#b]?/, "") === strip(b).replace(/^[A-G][#b]?/, "");
+}
+
+/* A CHORD CHART's own chords on the recording's timing (2026-12-18). For a sheet the user has read and checked (Scan),
+ * the chords are known; the recording supplies only WHEN. Decoding the audio again — even with the sheet as evidence —
+ * put "📄 score" chips on 68 of 96 chords of a correct scan and let the decoder's boundaries move the sheet's chord
+ * changes. Here every chord event of the chart is placed through the link's bars (played order: repeats, D.S., an extra
+ * chorus) — its beat → quarters → seconds (linkQToSec) — and moved by link.transpose into the recording's key.
+ *   opts.heard — the recording's own decode (events): where it CLEARLY plays another chord (under 3/4 of the notes heard
+ *     in the sheet chord — Fm7 under A♭6 is the same four notes —, over ≥ half of the sheet chord, read at ≥ opts.minHeard
+ *     0.5) the sheet chord stays, marked `disagree` +
+ *     `ambiguous`, with the heard chord as its one alternative (`heard: true`) — the review list shows only those.
+ *   opts.offsetBeats — move every chord by this many beats (a link that lands a beat early / late).
+ * → events [{ symbol, midis, startSec, durSec, prob: 1, reviewed: true, fromSheet: true, sheetSymbol (the sheet's own name — a
+ *   review pick that changes `symbol` is the user's edit, the rest are not), alternatives, … }], in time
+ *   order, a chord held over several bars merged into one; a no-chord is an event "—" (the stop of the chord before it). */
+function sheetChordsOnLink(link, chart, opts = {}) {
+  if (!link || !link.bars || !link.bars.length || !chart || !chart.bars) return [];
+  const n = link.transpose || 0, useSharp = opts.useSharp !== false, off = opts.offsetBeats || 0, minHeard = opts.minHeard != null ? opts.minHeard : 0.5;
+  const raw = [];
+  for (const b of link.bars) {
+    const src = chart.bars[b.srcIdx != null ? b.srcIdx : b.index];
+    if (!src) continue;
+    const [num, den] = b.timeSig || src.timeSig || chart.timeSig || [4, 4], qpb = 4 / den;
+    const evs = (src.events || []).filter((e) => e.symbol);
+    evs.forEach((e, k) => {
+      const at = e.qbeat != null ? e.qbeat : e.beat || 0;
+      const end = k + 1 < evs.length ? (evs[k + 1].qbeat != null ? evs[k + 1].qbeat : evs[k + 1].beat) : num;
+      const q0 = b.q0 + (at + off) * qpb, q1 = b.q0 + (end + off) * qpb;
+      const t0 = linkQToSec(link, Math.max(0, q0)), t1 = linkQToSec(link, Math.max(0, q1));
+      if (!(t1 > t0)) return;
+      const nc = e.symbol === "—";
+      raw.push({ symbol: nc ? "—" : n ? transposeSymbol(e.symbol, n, useSharp) : e.symbol, midis: nc ? [] : (e.midis || []).map((m) => m + n), startSec: +t0.toFixed(3), endSec: t1 });
+    });
+  }
+  raw.sort((a, b) => a.startSec - b.startSec);
+  const out = [];
+  for (const r of raw) {
+    const last = out[out.length - 1];
+    if (last && last.symbol === r.symbol && Math.abs(last.endSec - r.startSec) < 0.05) { last.endSec = r.endSec; continue; }
+    out.push({ ...r });
+  }
+  // a DIFFERENT chord is judged by its NOTES, not its name: the recording heard as "Ab" under a written "Ab6", "Eb"
+  // under "Eb/Db" — or "Fm7" under "Ab6", the same four notes named from another root — is the same chord, not a review
+  // row. It differs when under 3/4 of the notes heard are in the sheet's chord (Bbm under Db: 2 of 3).
+  const pcsOf = (sym) => {
+    const w = chordFromWritten(sym); if (!w || !w.parsed || !w.parsed.formula) return null;
+    const p = w.parsed, set = new Set(p.formula.tones.map((x) => (((p.rootPc + x.semi) % 12) + 12) % 12));
+    if (p.bassPc != null) set.add(p.bassPc);
+    return set;
+  };
+  const differs = (sheetSym, heardSym) => {
+    const a = pcsOf(sheetSym), b = pcsOf(heardSym);
+    if (!a || !b) return sheetSym !== heardSym;
+    let inSheet = 0; for (const pc of b) if (a.has(pc)) inSheet++;
+    return inSheet / b.size < 0.75;
+  };
+  // a no-chord stays an event ("—"): it is the stop that ends the chord before it inside a bar — dropped, the linked chart
+  // filled that chord to the bar line (C on beat 1 + N.C. on beat 3 came back as four beats of C; Codex on #206)
+  return out.map((e) => {
+    const ev = { symbol: e.symbol, midis: e.midis, startSec: e.startSec, durSec: +(e.endSec - e.startSec).toFixed(3), prob: 1, confidence: 1, reviewed: true, fromSheet: true, sheetSymbol: e.symbol, alternatives: [] };
+    if (e.symbol === "—") return ev;
+    if (opts.heard && opts.heard.length) {
+      let best = null, bo = 0;
+      for (const h of opts.heard) {
+        if (!h.symbol) continue;
+        const o = Math.min(e.endSec, h.startSec + (h.durSec || 0)) - Math.max(e.startSec, h.startSec);
+        if (o > bo) { bo = o; best = h; }
+      }
+      if (best && bo >= 0.5 * ev.durSec && (best.prob == null || best.prob >= minHeard) && differs(ev.symbol, best.symbol)) {
+        Object.assign(ev, { ambiguous: true, disagree: true, heardSymbol: best.symbol,
+          alternatives: [{ symbol: best.symbol, prob: best.prob != null ? best.prob : 1, midis: best.midis || [], heard: true }] });
+      }
+    }
+    return ev;
+  });
 }
 
 /* Recording chord events on the SCORE's bars (performance order — repeats unrolled), with the
@@ -11948,9 +12488,6 @@ const CHORD_GRAMMAR = { VERSION: CHORD_GRAMMAR_VERSION, NOTE_PC: CG_NOTE_PC, SUF
 
 /* The voicing code's historical names for the shared grammar (above). */
 const _VC_PC = CG_NOTE_PC;
-const CHORD_SUFFIX_ALIASES = CG_SUFFIX_ALIASES;
-const _vcClean = cgClean;
-const _vcBuild = cgBuild;
 function voicingFormula(suffix) { return chordSuffixFormula(suffix); }
 /* Lead-sheet symbol → the grammar's parse: { ok, display, lookup, root, rootPc, suffix, bass, bassPc, formula, … }. */
 function parseChordSymbolForVoicings(symbol) { return parseChordName(symbol); }
@@ -12064,7 +12601,6 @@ function _vcLabel(formula, rootPc, pc) {
   const t = formula && formula.tones.find((x) => x.semi === rel);
   return t ? t.label : _VC_GENERIC_LABEL[rel];
 }
-const voicingSignature = (v) => v.frets.join(",");
 
 /* Does a fret array sound this chord? Every pc a chord tone (the slash bass is also
  * allowed on the lowest string), every required tone present, ≥1 of requireAny. */
@@ -14396,7 +14932,9 @@ function scoreToGridSVG(score, opts = {}) {
     if (b.section) L.push(`<text x="${x + 4}" y="${y + 6}" font-size="10" font-weight="700" fill="#a8401a">${esc(b.section)}</text>`);
     L.push(`<text x="${x + 4}" y="${y + rowH - 10}" font-size="9" fill="#888">${b.number}</text>`);
     const syms = []; for (const e of b.events || []) { const s = ov[`${b.number}.${e.beat}`] != null ? ov[`${b.number}.${e.beat}`] : e.symbol; if (s && (!syms.length || syms[syms.length - 1] !== s)) syms.push(s === "—" ? "N.C." : s); }
-    const fs = syms.length > 2 ? 14 : 20;
+    // 0.6 em a letter (bold Helvetica): a bar with several chords, or a long name, gets smaller type instead of an overlap
+    const room = (cell - 16) / Math.max(1, syms.length), longest = Math.max(1, ...syms.map((s) => s.length));
+    const fs = +Math.min(syms.length > 2 ? 14 : 20, room / (0.6 * longest)).toFixed(1);
     syms.forEach((s, k) => L.push(`<text x="${x + 10 + (k * (cell - 16)) / Math.max(1, syms.length)}" y="${y + rowH / 2 + 7}" font-size="${fs}" font-weight="700" fill="#111">${esc(s)}</text>`));
   });
   L.push("</svg>");
@@ -14632,13 +15170,19 @@ function _ocrChordRow(ink, w, h, st, prev, edges, strict = ink) {
   const s = st.s, X0 = Math.max(0, st.x0 - 2 * s), X1 = Math.min(w - 1, st.x1 + 2 * s);
   const yTop = prev ? Math.min(prev.bottom(X0), prev.bottom(X1)) + 2.5 * s : 0;
   // search down into the staff so a stem stays joined to its notehead (and is then dropped below)
-  const cs = _ocrComponents(ink, w, h, X0, Math.max(0, yTop), X1, Math.max(st.bottom(X0), st.bottom(X1)) + s).filter((c) => {
+  const comps = _ocrComponents(ink, w, h, X0, Math.max(0, yTop), X1, Math.max(st.bottom(X0), st.bottom(X1)) + s);
+  // how tall a letter may be: 4 spaces, but 5.2 over a staff whose lettering is big (the Django Fakebook prints letters
+  // up to 4.7 spaces tall over a small staff; its "G"s were dropped). Judged by the median letter-shaped mark above the
+  // staff, so on an ordinary page a stem or a tall bracket still stays out.
+  const big = comps.filter((c) => { const ch = c.y1 - c.y0 + 1; return ch >= 1.2 * s && ch < 5.2 * s && c.x1 - c.x0 + 1 >= 0.35 * ch && c.y1 < st.top((c.x0 + c.x1) / 2) - 0.6 * s && c.y0 > st.top((c.x0 + c.x1) / 2) - 8 * s - (st.lead || 0); }).map((c) => c.y1 - c.y0 + 1).sort((a, b) => a - b);
+  const tall = big.length && big[big.length >> 1] >= 2.8 * s ? 5.2 : 4;
+  const cs = comps.filter((c) => {
     const cx = (c.x0 + c.x1) / 2, top = st.top(cx), pb = prev ? prev.bottom(cx) + 2.5 * s : 0;
     c.rel0 = top - c.y1; c.rel1 = top - c.y0;                    // height above this staff's top line at its x
     // the search stops 8 spaces above the staff: a title, composer or page header higher up is not a chord
     // (chords over high ledger-line notes sit lower than that), also when ruled lines under a title were
     // taken for a staff above this one
-    return c.rel0 > 0.6 * s && c.rel0 < 8 * s + (st.lead || 0) && c.y0 > pb && c.n >= 3 && c.y1 - c.y0 < 4 * s && c.x1 - c.x0 < 6 * s;
+    return c.rel0 > 0.6 * s && c.rel0 < 8 * s + (st.lead || 0) && c.y0 > pb && c.n >= 3 && c.y1 - c.y0 < tall * s && c.x1 - c.x0 < 6 * s;
   });
   if (!cs.length) return [];
   cs.sort((a, b) => a.x0 - b.x0);
@@ -14704,9 +15248,20 @@ function _ocrChordRow(ink, w, h, st, prev, edges, strict = ink) {
     // a tuplet bracket / 8va line end: a THIN horizontal stroke longer than any letter's and a good part of
     // the box (measured on the strict mask, only a few rows thick — blur on a photo can fuse a row of a long
     // chord such as "E7sus4(b7)" into one run, but it is a small part of the box)
+    // A bracket's or a line end's stroke runs out to the box's edge; a long stroke INSIDE a word is a letter's
+    // (Hal Leonard's hand-copied MoiraChd writes "sus" with one cursive stroke: "Bsus4", "A7sus4" were dropped).
     let longRows = 0;
-    const lineLen = Math.max(2.2 * s, 0.35 * (t.x1 - t.x0 + 1));
-    for (let y = t.y0; y <= t.y1; y++) { let r = 0, run = 0; for (let x = t.x0; x <= t.x1; x++) { if (strict[y * w + x]) { if (++r > run) run = r; } else r = 0; } if (run >= lineLen) longRows++; }
+    // …and it is long for the box's HEIGHT: the flat foot of a big "D" or "G" reaches the box's edge too (every D and G chord of a
+    // book with letters 4 spaces tall was dropped as a bracket)
+    const lineLen = Math.max(2.2 * s, 0.35 * (t.x1 - t.x0 + 1), 0.7 * th), edge = 0.5 * s;
+    for (let y = t.y0; y <= t.y1; y++) {
+      let r = 0;
+      for (let x = t.x0; x <= t.x1 + 1; x++) {
+        if (x <= t.x1 && strict[y * w + x]) { r++; continue; }
+        if (r >= lineLen && (x - r <= t.x0 + edge || x - 1 >= t.x1 - edge)) { longRows++; break; }
+        r = 0;
+      }
+    }
     if (longRows && longRows <= Math.max(2, 0.3 * th)) continue;
     // gaps between the word's ink runs along x → where it could be split
     const xs = t.g.map((c) => [c.x0, c.x1]).sort((a, b) => a[0] - b[0]), cuts = [];
@@ -14831,7 +15386,7 @@ function chordPageLayout(img) {
  * the slash band's top above the staff's top line, minus 2 spaces), or 0. High notes above a lead sheet's
  * staff don't run across half the system; they connect to ledger lines in short groups. */
 function _ocrLeadBand(soft, w, h, st, yMin) {
-  const s = st.s, xm = (st.x0 + st.x1) / 2, top = Math.min(st.top(st.x0), st.top(st.x1));
+  const s = st.s, top = Math.min(st.top(st.x0), st.top(st.x1));
   const ry0 = Math.max(yMin, top - 12 * s), ry1 = top - 0.3 * s;
   if (ry1 - ry0 < 3 * s) return 0;
   const cs = _ocrComponents(soft, w, h, st.x0, ry0, st.x1, ry1).filter((c) => {
@@ -15036,10 +15591,12 @@ function chordFromWritten(raw) {
   if (q.startsWith("m(maj7)") && q !== "m(maj7)") return null;
   q = q.replace(/^\(([#b]5)\)$/, (_, a) => (a === "#5" ? "aug" : "(b5)"));
   q = q.replace(/^(?:mi|min|-)(?=$|[\d(]|maj|Ma|MA|M|Δ|add|6)/, "m")
-    .replace(/^m\(ma7\)|^m\(Ma7\)|^mMaj7|^mMA7|^mM7|^mΔ7?|^m\(Δ7?\)/, "m(maj7)")
+    .replace(/^m\([Mm]aj?7\)|^mMaj7|^mMA7|^mM7|^mΔ7?|^m\(Δ7?\)/, "m(maj7)")
     .replace(/^(?:MA|Ma|ma|Maj|M)(?=\d)/, "maj").replace(/^Δ(?=\d)/, "maj").replace(/^Δ$/, "maj7").replace(/^Δ(?=\()/, "maj7")
     .replace(/^ø7?/, "m7b5").replace(/^(?:°|o)7/, "dim7").replace(/^(?:°|o)$/, "dim")
-    .replace(/^\+7$|^7\+$/, "7#5").replace(/^\+$/, "aug")
+    .replace(/^MA[Jj](?=$|[\d(])/, "maj")                                                                 // small-capital charts: "AMAJ7"
+    .replace(/^sus(7|9|13)$/, "$1sus4")                                                                    // printed books: "Asus7" = A7sus4
+    .replace(/^7\+$/, "7#5").replace(/^\+(7|9)(?=$|[(#b])/, "$1#5").replace(/^\+$/, "aug")                  // "G+7", "Bb+7(#9)"
     .replace(/^69$|^6\(9\)$/, "6/9").replace(/^\(add9\)$|^add2$/, "add9")
     .replace(/^alt$/, "7alt").replace(/sus$/, "sus4").replace(/sus\(4\)$/, "sus4").replace(/^7\(sus4\)$/, "7sus4");
   // parenthesised alterations fold into the name: 7(b9) → 7b9, 7(b9,b13) → 7b9b13, m7(b5) → m7b5
@@ -15131,6 +15688,7 @@ function chordChartVoicing(sym) {
 function chordChartWithOverrides(score, overrides) {
   const keys = overrides ? Object.keys(overrides).filter((k) => overrides[k] != null && overrides[k] !== "") : [];
   if (!score || !keys.length) return score;
+  score = insertChordOverrides(score, overrides);
   let held = null; // the edited chord a following simile bar holds
   const bars = score.bars.map((b) => {
     let changed = false;
@@ -15152,6 +15710,69 @@ function chordChartWithOverrides(score, overrides) {
   return { ...score, bars };
 }
 
+/** Chord edits that ADD a chord (2026-12-18, "the grid needs to be easier to edit"): an override "<bar>.<beat>" → name on a
+ *  beat where no chord starts inserts one there — voiced (chordChartVoicing), kept as written, marked `edited` +
+ *  `inserted` — and the chord before it in that bar now ends there; bars after it that only hold (`held`) hold the new chord.
+ *  "N.C." / "—" inserts a no-chord. Every other override
+ *  is a relabel of an existing chord and is left to the caller (symOf / chordChartWithOverrides). A beat outside the bar,
+ *  or a name that isn't a chord, is ignored. Never mutates; the same score object when nothing is inserted. */
+function insertChordOverrides(score, overrides) {
+  if (!score || !score.bars || !overrides) return score;
+  const add = new Map();
+  for (const [k, v] of Object.entries(overrides)) {
+    if (v == null || String(v).trim() === "") continue;
+    const m = /^(\d+)\.(\d+)$/.exec(k); if (!m) continue;
+    const bn = +m[1];
+    if (!add.has(bn)) add.set(bn, []);
+    add.get(bn).push({ beat: +m[2], v: String(v).trim() });
+  }
+  if (!add.size) return score;
+  let changed = false;
+  const bars = score.bars.map((b) => {
+    const list = add.get(b.number); if (!list) return b;
+    const num = (b.timeSig || score.timeSig || [4, 4])[0];
+    const evs = (b.events || []).slice(); let ch = false;
+    for (const { beat, v } of list) {
+      if (beat < 0 || beat >= num || evs.some((e) => e.beat === beat)) continue;
+      const nc = /^(n\.?\s*c\.?|—|-)$/i.test(v);
+      const midis = nc ? [] : chordChartVoicing(v);
+      if (!nc && !midis) continue;
+      evs.push({ symbol: nc ? "—" : v, midis, beat, qbeat: beat, written: !nc, edited: true, inserted: true });
+      ch = true;
+    }
+    if (!ch) return b;
+    changed = true;
+    const at = (e) => (e.qbeat != null ? e.qbeat : e.beat);
+    const out = evs.map((e) => ({ ...e })).sort((a, c) => at(a) - at(c));
+    out.forEach((e, i) => { e.qbeat = at(e); e.durBeats = Math.max(1, (i + 1 < out.length ? out[i + 1].beat : num) - e.beat); });
+    _fillTrueDur(out, num);
+    return { ...b, events: out, _ins: true };
+  });
+  if (!changed) return score;
+  /* the chord added LAST in a bar is in force until the next written chord: the bars after it that only HOLD (fake-book
+     simile, `held`) hold the new chord, as chordChartWithOverrides gives the recording link — the chart, the Pro handoff and
+     a link agree (Codex on #206: C | (C) | (C) with G added on beat 3 showed C in bars 2–3 while the link played G) */
+  let carry = null;
+  for (let i = 0; i < bars.length; i++) {
+    const b = bars[i], evs = b.events || [];
+    if (b._ins) { const { _ins, ...rest } = b; bars[i] = rest; const last = evs[evs.length - 1]; carry = last && last.inserted ? { symbol: last.symbol, midis: last.midis } : null; continue; }
+    if (carry && evs.length && evs.every((e) => e.held)) { bars[i] = { ...b, events: evs.map((e) => ({ ...e, symbol: carry.symbol, midis: carry.midis })) }; continue; }
+    carry = null;
+  }
+  return { ...score, bars };
+}
+
+/** The chords that belong to a key — suggestions for the chart editor: major I ii iii IV V vi vii° + V7, minor
+ *  i ii° III iv v VI VII + V / V7 (harmonic), spelled for the key (Db, not C#, in Ab). key: { tonic, mode }. */
+function diatonicChords(key) {
+  if (!key || key.tonic == null) return [];
+  const names = keyNoteNames(key), t = key.tonic, minor = key.mode === "minor";
+  const deg = minor ? [[0, "m"], [2, "dim"], [3, ""], [5, "m"], [7, "m"], [8, ""], [10, ""], [7, ""], [7, "7"]] : [[0, ""], [2, "m"], [4, "m"], [5, ""], [7, ""], [9, "m"], [11, "dim"], [7, "7"]];
+  const out = [];
+  for (const [iv, q] of deg) { const n = names[(t + iv) % 12] + q; if (!out.includes(n)) out.push(n); }
+  return out;
+}
+
 /** A chord chart — chords placed in bars, as a lead sheet, a Scan or a fake book gives them — as a
  *  score: the chords on beats, each voiced (bass + chord tones), a bar with no chord holding the one
  *  before. bars: [{ number, timeSig, section?, chords: [{ x (0..1 across the bar), symbol, midis,
@@ -15168,7 +15789,9 @@ function chordChartScore(bars, opts = {}) {
     let last = -1;
     b.chords.forEach((c, k) => {
       let q = k === 0 && c.x < 0.4 ? 0 : b.chords.length === 2 && beats % 2 === 0 ? (k ? beats / 2 : 0) : Math.round(c.x * beats);
-      q = Math.min(beats - 1, Math.max(last + 1, q)); c.q = q; last = q;
+      // leave a beat for every chord still to come (four chords in a 4/4 bar are beats 1 2 3 4 — never two on beat 4)
+      const room = b.chords.length <= beats ? beats - (b.chords.length - k) : beats - 1;
+      q = Math.min(room, Math.max(last + 1, q)); c.q = q; last = q;
     });
     b.chords = b.chords.filter((c) => c.q < beats);
     if (!b.chords.length && prev) b.chords = [{ q: 0, symbol: prev.symbol, midis: prev.midis, held: true }];
@@ -15178,7 +15801,9 @@ function chordChartScore(bars, opts = {}) {
   sc.source = "chart";
   // a chord read off a page is the arranger's spelling: it is kept as written (respellScore leaves it, transposeScore
   // moves its text) — "C#m7#5" must not become the note-derived "A/C#", nor "F#7b9#5" lose its #5
-  sc.bars.forEach((b, i) => b.events.forEach((e, k) => { const c = bars[i].chords[k]; if (c && c.held) e.held = true; if (c && c.prob != null) e.ocrProb = c.prob; if (c && !c.noChord) e.written = true; }));
+  sc.bars.forEach((b, i) => b.events.forEach((e, k) => { const c = bars[i].chords[k]; if (c && c.held) e.held = true; if (c && c.prob != null) e.ocrProb = c.prob; if (c && !c.noChord) e.written = true;
+    // a chord read below the review threshold (0.8) shows "?" on the chart until the user approves or fixes it
+    if (c && !c.held && c.prob != null && c.prob < 0.8) e.uncertain = true; }));
   return sc;
 }
 
@@ -15201,7 +15826,7 @@ function ocrReviewItems(pages, fixes = {}, opts = {}) {
       else if (!r) return;
       else status = r.prob >= sure ? "sure" : "check";
       out.push({ key, page: pi, box: i, bar: base + t.bar + 1, staff: t.staff, x: t.x0, name, prob: r ? r.prob : 1, status,
-        alternatives: (r && r.alternatives) || [], read: r ? r.name : null });
+        alternatives: (r && r.alternatives) || [], read: r ? r.name : null, rebuilt: (r && r.rebuilt) || null });
     });
     base += L.bars;
   });
@@ -15337,6 +15962,75 @@ async function readChordPage(img, run, opts = {}) {
   return { layout, reads: kr };
 }
 
+/* A chart's own spelling of "major" (2026-12-13). A chart written all in capitals (a jazz handwriting font,
+ * many hand-copied books) spells major sevenths "MA7" / "MAJ7" and minor chords with a capital "M" — "B M7/E" is
+ * B minor 7. The family grammar reads a capital M as major, which fits charts that write "CM7" for Cmaj7 and
+ * "Cm7" for minor, but not these. So, per DOCUMENT: when some read spells major as an upper-case "MA"/"MAJ", every
+ * read written with a bare upper-case "M" (not followed by A) is re-read as minor — except on a root the chart
+ * also spells "MA" (then one of the two is a misread, e.g. "AMA7" read as "AM7"). Pure; returns new pages, never
+ * mutates; a page without such reads is returned as is. Measured: truth/chicago-beginnings-guitar.json. */
+function chordReadsCaseConvention(pages) {
+  const raws = []; for (const p of pages || []) for (const r of (p && p.reads) || []) if (r && typeof r.raw === "string") raws.push(r.raw);
+  const caps = /^[A-G](?:#|b|♯|♭)?MAJ?(?:\d|\(|$)/;
+  if (!raws.some((x) => caps.test(x.replace(/\s+/g, "")))) return pages;
+  const bareM = /^([A-G](?:#|b|♯|♭)?)M(?!A)(.*)$/;
+  // a root the chart writes BOTH ways ("AMA7" and "AM7") is ambiguous — one of them is a misread — so it is left alone
+  const root = (x) => (x.match(/^[A-G](?:#|b|♯|♭)?/) || [""])[0];
+  const majRoots = new Set(raws.map((x) => x.replace(/\s+/g, "")).filter((x) => caps.test(x)).map(root));
+  return pages.map((p) => {
+    if (!p || !p.reads) return p;
+    let changed = false;
+    const reads = p.reads.map((r) => {
+      if (!r || typeof r.raw !== "string") return r;
+      const m = r.raw.replace(/\s+/g, "").match(bareM);
+      if (!m || majRoots.has(m[1])) return r;
+      const w = chordFromWritten(m[1] + "m" + m[2]);
+      if (!w || !w.name || w.name === r.name) return r;
+      changed = true;
+      return { ...r, name: w.name, parsed: w.parsed, caseRule: true };
+    });
+    return changed ? { ...p, reads } : p;
+  });
+}
+/* Scan's "Auto" book style (2026-12-13): which of the two chord readers to trust for a document, from the
+ * readers' own confidence. The printed reader runs first; only when it is unsure on too many chords
+ * (`secondNeeded`) does the hand-copied reader run, and its reading is kept when it is sure on MORE chords.
+ * Pure; `pages` are readChordPage results ({ layout, reads }). Thresholds: scripts/chord-ocr/bench_auto.mjs. */
+const CHORD_READER_AUTO = { sure: 0.8, minShare: 0.85, minChords: 4 };
+function chordReadConfidence(pages, sure = CHORD_READER_AUTO.sure) {
+  let n = 0, s = 0;
+  for (const p of pages || []) for (const r of (p && p.reads) || []) if (r && r.name) { n++; if (r.prob >= sure) s++; }
+  return { n, sure: s, share: n ? s / n : 0 };
+}
+/* Scan review corrections kept per page file (2026-12-13): a plain map key → { fix, ovr, at }, newest kept.
+ * `key` = the file's SHA-256 + the reading it belongs to (box indices are only stable for one reader / the text
+ * layer). An entry with no corrections is removed. Pure: returns a new map, never mutates `store`. */
+const SCAN_CORRECTIONS_MAX = 40;
+function scanCorrectionsUpdate(store, key, entry, { max = SCAN_CORRECTIONS_MAX, now = Date.now() } = {}) {
+  const out = { ...(store && typeof store === "object" ? store : {}) };
+  const empty = !entry || (!Object.keys(entry.fix || {}).length && !Object.keys(entry.ovr || {}).length);
+  if (empty) delete out[key]; else out[key] = { fix: { ...(entry.fix || {}) }, ovr: { ...(entry.ovr || {}) }, at: now };
+  const keys = Object.keys(out).sort((x, y) => ((out[y] && out[y].at) || 0) - ((out[x] && out[x].at) || 0));
+  for (const k of keys.slice(max)) delete out[k];
+  return out;
+}
+function scanCorrectionsFor(store, key) {
+  const e = store && typeof store === "object" ? store[key] : null;
+  if (!e || typeof e !== "object") return null;
+  const obj = (x) => (x && typeof x === "object" && !Array.isArray(x) ? x : {});
+  const fix = Object.fromEntries(Object.entries(obj(e.fix)).filter(([k, v]) => /^\d+\.\d+$/.test(k) && typeof v === "string"));
+  const ovr = Object.fromEntries(Object.entries(obj(e.ovr)).filter(([, v]) => typeof v === "string"));
+  return Object.keys(fix).length || Object.keys(ovr).length ? { fix, ovr } : null;
+}
+function chordReaderAuto(printed, hand = null, opts = {}) {
+  const o = { ...CHORD_READER_AUTO, ...opts };
+  const a = chordReadConfidence(printed, o.sure);
+  const secondNeeded = a.n < o.minChords || a.share < o.minShare;
+  if (!secondNeeded || !hand) return { style: "printed", secondNeeded, printed: a, hand: null };
+  const b = chordReadConfidence(hand, o.sure);
+  return { style: b.sure > a.sure ? "hand" : "printed", secondNeeded, printed: a, hand: b };
+}
+
 
 /* ============================ PDF TEXT LAYER — chord symbols from a digital score PDF ============================
  * Vector-first (docs/UG-PRO-PDF-CALIBRATION.md). An exported score PDF — Ultimate Guitar "Pro" / Official tab, which
@@ -15383,12 +16077,17 @@ function pdfPageVectors(textContent, viewport, opList, OPS, opts = {}) {
     if (!(h > 0) || Math.abs(m[1]) > 0.2 * Math.abs(m[0])) continue;          // rotated text (a sideways label) is not read
     items.push({ s: it.str, x: m[4], y: m[5], w: (it.width || 0) * k, h, pua: /^[\ue000-\uf8ff]+$/.test(it.str.trim()), f: it.fontName || "", fn: fontNames[it.fontName] || "" });
   }
-  const segs = [];
+  const segs = [], blobs = [];
   if (opList && OPS && opList.fnArray) {
     const fn = opList.fnArray, args = opList.argsArray, stack = [];
     // the pen (current / start point) lives until the path is painted: PDF.js may split one path over several
     // constructPath ops ("moveTo" in one, "lineTo … stroke" in the next)
     let ctm = [1, 0, 0, 1, 0, 0], lw = 1, path = [], cur = null, start = null;
+    // every point of the path being built (curve control points included) and whether it has curves / polygon edges:
+    // a small FILLED shape is a glyph some engravers draw as a path instead of text — noteheads, and the flat or sharp
+    // inside a chord symbol ("A♭6" whose ♭ is a path: the text layer only holds "A" and "6") — kept as `blobs`
+    let pts = [], curvy = false;
+    const resetPath = () => { pts = []; curvy = false; };
     const pt = (x, y) => { const d = mul(T, ctm); return [d[0] * x + d[2] * y + d[4], d[1] * x + d[3] * y + d[5]]; };
     const lwDev = () => lw * Math.hypot(...(() => { const d = mul(T, ctm); return [d[0], d[1]]; })());
     const flush = (kind) => {
@@ -15402,7 +16101,12 @@ function pdfPageVectors(textContent, viewport, opList, OPS, opts = {}) {
           } else for (const [p0, p1] of [[[x0, y0], [x1, y0]], [[x1, y0], [x1, y1]], [[x0, y1], [x1, y1]], [[x0, y0], [x0, y1]]]) segs.push({ x0: p0[0], y0: p0[1], x1: p1[0], y1: p1[1], w: lwDev() });
         } else if (kind === "stroke") segs.push({ x0: p.a[0], y0: p.a[1], x1: p.b[0], y1: p.b[1], w: lwDev() });
       }
-      path = []; cur = start = null;
+      if (kind === "fill" && curvy && pts.length >= 3) {
+        const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
+        const b = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+        if (b.x1 - b.x0 < 0.08 * viewport.width && b.y1 - b.y0 < 0.06 * viewport.height) blobs.push(b);
+      }
+      path = []; cur = start = null; resetPath();
     };
     for (let i = 0; i < fn.length; i++) {
       const f = fn[i], a = args[i];
@@ -15413,23 +16117,25 @@ function pdfPageVectors(textContent, viewport, opList, OPS, opts = {}) {
       else if (f === OPS.paintFormXObjectEnd) { const s = stack.pop(); if (s) [ctm, lw] = s; }
       else if (f === OPS.setLineWidth) lw = a[0];
       else if (f === OPS.constructPath) {
-        const ops = a[0], co = a[1]; let j = 0;
+        const ops = a[0], co = a[1]; let j = 0, edges = 0;
         for (const o of ops) {
-          if (o === OPS.moveTo) { cur = pt(co[j], co[j + 1]); start = cur; j += 2; }
-          else if (o === OPS.lineTo) { const n = pt(co[j], co[j + 1]); j += 2; if (cur) path.push({ a: cur, b: n }); cur = n; }
-          else if (o === OPS.curveTo) { cur = pt(co[j + 4], co[j + 5]); j += 6; path.push({ curve: true }); }
-          else if (o === OPS.curveTo2 || o === OPS.curveTo3) { cur = pt(co[j + 2], co[j + 3]); j += 4; path.push({ curve: true }); }
+          if (o === OPS.moveTo) { cur = pt(co[j], co[j + 1]); start = cur; pts.push(cur); j += 2; }
+          else if (o === OPS.lineTo) { const n = pt(co[j], co[j + 1]); j += 2; if (cur) path.push({ a: cur, b: n }); cur = n; pts.push(n); edges++; }
+          else if (o === OPS.curveTo) { for (let q = 0; q < 6; q += 2) pts.push(pt(co[j + q], co[j + q + 1])); cur = pt(co[j + 4], co[j + 5]); j += 6; path.push({ curve: true }); curvy = true; }
+          else if (o === OPS.curveTo2 || o === OPS.curveTo3) { for (let q = 0; q < 4; q += 2) pts.push(pt(co[j + q], co[j + q + 1])); cur = pt(co[j + 2], co[j + 3]); j += 4; path.push({ curve: true }); curvy = true; }
           else if (o === OPS.rectangle) { path.push({ r: co.slice(j, j + 4) }); j += 4; }
           else if (o === OPS.closePath) { if (cur && start && (cur[0] !== start[0] || cur[1] !== start[1])) path.push({ a: cur, b: start }); cur = start; }
         }
+        // a polygon of 4+ slanted / straight edges (a sharp drawn as thick strokes) is a shape too
+        if (edges >= 4) curvy = true;
         path = path.filter((p) => !p.curve);
       }
       else if (f === OPS.stroke || f === OPS.closeStroke) flush("stroke");
       else if (f === OPS.fill || f === OPS.eoFill || f === OPS.fillStroke || f === OPS.eoFillStroke || f === OPS.closeFillStroke || f === OPS.closeEOFillStroke) flush("fill");
-      else if (f === OPS.endPath) { path = []; cur = start = null; }
+      else if (f === OPS.endPath) { path = []; cur = start = null; resetPath(); }
     }
   }
-  return { width: viewport.width, height: viewport.height, items, segs };
+  return { width: viewport.width, height: viewport.height, items, segs, blobs };
 }
 
 /* the code point list of a PUA string */
@@ -15472,7 +16178,9 @@ function pdfScoreLayout(vec) {
       const d = long[j].y - long[i].y; if (d < 0.002 * H) continue;
       const run = [i, j];
       for (let n = 2; n < 6; n++) {
-        const want = long[i].y + n * d, q = long.findIndex((l, qi) => !used.has(qi) && Math.abs(l.y - want) <= 0.07 * d && same(long[i], l));
+        // stepping from the last line found, not from the first: a PDF written in 300-dpi device units rounds each line
+        // to the dot, so spacings jitter (5.04, 5.16, …) and n·d from the top drifts past the tolerance by the fifth line
+        const want = long[run[run.length - 1]].y + d, q = long.findIndex((l, qi) => !used.has(qi) && Math.abs(l.y - want) <= 0.07 * d && same(long[i], l));
         if (q < 0) break; run.push(q);
       }
       if (run.length >= 5 && (!best || run.length > best.run.length)) best = { run, d };
@@ -15496,6 +16204,10 @@ function pdfScoreLayout(vec) {
   const notes = vec.items.filter((it) => it.pua);
   const stdD = staves.filter((s) => s.n === 5).map((s) => s.d).sort((a, b) => a - b);
   let sp = stdD.length ? stdD[stdD.length >> 1] : 0;
+  if (!sp) {   // a TAB-only page: engravers set TAB lines 1.5 staff spaces apart
+    const tabD = staves.filter((s) => s.n === 6).map((s) => s.d).sort((a, b) => a - b);
+    if (tabD.length) sp = tabD[tabD.length >> 1] / 1.5;
+  }
   if (!sp) {   // no notation staff found from paths: the SMuFL font size is 4 staff spaces
     const hs2 = notes.map((n) => Math.round(n.h)).sort((a, b) => a - b);
     sp = hs2.length ? hs2[hs2.length >> 1] / 4 : 0;
@@ -15538,13 +16250,23 @@ function pdfScoreLayout(vec) {
     const onLine = (y) => sys.staves.some((st) => Math.abs(y - st.top) < 0.2 * st.d || Math.abs(y - st.bottom) < 0.2 * st.d);
     const spans = (v, st) => v.y0 <= st.top + 0.2 * st.d && v.y1 >= st.bottom - 0.2 * st.d;
     const cand = vs.filter((v) => onLine(v.y0) && onLine(v.y1) && v.x >= sys.x0 - 0.5 * s0.d && v.x <= sys.x1 + 0.5 * s0.d && sys.staves.some((st) => spans(v, st)));
-    const xs = cand.filter((v) => spans(v, s0) && sys.staves.every((st) => cand.some((u) => Math.abs(u.x - v.x) < 0.4 * s0.d && spans(u, st)))).map((v) => v.x).sort((a, b) => a - b);
-    const bl = []; for (const x of xs) { if (bl.length && x - bl[bl.length - 1].x1 < 1.4 * s0.d) { bl[bl.length - 1].x1 = x; bl[bl.length - 1].n++; } else bl.push({ x0: x, x1: x, n: 1 }); }
-    let edges = [sys.x0, ...bl.map((b) => b.x0).filter((x) => x > sys.x0 + 1.0 * s0.d && x < sys.x1 - 1.0 * s0.d), sys.x1];
+    // … or ONE stroke through two or more staves: a piano grand staff draws its bar line through both of its staves while
+    // the voice staff above it may start later or carry its own (a piano / vocal book; stems never cross two staves)
+    const multi = (v) => sys.staves.filter((st) => spans(v, st)).length >= 2;
+    const xs = cand.filter((v) => (spans(v, s0) && sys.staves.every((st) => cand.some((u) => Math.abs(u.x - v.x) < 0.4 * s0.d && spans(u, st)))) || multi(v)).map((v) => v.x).sort((a, b) => a - b);
+    // n = how many DISTINCT lines (a double / repeat bar line has two): one line drawn twice at the same x (a stroke over a
+    // filled rectangle) is one line
+    const bl = []; for (const x of xs) { const c = bl[bl.length - 1]; if (c && x - c.x1 < 1.4 * s0.d) { if (x - c.x1 > 0.3 * s0.d) c.n++; c.x1 = x; } else bl.push({ x0: x, x1: x, n: 1 }); }
+    let edges = [sys.x0, ...bl.map((b) => b.x0).filter((x) => x > sys.x0 + 1.0 * s0.d && x < sys.x1 - 2.0 * s0.d), sys.x1];   // (a final repeat's thin line 1–2 spaces from the end is no bar)
     // content (noteheads, rests, multi-bar rests, TAB digits) in each measure; an empty first "measure" is the
     // clef / key / time area before a start-repeat bar line and is not a bar
     const content = notation.filter((g) => ((g.cp >= 0xe0a0 && g.cp <= 0xe0ff) || (g.cp >= 0xe4e0 && g.cp <= 0xe4ff) || (g.cp >= 0xe500 && g.cp <= 0xe50f)) && g.y >= sys.top - 6 * s0.d && g.y <= sys.bottom + 6 * s0.d).map((g) => g.x + g.w / 2);
     for (const it of vec.items) if (!it.pua && /^[\dX()\s.]+$/.test(it.s) && sys.staves.some((s) => s.tab && it.y >= s.top - 0.2 * s.d && it.y <= s.bottom + 1.2 * s.d)) content.push(it.x + it.w / 2);
+    // noteheads some engravers draw as filled PATHS (no music-font text at all): notehead-sized shapes on or near a staff
+    for (const b of vec.blobs || []) {
+      const w = b.x1 - b.x0, h = b.y1 - b.y0, cy = (b.y0 + b.y1) / 2;
+      if (w >= 0.9 * s0.d && w <= 2.0 * s0.d && h >= 0.6 * s0.d && h <= 1.5 * s0.d && sys.staves.some((st) => cy >= st.top - 4 * st.d && cy <= st.bottom + 4 * st.d)) content.push((b.x0 + b.x1) / 2);
+    }
     sys.content = content.sort((a, b) => a - b);
     // ... but only when it is narrow or ends on a double / repeat bar line: an empty REAL first bar (a whole-bar rest
     // whose glyph a print left unreadable) ends on a single bar line and is kept
@@ -15583,7 +16305,7 @@ function pdfScoreLayout(vec) {
     g.sort((a, b) => a.x - b.x);
     const main = g.reduce((m, it) => (it.h > m.h ? it : m), g[0]);
     const x0 = g[0].x, x1 = Math.max(...g.map((it) => it.x + it.w));
-    words.push({ s: g.map((it) => toText(it.s)).join("").trim(), raw: g.map((it) => it.s).join(""), x: x0, x1, y: main.y, h: main.h,
+    words.push({ s: g.map((it) => toText(it.s)).join("").trim(), raw: g.map((it) => it.s).join(""), x: x0, x1, y: main.y, h: main.h, ids: g.map((it) => it.i),
       parts: g.map((it) => ({ s: toText(it.s), x: it.x, x1: it.x + it.w })),
       top: Math.min(...g.map((it) => it.y - 0.75 * it.h)), bot: Math.max(...g.map((it) => it.y + 0.22 * it.h)), n: g.length });
   }
@@ -15613,15 +16335,38 @@ function _pdfMeasureAt(sys, x) {
   return Math.max(0, e.length - 2);
 }
 
+/** A chord as printed in a PDF's text layer: chordFromWritten, then the spellings Ultimate Guitar's PDFs print that the shared
+ *  grammar refuses ("C79" from a photo is two chords or a misread; as text it is exactly what is on the page). */
+function pdfChordFromText(raw) {
+  const r = chordFromWritten(raw);
+  if (r) return r;
+  const t = String(raw || "").replace(/♯/g, "#").replace(/♭/g, "b").replace(/\s+/g, "").replace(/\u03bf/g, "°").replace(/\u00d8/g, "ø");
+  const m = t.match(/^([A-G][#b]?)(.+)$/);
+  if (!m) return null;
+  const q = m[2].replace(/\(?(?:no|omit)\d+\)?/, "")                 // "E7(no5)", "G6 no5": played as E7, G6
+    .replace(/^(m?)7\((9|11|13)\)$/, "$1$2")                          // "Am7(11)"
+    .replace(/\(\d{1,2}\)$/, "")                                      // "C7M(8)": the fret it is played at
+    .replace(/^j7/, "maj7")                                           // "Fj7"
+    .replace(/\/([#b](?:5|9|11|13)|add\d+)/g, "$1")                   // "C#m7/#5", "Bb7/add13"
+    .replace(/^(m?)79([+-])$/, (_, mm, sg) => mm + "7" + (sg === "+" ? "#" : "b") + "9")   // "D79-"
+    .replace(/^(m?)7(9|11|13)(?=$|[#b])/, "$1$2");                    // "C79", "Ab713", "Eb79#11"
+  return q === m[2] && t === raw ? null : chordFromWritten(m[1] + q);
+}
+
 /** Every page of a score PDF → chord pages (see the block note). vecPages = pdfPageVectors(...) per page.
  *  opts: scale (token pixels per unit, default 1), firstBar (1). */
 function pdfChordPages(vecPages, opts = {}) {
   const scale = opts.scale || 1, L = vecPages.map((v) => pdfScoreLayout(v));
+  // Finale parts in a jazz handwriting font write every chord in small capitals with a LOWERCASE root letter in the
+  // text layer ("f" "7", "b" "m7/e") and draw its sharps / flats as separate music-font glyphs: those words are rebuilt
+  // from the items before anything reads them as chords (a lowercase root would otherwise read as minor)
+  const jz = _pdfJazzChordFont(vecPages) || _pdfJazzSplitFonts(vecPages);
+  if (jz) L.forEach((lay, pi) => { lay.words = _pdfJazzChordWords(vecPages[pi], lay.words, jz); });
   // ---- the document's chord size: the modal font size (in staff spaces) of words that read as chords above a staff
   const sizes = [];
   L.forEach((lay) => lay.systems.forEach((sys, k) => {
     const lo = k ? lay.systems[k - 1].bottom : 0;
-    for (const w of lay.words) if (w.y > lo && w.y <= sys.top + 0.5 * sys.d && w.y >= sys.top - 14 * sys.d && /^[A-G]/.test(w.s) && chordFromWritten(w.s)) sizes.push(w.h / lay.sp);
+    for (const w of lay.words) if (w.y > lo && w.y <= sys.top + 0.5 * sys.d && w.y >= sys.top - 14 * sys.d && /^[A-G]/.test(w.s) && pdfChordFromText(w.s)) sizes.push(w.h / lay.sp);
   }));
   const hist = new Map(); for (const s of sizes) { const b = Math.round(s * 20) / 20; hist.set(b, (hist.get(b) || 0) + 1); }
   const chordSp = [...hist].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] || 1.6;
@@ -15632,13 +16377,13 @@ function pdfChordPages(vecPages, opts = {}) {
   const dl = [], dc = [];
   L.forEach((lay) => lay.systems.forEach((sys, k) => {
     const lo = k ? lay.systems[k - 1].bottom : 0;
-    for (const w of lay.words) if (w.y > lo && w.y <= sys.top + 0.5 * sys.d && w.y >= sys.top - 14 * sys.d && /^[A-G]/.test(w.s) && chordFromWritten(w.s) && sys.content.length) {
+    for (const w of lay.words) if (w.y > lo && w.y <= sys.top + 0.5 * sys.d && w.y >= sys.top - 14 * sys.d && /^[A-G]/.test(w.s) && pdfChordFromText(w.s) && sys.content.length) {
       dl.push(near(sys, w.x + 0.6 * sys.d)); dc.push(near(sys, (w.x + w.x1) / 2));
     }
   }));
   const med = (a) => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 0; };
   const centred = dc.length >= 3 && med(dc) < 0.6 * med(dl);
-  let title = "", artist = "", tuning = "", tempo = null, firstNum = opts.firstBar || 1, nChords = 0, nWords = 0, printed = 0, agree = 0;
+  let title = "", artist = "", tuning = "", tempo = null, tempoAt = Infinity, firstNum = opts.firstBar || 1, nChords = 0, nWords = 0, printed = 0, agree = 0, nRebuilt = 0;
   // page 1 furniture: the biggest words above the first system are the title, then the artist
   if (L[0]) {
     const lay = L[0], top = lay.systems.length ? lay.systems[0].top : lay.height;
@@ -15646,7 +16391,26 @@ function pdfChordPages(vecPages, opts = {}) {
     const above = lay.words.filter((w) => w.y < top && w.h > 1.25 * chordSp * lay.sp);
     const lineOf = (w0) => above.filter((w) => Math.abs(w.y - w0.y) < 0.3 * w0.h && Math.abs(w.h - w0.h) < 0.1 * w0.h).sort((a, b) => a.x - b.x).map((w) => w.s).join(" ");
     const big = above.filter((w) => !/^\d+$/.test(w.s)).sort((a, b) => b.h - a.h || a.y - b.y);
-    if (big[0]) { title = lineOf(big[0]); const second = big.find((w) => w.h < 0.9 * big[0].h); if (second) artist = lineOf(second); }
+    if (big[0]) {
+      title = lineOf(big[0]);
+      // a title set on two lines ("ROCKIN' AROUND THE" / "CHRISTMAS TREE"): the same size, the next baseline(s) down
+      let lastY = big[0].y;
+      for (const w of above.filter((u) => u.y > big[0].y && Math.abs(u.h - big[0].h) < 0.1 * big[0].h).sort((p, q) => p.y - q.y)) {
+        if (w.y - lastY > 1.8 * big[0].h || Math.abs(w.y - lastY) < 0.3 * big[0].h) continue;
+        title += " " + lineOf(w); lastY = w.y;
+      }
+      const second = big.find((w) => w.h < 0.9 * big[0].h); if (second) artist = lineOf(second);
+    }
+    // "Music and Lyrics by" / "Words and Music by" + the name on the line under it (piano / vocal books)
+    if (!artist) {
+      const credit = lay.words.filter((w) => w.y < top && /(?:^|\s)by$/i.test(w.s));
+      for (const by of credit) {
+        const line = lay.words.filter((w) => Math.abs(w.y - by.y) < 0.3 * by.h && w.x <= by.x).sort((a, b) => a.x - b.x).map((w) => w.s).join(" ");
+        if (!/(?:music|words|lyrics|composed|written|arranged)\b/i.test(line)) continue;
+        const name = lay.words.filter((w) => w.y > by.y && w.y - by.y <= 2.2 * by.h && w.x1 > by.x - 12 * by.h && w.x < by.x1 + 12 * by.h).sort((a, b) => a.y - b.y || a.x - b.x);
+        if (name[0]) { artist = name.filter((w) => Math.abs(w.y - name[0].y) < 0.3 * name[0].h).map((w) => w.s).join(" "); break; }
+      }
+    }
     const tw = lay.words.find((w) => /^Tuning\b/i.test(w.s));
     if (tw) tuning = lay.words.filter((w) => Math.abs(w.y - tw.y) < 0.3 * tw.h && w.x >= tw.x).sort((a, b) => a.x - b.x).map((w) => w.s).join(" ").replace(/^Tuning\s*:?\s*/i, "");
   }
@@ -15665,7 +16429,9 @@ function pdfChordPages(vecPages, opts = {}) {
     const nSizes = [];
     for (const ms of meas) {
       const sys = lay.systems[ms.k], d = sys.d;
-      const c = lay.words.filter((w) => /^\d{1,4}$/.test(w.s) && w.y <= sys.top + 0.3 * d && w.y >= sys.top - 4 * d && w.x >= ms.x0 - 2.5 * d && w.x <= ms.x0 + 1.5 * d && w.h < 1.5 * chordSp * sp);
+      let c = lay.words.filter((w) => /^\d{1,4}$/.test(w.s) && w.y <= sys.top + 0.3 * d && w.y >= sys.top - 4 * d && w.x >= ms.x0 - 2.5 * d && w.x <= ms.x0 + 1.5 * d && w.h < 1.5 * chordSp * sp);
+      // Finale prints a system's first bar number under the staff, left of the clef
+      if (!c.length && jz && ms.m === 0) c = lay.words.filter((w) => /^\d{1,4}$/.test(w.s) && w.y > sys.bottom && w.y <= sys.bottom + 4 * d && w.x >= sys.x0 - 6 * d && w.x <= ms.x0 + 1.5 * d && w.h < 1.5 * chordSp * sp);
       if (c.length) { const w = c.sort((a, b) => Math.abs(a.x - ms.x0) - Math.abs(b.x - ms.x0))[0]; ms.cand = w; nSizes.push(w.h); }
     }
     // tuplet numbers can sit at a bar's start too: a bar number has the page's bar-number size
@@ -15675,7 +16441,13 @@ function pdfChordPages(vecPages, opts = {}) {
     // counting from the first printed number; a printed number that rises and lands within 3 of the count wins
     let cur = null, last = -Infinity;
     const firstPrinted = meas.find((ms) => ms.num != null);
-    const start = firstPrinted ? firstPrinted.num - meas.indexOf(firstPrinted) : firstNum;
+    let start = firstPrinted ? firstPrinted.num - meas.indexOf(firstPrinted) : firstNum;
+    // the first page counting back to bar 0 or below: its first system's leading interval(s) are the clef / key area,
+    // not bars (Finale draws a bar line after them when bar 1 opens a repeat)
+    if (pi === 0 && firstPrinted && start < 1) {
+      const drop = Math.min(1 - start, meas.filter((ms) => ms.k === 0).length - 1);
+      if (drop > 0) { meas.splice(0, drop); meas.forEach((ms) => { if (ms.k === 0) ms.m -= drop; }); lay.systems[0].edges = lay.systems[0].edges.slice(drop); start += drop; }
+    }
     // a printed number far from the count is trusted when the next bar's printed number follows it (n, n+1): a
     // multi-bar rest ("10" over one measure: bars 2, then 12), never a lone tuplet "3"
     meas.forEach((ms, i) => {
@@ -15694,17 +16466,25 @@ function pdfChordPages(vecPages, opts = {}) {
     lay.systems.forEach((sys, k) => {
       const d = sys.d, lo = k ? lay.systems[k - 1].bottom + 0.5 * d : 0, s0 = sys.staves[0];
       for (const ts of sys.timeSigs) timeSigs.push({ bar: barIdx(k, _pdfMeasureAt(sys, Math.max(ts.x, sys.edges[0]))), num: ts.num, den: ts.den });
-      const band0 = lay.words.filter((w) => w.top > lo && w.y <= sys.top + 0.5 * d && w.y >= sys.top - 16 * d && !numWords.has(w) && w.x1 > sys.x0 - 2 * d && w.x < sys.x1 + d);
+      const band0 = _pdfRepairChordWords(lay.words.filter((w) => w.top > lo && w.y <= sys.top + 0.5 * d && w.y >= sys.top - 16 * d && !numWords.has(w) && w.x1 > sys.x0 - 2 * d && w.x < sys.x1 + d), vecPages[pi].blobs);
       // two chords set close together can arrive as one word ("G#m7/5-C#9-"): split at a root letter when the whole
       // does not read as a chord and both halves do
       const band = [];
       for (const w of band0) {
+        // chords with a space between them in ONE text item ("Cmaj7 G/D"): pdf.js 2.x joins neighbours of one font even when
+        // they sit at different heights. Each piece starts where its first letter falls along the item.
+        const said = w.s.trim().split(/\s+(?=[A-G])/);
+        if (said.length > 1 && said.every((t) => /^[A-G]/.test(t) && pdfChordFromText(t))) {
+          const full = said.join(" ").length, wide = w.x1 - w.x; let at = 0;
+          for (const t of said) { const x = w.x + (wide * at) / full, x1 = w.x + (wide * (at + t.length)) / full; band.push({ ...w, s: t, x, x1, parts: undefined }); at += t.length + 1; }
+          continue;
+        }
         const pp = w.parts || [];
         let cut = null;
-        if (/^[A-G]/.test(w.s) && !chordFromWritten(w.s)) for (let q = 1; q < pp.length && !cut; q++) {
+        if (/^[A-G]/.test(w.s) && !pdfChordFromText(w.s)) for (let q = 1; q < pp.length && !cut; q++) {
           if (!/^[A-G]/.test(pp[q].s) || /\/$/.test(pp[q - 1].s)) continue;
           const a = pp.slice(0, q).map((u) => u.s).join(""), b = pp.slice(q).map((u) => u.s).join("");
-          if (chordFromWritten(a) && chordFromWritten(b)) cut = q;
+          if (pdfChordFromText(a) && pdfChordFromText(b)) cut = q;
         }
         if (!cut) { band.push(w); continue; }
         const L2 = pp.slice(0, cut), R2 = pp.slice(cut);
@@ -15717,7 +16497,7 @@ function pdfChordPages(vecPages, opts = {}) {
         const a = band[q], b = band[q + 1];
         if (Math.abs(a.y - b.y) > 0.3 * a.h || b.x < a.x1 || b.x - a.x1 > 1.0 * a.h || !/^(?:[#b](?:5|9|11|13))+$/.test(b.s)) continue;
         const joined = a.s + "(" + b.s + ")";
-        if (!chordFromWritten(a.s) || !chordFromWritten(joined)) continue;
+        if (!pdfChordFromText(a.s) || !pdfChordFromText(joined)) continue;
         band.splice(q, 2, { ...a, s: joined, x1: b.x1, parts: [...(a.parts || []), ...(b.parts || [])] });
       }
       // words that are not chords, on one baseline and a space apart, are one phrase ("Solo Continued As Verse",
@@ -15726,7 +16506,7 @@ function pdfChordPages(vecPages, opts = {}) {
       for (let q = 0; q + 1 < band.length; q++) {
         const a = band[q], b = band[q + 1];
         if (Math.abs(a.y - b.y) > 0.3 * a.h || b.x - a.x1 > 0.7 * a.h || b.x < a.x) continue;
-        if (chordFromWritten(a.s) || chordFromWritten(b.s)) continue;
+        if (pdfChordFromText(a.s) || pdfChordFromText(b.s)) continue;
         band.splice(q, 2, { ...a, s: a.s + " " + b.s, x1: b.x1, top: Math.min(a.top, b.top), bot: Math.max(a.bot, b.bot), parts: [...(a.parts || []), ...(b.parts || [])] });
         q--;
       }
@@ -15736,15 +16516,19 @@ function pdfChordPages(vecPages, opts = {}) {
         // the chord's anchor (left edge or centre) snapped to the note / TAB onset under it decides its bar
         const ax = centred ? (w.x + w.x1) / 2 : w.x + 0.6 * d;
         let ox = ax, bd = 1.5 * d; for (const c of sys.content) { const dd = Math.abs(c - ax); if (dd < bd) { bd = dd; ox = c; } }
-        const s = w.s, m = _pdfMeasureAt(sys, centred || ox !== ax ? ox : w.x), bar = barIdx(k, m);
+        // (a jazz-font part has no SMuFL noteheads to snap to; Finale starts the chord a little before its note, so its bar is
+        // the one under the root letter's middle, not its left edge)
+        const s = w.s, m = _pdfMeasureAt(sys, centred || ox !== ax ? ox : w.jazz ? w.x + 0.6 * w.h : w.x), bar = barIdx(k, m);
         // tempo: "♩ = 120" (the note is a SMuFL glyph, so the phrase starts at "="; an iOS reprint's "=" and "120" were
         // joined into one phrase above)
         const tm = s.match(/=\s*(\d{2,3})(?:\.\d+)?(?!\d)/);
-        if (tm) { if (tempo == null) tempo = +tm[1]; continue; }
+        // several marks: the song's tempo is the one that comes first in time, not the one engraved highest
+        if (tm) { const at = pi * 1e5 + bar + ax / 1e5; if (at < tempoAt) { tempoAt = at; tempo = +tm[1]; } continue; }
         if (/=/.test(s)) continue;
         const label = s.match(/^\[(.+)\]$/) ? s.slice(1, -1).trim() : PDF_TEXT.sectionWords.test(s) || /:$/.test(s) ? s.replace(/:$/, "").trim() : null;
         // a lone capital in a box (or a size above the chords) is a rehearsal mark, not a chord
-        const single = /^[A-Z]\d?$/.test(s);
+        // (never "X": a dead note on the top string sits right where a mark would)
+        const single = /^[A-WYZ]\d?$/.test(s);
         const big = w.h > 1.08 * chordSp * sp;
         // a section label belongs to the bar its left edge is in — unless it straddles a bar line with its centre ON
         // that line (within a space): UG centres some labels and rehearsal letters on the bar that starts the section,
@@ -15756,16 +16540,20 @@ function pdfChordPages(vecPages, opts = {}) {
         };
         if (label) { sections.push({ bar: secBar(), name: label.replace(/[\s/:–-]+$/, "") || label, x: w.x, k }); continue; }
         if (single && (big || _pdfBoxed(vecPages[pi], w, d))) { sections.push({ bar: secBar(), name: s, x: w.x, k, letter: true }); continue; }
-        const r = /^[A-G]/.test(s) || /^N\.?C\.?/.test(s) ? chordFromWritten(s) : null;
+        // in a jazz-font part every chord was rebuilt from its glyphs: any other word ("Funky", "Ballad") is not one
+        if (jz && !w.jazz && !/^N\.?C\.?/.test(s)) continue;
+        const r = /^[A-G]/.test(s) || /^N\.?C\.?/.test(s) ? pdfChordFromText(s) : null;
         // an unread chord-like word is kept (unread) for the user to fix — not a direction in capitals ("DOUBLE-TIME")
-        const chordLike = /^[A-G][^\s]{0,13}$/.test(s) && !/\ufffd/.test(s) && !/[A-Z]{2}/.test(s.replace(/\/[A-G][#b]?$/, "").replace(/MA7|MAJ7?/, "")) && w.h <= 1.25 * chordSp * sp && w.h >= 0.7 * chordSp * sp;
+        const chordLike = (/^[A-G][^\s]{0,13}$/.test(s) || (/^[A-G]\S+\s/.test(s) && s.length < 20 && pdfChordFromText(s.split(/\s+/)[0]))) && !/\ufffd/.test(s) && !/[A-Z]{2}/.test(s.replace(/\/[A-G][#b]?$/, "").replace(/MA7|MAJ7?/, "")) && w.h <= 1.25 * chordSp * sp && w.h >= 0.7 * chordSp * sp;
         if (!r && !chordLike) continue;
         if (r && (w.h > 1.25 * chordSp * sp || w.h < 0.6 * chordSp * sp)) continue;
         const e0 = sys.edges[m], e1 = sys.edges[m + 1], c0 = sys.content.find((x) => x >= e0 && x < e1);
         const from = c0 != null ? Math.min(c0, ox) - 0.5 * d : e0, frac = Math.max(0, Math.min(0.999, (ox - from) / Math.max(1, e1 - from)));
         tokens.push({ x0: w.x * scale, y0: w.top * scale, x1: w.x1 * scale, y1: w.bot * scale, staff: k, bar, frac, row: 0, text: s, vector: true });
-        reads.push(r ? { name: r.name, raw: s, prob: 1, parsed: r.parsed, alternatives: [], source: "text", ...(r.noChord ? { noChord: true } : {}) } : null);
+        const rp = w.repaired;
+        reads.push(r ? { name: r.name, raw: s, prob: rp ? rp.prob : 1, parsed: r.parsed, alternatives: rp ? rp.alternatives.filter((x) => x !== r.name) : [], source: rp ? "text+shape" : "text", ...(rp ? { rebuilt: rp.shape || "gap" } : {}), ...(r.noChord ? { noChord: true } : {}) } : null);
         if (r) nChords++;
+        if (r && rp) nRebuilt++;
       }
     });
     // a rehearsal letter and a section name at the same bar are one section: keep the name
@@ -15779,8 +16567,110 @@ function pdfChordPages(vecPages, opts = {}) {
       sections: secs.map(({ bar, name }) => ({ bar, name })), timeSigs, vector: true };
     return { layout, reads };
   });
-  return { pages, title, artist, tuning, tempo, chords: nChords, words: nWords, chordSize: chordSp, numbering: { printed, agree }, align: centred ? "centre" : "left",
+  return { pages, title, artist, tuning, tempo, chords: nChords, rebuilt: nRebuilt, words: nWords, chordSize: chordSp, numbering: { printed, agree }, align: centred ? "centre" : "left",
     ok: nChords > 0 && pages.some((p) => p.layout.bars > 0) };
+}
+
+/* The chord font of a Finale jazz-font part: the text font whose items include lone LOWERCASE root letters (a-g) and
+   chord qualities, far more lowercase roots than capital ones. null for every other PDF (MuseScore / UG write chords
+   as one capitalised word). */
+const _PDF_JAZZ_QUAL = /^(?:maj7|maj9|ma7|m7b5|m7|m9|m6|m11|m|7|9|11|13|6|69|6\/9|sus|sus2|sus4|7sus4|dim|dim7|aug|add9|\+)$/i;
+function _pdfJazzChordFont(vecPages) {
+  const st = new Map();
+  for (const v of vecPages) for (const it of v.items) {
+    if (it.pua) continue;
+    const s = it.s.trim(), q = st.get(it.f) || { lo: 0, up: 0, qual: 0 };
+    if (/^[a-g]$/.test(s)) q.lo++; else if (/^[A-G]$/.test(s)) q.up++; else if (_PDF_JAZZ_QUAL.test(s)) q.qual++;
+    st.set(it.f, q);
+  }
+  const best = [...st].filter(([, q]) => q.lo >= 6 && q.lo >= 3 * q.up && q.qual >= 2).sort((a, b) => b[1].lo + b[1].qual - (a[1].lo + a[1].qual))[0];
+  return best ? best[0] : null;
+}
+
+/* The same Finale parts printed through another PDF driver (Bullzip, 2013-14) arrive with the chord font cut in two: the
+   root letters in one embedded font ("g", "a", "/b", "g/a a/b"), the qualities in another ("m7", "Maj7") that may also
+   hold a few words of text. → { root, quals: Set } or null. Only asked when no single font holds both, so files that
+   read before are untouched. The root font must hold (almost) nothing but roots, and the qualities must sit right after
+   one of its letters — a lyric or a fingering font passes neither. */
+// a PIECE of a quality drawn as several items ("m7(" · ♭ · "5" · ")"); only ever joined to a root it sits right after
+const _PDF_JAZZ_PIECE = /^(?:maj|ma|m|dim|sus|aug|add|alt|\d+|[()+,\/-])+$/i;
+const _PDF_JAZZ_ROOTS = /^\/?[a-g](?:\/[a-g])?(?:\s+\/?[a-g](?:\/[a-g])?)*$/;
+function _pdfJazzSplitFonts(vecPages) {
+  const st = new Map();
+  for (const v of vecPages) for (const it of v.items) {
+    const s = it.s.trim(); if (it.pua || !s) continue;
+    const q = st.get(it.f) || { n: 0, root: 0 };
+    q.n++; if (_PDF_JAZZ_ROOTS.test(s)) q.root++;
+    st.set(it.f, q);
+  }
+  const best = [...st].filter(([, q]) => q.root >= 6 && q.root >= 0.9 * q.n).sort((a, b) => b[1].root - a[1].root)[0];
+  if (!best) return null;
+  const root = best[0], hits = new Map(), other = new Set();   // other = fonts that hold anything besides qualities
+  for (const v of vecPages) {
+    const R = v.items.filter((it) => it.f === root);
+    for (const it of v.items) {
+      if (it.s.trim() && !_PDF_JAZZ_QUAL.test(it.s.trim())) other.add(it.f);
+      if (it.pua || it.f === root || !_PDF_JAZZ_QUAL.test(it.s.trim()) || /^\d+$/.test(it.s.trim()) && it.s.trim() !== "7") continue;
+      if (R.some((r) => Math.abs(r.y - it.y) < 0.5 * r.h && it.x - (r.x + r.w) > -0.3 * r.h && it.x - (r.x + r.w) < 0.8 * r.h)) hits.set(it.f, (hits.get(it.f) || 0) + 1);
+    }
+  }
+  const quals = new Set([...hits].filter(([f, n]) => n >= 2 || !other.has(f)).map(([f]) => f));   // a font of its own for one "+" counts
+  return quals.size ? { root, quals } : null;
+}
+/* One item of a root font can hold several chords ("g/a a/b": the reader joined them over the gap). Split at the spaces;
+   the letters are ~0.45 em wide, the first piece starts where the item starts and the last ends where it ends. */
+function _pdfSplitRootItem(it) {
+  const parts = it.s.trim().split(/\s+/); if (parts.length < 2) return [it];
+  const wid = (p) => Math.min(it.w / parts.length, p.length * 0.45 * it.h), w0 = wid(parts[0]), wn = wid(parts[parts.length - 1]);
+  const a = it.x, b = it.x + it.w - wn;
+  return parts.map((p, k) => ({ ...it, s: p, x: a + ((b - a) * k) / (parts.length - 1), w: k === 0 ? w0 : k === parts.length - 1 ? wn : wid(p) }));
+}
+
+/* Rebuild a page's chord words for a jazz-font part (font f, or { root, quals } when the font was cut in two): each lone lowercase root letter takes the chord-font items
+   just right of it on its line (the quality is smaller and raised, so it is not in plain reading order), at most one
+   accidental glyph right after the root and one after a slash bass (a key signature's sharps sit close by), and any
+   accidental drawn INSIDE the quality ("7(" "#" "9)") at its place by x. Layout words holding any of those items are
+   replaced by the rebuilt chords; every other word stays. */
+function _pdfJazzChordWords(vec, words, f) {
+  const cut = f && f.quals ? f : null, inRoot = (it) => it.f === (cut ? cut.root : f);
+  const items = vec.items.map((it, i) => ({ ...it, i, s: it.s.trim() })).filter((it) => it.s).flatMap((it) => (cut && inRoot(it) ? _pdfSplitRootItem(it) : [it]));
+  const cf = items.filter((it) => inRoot(it) || (cut && cut.quals.has(it.f) && _PDF_JAZZ_PIECE.test(it.s))), acc = items.filter((it) => !cf.includes(it) && /^[#b]$/.test(it.s));
+  // a root item: one letter (the font writes most roots lowercase, a few in capitals) or a whole slash chord ("g/b")
+  const isRoot = (it) => /^[a-gA-G](?:\/[a-gA-G])?$/.test(it.s);
+  const roots = cf.filter(isRoot).map((it) => ({ parts: [it], x0: it.x, x1: it.x + it.w, y: it.y, size: it.h }));
+  // the font cut in two can be cut further: "G7(#9)" = "7(" and ")" in one font, "9" in another. A digit or ")" of any font
+  // joins a quality whose parenthesis is still open; and a piece never sits below its root (a triplet's "3" does)
+  const isOpen = (r) => { const t = r.parts.map((p) => p.s).join(""); return t.lastIndexOf("(") > t.lastIndexOf(")"); };
+  const tails = cut ? items.filter((it) => !cf.includes(it) && /^(?:(?:5|9|11|13)\)?|\))$/.test(it.s)) : [], isTail = new Set(tails);
+  for (const it of [...cf.filter((u) => !isRoot(u)), ...tails].sort((p, q) => p.x - q.x)) {
+    const low = (r) => cut && !_PDF_JAZZ_QUAL.test(it.s) && !/^\/[a-g]/.test(it.s) && it.y > r.y + 0.15 * r.size;
+    const w = roots.filter((r) => Math.abs(r.y - it.y) < 0.5 * r.size && it.x >= r.x0 && it.x - r.x1 < 0.8 * r.size && !low(r)).sort((p, q) => q.x0 - p.x0)[0];
+    if (w && (!isTail.has(it) || isOpen(w))) { w.parts.push(it); w.x1 = Math.max(w.x1, it.x + it.w); }
+  }
+  const used = new Set(), out = [];
+  for (const w of roots) {
+    const mine = [];
+    const sharpless = (x) => cut && w.parts.some((p) => /[be]$/i.test(p.s) && Math.abs(p.x + p.w - x) < 1e-6);   // no B♯ / E♯ chord: that sharp belongs to a note
+    const near = (x) => acc.filter((g) => !(g.s === "#" && sharpless(x)) && !used.has(g.i) && Math.abs(g.y - w.y) < 0.9 * w.size && g.x > x - 0.15 * w.size && g.x < x + 0.45 * w.size).sort((p, q) => p.x - q.x)[0];
+    const take = (g) => { used.add(g.i); mine.push(g); return g.s === "b" ? "b" : "#"; };
+    const root = w.parts[0], rs = root.s.match(/^([a-gA-G])(?:\/([a-gA-G]))?$/);
+    // a slash chord in one item ("d/f"): the accidental printed right after it is the bass's (one on the root would have cut the item in two)
+    let txt = rs[2] ? (() => { const a2 = near(root.x + root.w); return rs[1].toUpperCase() + "/" + rs[2].toUpperCase() + (a2 ? take(a2) : ""); })() : (() => { const a1 = near(root.x + root.w); return rs[1].toUpperCase() + (a1 ? take(a1) : ""); })();
+    for (const part of w.parts.slice(1)) {
+      const m = part.s.match(/^(.*?)\/([a-g])(.*)$/);
+      if (m) { const a2 = near(part.x + part.w); txt += m[1] + "/" + m[2].toUpperCase() + (a2 ? take(a2) : "") + m[3]; continue; }
+      let str = part.s;
+      const inside = acc.filter((g) => !used.has(g.i) && Math.abs(g.y - w.y) < 0.9 * w.size && g.x > part.x && g.x < part.x + part.w + 0.3 * w.size);
+      for (const g of inside.sort((p, q) => q.x - p.x)) { const k = Math.min(str.length, Math.max(1, Math.round(((g.x - part.x) / Math.max(1e-6, part.w)) * str.length))); str = str.slice(0, k) + take(g) + str.slice(k); }
+      txt += str;
+    }
+    txt = txt.replace(/\s+/g, "");
+    const all = [...w.parts, ...mine], x1 = Math.max(w.x1, ...mine.map((g) => g.x + g.w));
+    out.push({ s: txt, raw: txt, x: w.x0, x1, y: w.y, h: w.size, ids: all.map((it) => it.i), parts: [{ s: txt, x: w.x0, x1 }],
+      top: Math.min(...all.map((it) => it.y - 0.75 * it.h)), bot: Math.max(...all.map((it) => it.y + 0.22 * it.h)), n: all.length, jazz: true });
+  }
+  const taken = new Set(out.flatMap((w) => w.ids));
+  return [...words.filter((w) => !(w.ids || []).some((i) => taken.has(i))), ...out].sort((a, b) => a.y - b.y || a.x - b.x);
 }
 
 /* a word enclosed by four strokes (a boxed rehearsal letter) */
@@ -15794,6 +16684,76 @@ function _pdfBoxed(vec, w, d) {
     if (vt && sy0 <= w.top + 0.2 * d && sy1 >= w.bot - 0.2 * d && sy1 - sy0 < 4 * (w.bot - w.top + 2 * d)) { if (s.x0 >= x0 && s.x0 < w.x + 0.2 * d) l = true; if (s.x0 <= x1 && s.x0 > w.x1 - 0.2 * d) r = true; }
   }
   return l && r && t && b;
+}
+
+/* Chord symbols whose text layer is INCOMPLETE (2026-12-18). Some engravers (a Hal Leonard / Sibelius piano-vocal book,
+   its iOS reprint) draw the ♭ / ♯ — and parentheses — of a chord symbol as filled paths, not text: the text layer holds
+   "A" … "6(" … "9)" for "A♭6(♭9)", and each gap a shape leaves splits the word, so "6" alone was dropped as no chord and
+   "A" was read at 100 %. Each chord word that starts with a root letter is rebuilt by walking right along its line over
+   the words and the small shapes (pdfPageVectors `blobs`) that follow it, each within ~0.8 of the letter height:
+   - a shape is read against the baseline of the text before it: sitting on the line = ♭; reaching below it and
+     wide = ♯ (a natural looks like a sharp — chord symbols don't use one); reaching below it and narrow = "(" / ")".
+   - a word is taken if it isn't a new chord (a root letter not after "/") and is the same size or raised — never a
+     smaller, unraised word (a bar number).
+   The longest prefix that reads as a chord wins. → words with `repaired: { prob, alternatives, shape }`: a clear flat /
+   sharp 0.9 / 0.85, an unclear shape 0.6 (it lands in "To check" with the other spellings), words only joined 0.95. */
+function _pdfShapeGlyph(b, base, hh) {
+  const gw = b.x1 - b.x0, gh = b.y1 - b.y0, below = (b.y1 - base) / hh, asp = gw / Math.max(1e-6, gh);
+  if (below <= 0.2) return { t: "b", prob: asp <= 0.45 ? 0.9 : 0.6 };
+  if (asp >= 0.36) return { t: "#", prob: 0.85 };
+  return { t: "paren", prob: 0.9 };
+}
+function _pdfRepairChordWords(words, blobs) {
+  const out = words.slice().sort((a, b) => a.y - b.y || a.x - b.x), used = new Set();
+  for (let i = 0; i < out.length; i++) {
+    const a = out[i];
+    if (used.has(a) || a.jazz || !/^[A-G]/.test(a.s) || a.s.length > 14) continue;
+    const h = a.h, base = a.y;
+    const sameLine = (y) => Math.abs(y - base) <= 0.55 * h || (y < base && y >= base - 0.65 * h);
+    const ws = out.filter((w) => w !== a && !used.has(w) && sameLine(w.y) && w.x >= a.x1 - 0.1 * h && w.x - a.x1 <= 3 * h).map((w) => ({ w, x0: w.x, x1: w.x1 }));
+    const bs = (blobs || []).filter((b) => b.x0 >= a.x1 - 0.15 * h && b.x0 - a.x1 <= 3 * h && b.y1 > base - 1.3 * h && b.y0 < base + 0.5 * h &&
+      b.y1 - b.y0 >= 0.4 * h && b.y1 - b.y0 <= 1.6 * h && b.x1 - b.x0 <= 0.7 * h).map((b) => ({ b, x0: b.x0, x1: b.x1 }));
+    if (!bs.length && !ws.length) continue;
+    const seq = [...ws, ...bs].sort((p, q) => p.x0 - q.x0);
+    let cur = a.s, end = a.x1, open = 0, shapes = [], minProb = 1, taken = [], best = null, prevBase = base, prevH = h;
+    for (let k = 0; k < seq.length; k++) {
+      const el = seq[k];
+      if (el.x0 - end > 0.8 * h) break;
+      let add;
+      if (el.w) {
+        const w = el.w;
+        if (/^[A-G]/.test(w.s) && !/\/$/.test(cur)) break;                                    // the next chord
+        if (!(w.h >= 0.85 * h || w.y < base - 0.12 * h)) break;                                 // a smaller, unraised word
+        if (!/^[0-9a-zA-Z#b+°øΔ()\/-]{1,10}$/.test(w.s)) break;
+        add = w.s; prevBase = w.y; prevH = w.h;
+      } else {
+        // a shape is read against the text BEFORE it: an accidental belongs to the letter or digit it follows (the root's
+        // ♭ sits on the root's baseline even when the quality after it is raised)
+        const g = _pdfShapeGlyph(el.b, prevBase, prevH);
+        if (g.t === "paren") { add = open ? ")" : "("; open = open ? 0 : 1; }
+        else add = g.t;
+        shapes.push(g.t === "paren" ? add : g.t); minProb = Math.min(minProb, g.prob);
+      }
+      cur += add; end = el.x1; taken.push(el);
+      const tryS = open ? cur + ")" : cur;
+      if (chordFromWritten(tryS)) best = { s: tryS, n: taken.length, prob: minProb, shapes: shapes.slice(), end };
+      else if (!/[(\/#b]$/.test(cur) && !/\($/.test(cur) && k + 1 < seq.length && !chordFromWritten(cur + "") && cur.length > a.s.length + 6) break;
+    }
+    if (!best || best.s === a.s) continue;
+    const take = taken.slice(0, best.n), tw = take.filter((e) => e.w).map((e) => e.w);
+    const acc = best.shapes.filter((t) => t === "b" || t === "#");
+    const alts = [];
+    if (acc.length === 1) {
+      // the other readings of the one accidental, for the review list
+      const at = best.s.indexOf(acc[0], 1);
+      for (const o of ["b", "#", ""]) if (o !== acc[0] && at > 0) { const r = chordFromWritten(best.s.slice(0, at) + o + best.s.slice(at + 1)); if (r) alts.push(r.name); }
+    }
+    for (const w of tw) used.add(w);
+    Object.assign(a, { s: best.s, x1: Math.max(a.x1, best.end), top: Math.min(a.top, ...tw.map((w) => w.top)), bot: Math.max(a.bot, ...tw.map((w) => w.bot)),
+      parts: [...(a.parts || []), ...tw.flatMap((w) => w.parts || [])],
+      repaired: { prob: acc.length ? best.prob : 0.95, alternatives: alts, shape: best.shapes.join("") || "gap" } });
+  }
+  return out.filter((w) => !used.has(w));
 }
 
 /* ==== UI READINGS (redesign step 3, 2026-11-27) ===============================
@@ -15966,24 +16926,63 @@ function classifyPdfText(strings) {
  * AlphaTex — the same text the Tab view draws — so edits, transposition and audio-derived charts
  * (which have no file) all go across. Pure; the UI stores it and navigates. */
 const EDIT_HANDOFF_KEY = "csm:edit:v1";
-const EDIT_HANDOFF_URL = "/chord-sheet-maker/?import=edit";
-function buildEditEnvelope({ title, alphatex, createdAt, open } = {}) {
+function buildEditEnvelope({ title, alphatex, createdAt, open, hub } = {}) {
   const text = typeof alphatex === "string" ? alphatex : "";
   if (!text.trim()) throw new Error("There is no tab to send (the chart has no notes on strings).");
-  return { v: 1, source: "tab-translator-pro", createdAt: createdAt || new Date().toISOString(), title: (title && String(title).trim()) || "Tab", alphatex: text, open: open === "chart" ? "chart" : "write" };
+  return { v: 1, source: "tab-translator-pro", createdAt: createdAt || new Date().toISOString(), title: (title && String(title).trim()) || "Tab", alphatex: text, open: open === "chart" ? "chart" : "write", ...(hub ? { hub } : {}) };
+}
+
+/* ===================== SAVE TO BAND MAVERICK PRO (blhq:inbox:v1) =====================
+ * What goes back to a Band Maverick Pro song (contract: chord-sheet-maker/docs/HANDOFF-CONTRACT.md): the chart as
+ * CSMPN, which opens in Chord Sheet Maker Pro to edit, and the chord grid as an SVG, which its Stage Mode shows.
+ * The file names carry the part ("Peg - Bass.csmpn"): Band Maverick Pro takes the same app + song + file names as a newer
+ * copy of the same chart, so the bass chart must not replace the guitar chart. Pure; the UI sends it. */
+/* Which song a chart belongs to: `tie` = { hub, name }, the reference and the name of the FILE that arrived with it. A file the
+ * player picks later under the same name is another file, so it ends the tie. */
+const hubForFile = (tie, name) => (tie && tie.hub && name && tie.name === name ? tie.hub : null);
+const hubTieAfterPick = (tie, name) => (tie && tie.name === name ? null : tie);
+const HUB_SCORE_EXT = /\.(gp|gp[3-7x]|ptb|xml|musicxml|mxl|midi?|zip|pdf|alphatex|atex|tex|cho|crd|pro|chordpro|chopro|txt|mp3|m4a|wav|aac|ogg|flac|mp4|mov|aiff?|caf|png|jpe?g|webp|heic)$/i;
+const HUB_GRID_WIDTH = 600;   // Stage Mode draws it as wide as the screen: 20 px chords are 12.5 px on an iPhone, 27 on an iPad
+const _hubFileName = (s) => String(s || "").replace(/[\u0000-\u001f\u007f\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+function hubChart(score, opts = {}) {
+  const bars = (score && score.bars) || [];
+  if (!bars.some((b) => (b.events || []).some((e) => e.symbol && e.symbol !== "—"))) throw new Error("There are no chords in this chart to save.");
+  const title = String(opts.title || "").trim().replace(HUB_SCORE_EXT, "").trim() || "Untitled";
+  const parts = score.parts || [], part = parts.length > 1 ? parts.find((p) => p.index === score.partIndex) : null;
+  // two parts whose names give one file name ("Guitar" twice) get their number, or the second would replace the first over there
+  const label = (p) => String(p.name || "").trim() || `Part ${p.index + 1}`, fileOf = (p) => _hubFileName(`${title} - ${label(p)}`).toLowerCase();
+  const twin = !!part && parts.some((p) => p.index !== part.index && fileOf(p) === fileOf(part)), tail = twin ? ` (part ${part.index + 1})` : "";
+  const partName = part ? label(part) + tail : "";
+  const base = (part ? _hubFileName(`${title} - ${label(part)}`).slice(0, 120 - tail.length).trim() + tail : _hubFileName(title)) || "Chart";
+  const key = opts.key ? _exportKeyName(opts) : "", ts = (score.timeSig || [4, 4]).join("/"), bpm = Math.round(Number(opts.tempo));
+  const song = { title };
+  if (String(opts.composer || "").trim()) song.artist = String(opts.composer).trim();
+  if (key) song.key = key;
+  if (bpm >= 20 && bpm <= 400) song.bpm = bpm;
+  song.timeSig = ts;
+  const subtitle = [partName, key ? `Key ${key}` : "", song.bpm ? `♩=${song.bpm}` : "", ts].filter(Boolean).join(" · ");
+  return {
+    song,
+    artifacts: [
+      { kind: "chart", format: "csmpn", name: base + ".csmpn", text: scoreToCSMPN(score, { ...opts, title }) },
+      { kind: "chart", format: "svg", name: base + ".svg", role: "stage", text: scoreToGridSVG(score, { title, subtitle, overrides: opts.overrides, width: HUB_GRID_WIDTH }) },
+    ],
+  };
 }
 
 export {
+  hubChart, hubForFile, hubTieAfterPick,
   CHORD_GRAMMAR_VERSION, CG_NOTE_PC, CG_SUFFIX_ALIASES, cgClean, cgNotePc, cgEuropean, chordSuffixFormula, cgBuild,
   canonicalChordSuffix, splitChordName, parseChordName, isChordName, CG_CANONICAL_SPELLING, formatChordName,
   sameChordName, CHORD_GRAMMAR,
   synthVoice, synthVoiceGain, synthBus,
   sniffFile, classifyPdfText,
+  FULL_RECORD, isFullRecord, _blendFrames,
   readChord, SECTION_KINDS, sectionKind, waveformPeaks,
   chordOcrSplitRead,
-  PDF_TEXT, pdfPageVectors, pdfScoreLayout, pdfChordPages, _pdfBoxed, _pdfMeasureAt,
-  SCORE_LINK, unrollRepeatOrder, scorePartNotes, scoreLinkParts, scoreHarmonyGrid, linkBeatDTW, linkJumpDTW, linkFormBlocks, linkOrderFromPath, linkOrderOpts, linkScoreToAudio, linkSecToQ, linkQToSec,
-  analyzeAudioWithScore, linkedChartScore, SCORE_TAB, SCORE_TAB_FOLLOW, scoreTabNotes, scoreInformedTab, _crnnPeak, _scoreTabTuning, _validPins, _pinnedShape, STEM_COMPARE, scorePartRole, matchStemsToParts, compareStemsToScore, _partNotesSec, _GM_DRUM_CLASS, LYRIC_ASSIGN, _lyricChunks, _hyphenate, assignLyricText, _gpLyrics, _extendOverTies, _assignLyricLines, _gpifTrackTuning, _gpifLyrics, _beatLyricSyllables, _musicXmlLyrics, lyricPassOrder, scoreInPassOrder, _sheetScore, scoreLyricSyllables, lyricMapFromSyllables, scoreQToSec, linkedLyricMap, lyricMapToText, scoreLinkPriorGrid, _harmonyOfParts, _scorePriorBonus, _sameChordClass, _linkFeat, _linkBeatGrids,
+  PDF_TEXT, pdfChordFromText, pdfPageVectors, pdfScoreLayout, pdfChordPages, _pdfBoxed, _pdfShapeGlyph, _pdfRepairChordWords, _pdfJazzChordFont, _pdfJazzSplitFonts, _pdfJazzChordWords, _PDF_JAZZ_QUAL, _pdfMeasureAt,
+  SCORE_LINK, unrollRepeatOrder, scorePartNotes, scoreLinkParts, scoreHarmonyGrid, linkBeatDTW, linkJumpDTW, linkFormBlocks, linkOrderFromPath, linkOrderOpts, linkScoreToAudio, _linkEvenHolds, linkSecToQ, linkQToSec,
+  analyzeAudioWithScore, linkedChartScore, sheetChordsOnLink, _barChordSigs, snapSectionsToChanges, applySectionOverrides, SCORE_TAB, SCORE_TAB_FOLLOW, scoreTabNotes, scoreInformedTab, _crnnPeak, _scoreTabTuning, _validPins, _pinnedShape, STEM_COMPARE, scorePartRole, matchStemsToParts, compareStemsToScore, _partNotesSec, _GM_DRUM_CLASS, LYRIC_ASSIGN, _lyricChunks, _hyphenate, assignLyricText, _gpLyrics, _extendOverTies, _assignLyricLines, _gpifTrackTuning, _gpifLyrics, _beatLyricSyllables, _musicXmlLyrics, lyricPassOrder, scoreInPassOrder, _sheetScore, scoreLyricSyllables, lyricMapFromSyllables, scoreQToSec, linkedLyricMap, lyricMapToText, scoreLinkPriorGrid, _harmonyOfParts, _scorePriorBonus, _sameChordClass, _linkFeat, _linkBeatGrids,
   makeMask,
   popcount,
   rotateRight,
@@ -16108,9 +17107,6 @@ export {
   romanFor,
   keyName,
   _ovSym,
-  _ABC_LTR,
-  _ABC_ACC,
-  midiToAbc,
   _gcd,
   abcDur,
   _abcChordName,
@@ -16218,10 +17214,11 @@ export {
   transcribeChordsBeatSync,
   analyzeAudioChords,
   resampleTo,
+  foldToStereo,
   logFreqSpectrogram,
   nnlsChromagram,
-  chordStatesV2,
-  hmmChordDecode,
+  CHORD_MODEL, chordModelLogp, _chordModelScore, CHORD_NET, chordNetCqt, chordNetTuning, chordNetWindows, chordModelFromAudio, chordStatesV2,
+  hmmChordDecode, _scoreChangePrices,
   repetitionSmooth, tieChordEvidence, linkTieKeyAt, sectionTieKeyAt,
   transcribeChordsV2,
   analyzeAudioChordsV2,
@@ -16229,7 +17226,7 @@ export {
   keyLockPenalties,
   removeChordEvents,
   mergeShortChords,
-  stemRoleFromName,
+  GUITAR_TAB_SOURCE, stemEnergy, guitarTabSource, stemRoleFromName,
   STEM_ROLE_NAMES,
   transcribeDrums,
   drumPattern,
@@ -16280,7 +17277,6 @@ export {
   alignPcmToScore,
   describeScore,
   scoreToMusicPrompt,
-  _CHORD_RE,
   _CHORD_LINE_MARK,
   isChordToken,
   isChordBracket,
@@ -16290,16 +17286,14 @@ export {
   _trimEdges,
   _cleanLabel,
   _isBareSectionLabel,
-  parseLyrics,
+  parseLyrics, chordTextToScore,
   lyricsToText,
   VOICING_DICT_KEYS,
-  CHORD_SUFFIX_ALIASES,
   voicingFormula,
   parseChordSymbolForVoicings,
   _vcDictSuffix,
   normalizeDictPosition,
   assignChordFingers,
-  voicingSignature,
   DROP_STRING_SETS,
   dropVoicings,
   triadVoicings,
@@ -16452,6 +17446,6 @@ export {
   scoreToGridSVG,
   transcribeDrumEvents, DRUM_CLASSES, DRUM_PIECE_CLASS, DRUM_NOTATION,
   drumLikeness, OAF_DRUMS, OAF_DRUM_PIECES, oafDrumLogMel, oafDrumInput, oafDrumWindows, oafDrumHits, transcribeDrumsWithModel,
-  CHORD_OCR, _ocrAdaptiveInk, _ocrStaves, _ocrBarlines, _ocrLeadBand, _ocrComponents, _ocrChordRow, chordPageLayout, chordOcrInput, ctcBeam, chordFromWritten, chordOcrRead, chordOcrNumber, _ocrAnchorBars, _ocrPlace, _ocrSystems, _ocrIsGrid, chordPageScore, chordChartScore, chordChartVoicing, chordChartWithOverrides, readChordPage, ocrReviewItems,
-  EDIT_HANDOFF_KEY, EDIT_HANDOFF_URL, buildEditEnvelope,
+  CHORD_OCR, _ocrAdaptiveInk, _ocrStaves, _ocrBarlines, _ocrLeadBand, _ocrComponents, _ocrChordRow, chordPageLayout, chordOcrInput, ctcBeam, chordFromWritten, chordOcrRead, chordOcrNumber, _ocrAnchorBars, _ocrPlace, _ocrSystems, _ocrIsGrid, chordPageScore, chordChartScore, chordChartVoicing, insertChordOverrides, diatonicChords, chordChartWithOverrides, readChordPage, chordReadsCaseConvention, CHORD_READER_AUTO, chordReadConfidence, chordReaderAuto, SCAN_CORRECTIONS_MAX, scanCorrectionsUpdate, scanCorrectionsFor, ocrReviewItems,
+  EDIT_HANDOFF_KEY, buildEditEnvelope,
 };

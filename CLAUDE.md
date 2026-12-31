@@ -3072,3 +3072,16 @@ From the owner's design fix list (checklist: `bandmaverickpro.com/docs/DESIGN-FI
   AlphaTab's own print copies the colours on screen. A new AlphaTab view needs the same.
 - **Song chips** centre their text (`align-items: center`); on baseline it sat 7 px high in a 44 px chip.
 - **About** lists the suite (names and paths from the family contract). `icons.js` is the family's full icon table (TTP's extras added).
+
+## Ultimate Guitar and other score PDFs: read by the engine (2026-12-31)
+
+`importUGProPDF` guessed at chords from loose words: titles like "X X 7 7", tuning letters as chords, 54 sections that weren't there.
+- **Order now:** chordsheet.com → **`RecognitionBridge.importScorePdf`** (staves, bar lines and printed chords, the engine's `pdfChordPages`) →
+  tab fret numbers (`importTabPdf`) → the old text reader. Each answers null or throws for what isn't its kind, so the next one runs.
+- Chords stay as printed. A chord-like word it can't read is named in Import Details; so is the number of bars with no chord over them
+  (shown `%`). Tempo = the first mark; `Tuning:` only when the page prints one.
+- Against the Guitar Pro files: Revelation 56/56, Pretzel Logic 79/79, Ain't Got Nothin' 165/167 chords. All 15: the test pins how many chords each prints.
+- **`tests/scorePdf.test.mjs`** imports the 15 real PDFs in `src/` with pdf.js 2.16.105, the version the app loads (`pdfjs-dist` is pinned to it;
+  change it with `cdnLibs.js`). A new PDF in `src/` must be listed there.
+- A wrong reading is fixed in Tab-Translator-Pro's `engine.tsx`, then re-vendored; never in `recognitionEngine.mjs`.
+- Open: busy rows (two or more long chords a bar) are cut off at the right edge on a phone; this import shows more of them.

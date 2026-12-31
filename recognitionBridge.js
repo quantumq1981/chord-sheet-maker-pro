@@ -256,6 +256,67 @@
     };
   }
 
+  /**
+   * An ENGRAVED score PDF (Ultimate Guitar "Pro", MuseScore, Finale): staves or TAB with the
+   * chord symbols printed above them. The engine reads the page the way a player does — staff and
+   * bar lines from the drawing, chords from the text, each chord in the bar under it — so the title,
+   * the tuning letters, dead notes and fingerings are never taken for chords.
+   *
+   * `pages` are pdf.js objects, one per page: { textContent, viewport, operatorList, fontNames }.
+   *
+   * Returns null when the PDF isn't one (no staves, or none with a chord above it), so the caller
+   * can go on to the readers for plain-text chord sheets.
+   */
+  async function importScorePdf(pages, OPS, opts) {
+    opts = opts || {};
+    var engine = await loadEngine();
+    var read = engine.pdfChordPages(
+      (pages || []).map(function (p) {
+        return engine.pdfPageVectors(p.textContent, p.viewport, p.operatorList, OPS, { fontNames: p.fontNames || {} });
+      })
+    );
+    if (!read.ok) return null;
+
+    var title = read.title || opts.title || 'Imported chart';
+    // The chords stay as printed: chordPageScore marks them `written`, so nothing renames them.
+    var score = engine.chordPageScore(read.pages, { title: title, tempo: read.tempo });
+    var key = engine.analyzeKey(score);
+    var csmpn = engine.scoreToCSMPN(score, {
+      title: title,
+      composer: read.artist,
+      key: key,
+      tempo: read.tempo || 0,
+      // Only what the page says: a score with no tuning line gets no Tuning header.
+      tuning: /^E\s*A\s*D\s*G\s*B\s*E$/i.test(read.tuning || '') ? 'Standard' : read.tuning || '',
+      // No frets and no exact beats in a chord symbol.
+      tab: false,
+      hybrid: false,
+    });
+
+    // Words that look like a chord but can't be read: never dropped in silence.
+    var unread = [];
+    read.pages.forEach(function (p) {
+      p.reads.forEach(function (r, i) {
+        var word = p.layout.tokens[i].text;
+        if (!r && unread.indexOf(word) < 0) unread.push(word);
+      });
+    });
+    var silent = score.bars.filter(function (b) {
+      return !b.events.length || b.events[0].held;
+    }).length;
+
+    return {
+      csmpn: csmpn,
+      score: score,
+      chords: read.chords,
+      unread: unread,
+      silentBars: silent,
+      numbering: read.numbering,
+      key: engine.keyName(key, true) || '',
+      summary: importSummary(score),
+    };
+  }
+
   // ── Runtime ───────────────────────────────────────────────────────────────
 
   /**
@@ -358,6 +419,7 @@
     harvestBarPitches: harvestBarPitches,
     recoverEmptyBars: recoverEmptyBars,
     importTabPdf: importTabPdf,
+    importScorePdf: importScorePdf,
     pickChordPart: pickChordPart,
     importSummary: importSummary,
     importBinary: importBinary,

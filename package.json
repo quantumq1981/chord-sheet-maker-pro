@@ -21,7 +21,7 @@
     "eslint-config-prettier": "^10.1.8",
     "globals": "^14.0.0",
     "jszip": "^3.10.1",
-    "pdfjs-dist": "^5.5.207",
+    "pdfjs-dist": "2.16.105",
     "prettier": "^3.8.1"
   }
 }
