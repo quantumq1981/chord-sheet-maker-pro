@@ -54,7 +54,8 @@
     const versions = (Array.isArray(r.versions) ? r.versions : []).slice(0, 60).map((v) =>
       v && Array.isArray(v.patch) && str(v.chart, 200000).trim() ? {
         song_id: str(v.song_id, 64) || newId(), parent_song_id: id, is_master: false, gig_label: str(v.gig_label, 80) || 'Gig version',
-        client_event_id: str(v.client_event_id, 80) || null, last_modified: str(v.last_modified, 40), patch: v.patch.slice(0, 2000), chart: str(v.chart, 200000),
+        client_event_id: str(v.client_event_id, 80) || null, last_modified: str(v.last_modified, 40), patch: v.patch.slice(0, 2000),
+        master_form: Array.isArray(v.master_form) ? v.master_form.slice(0, 500).map((s) => ({ id: str(s && s.id, 8), sum: str(s && s.sum, 12) })) : null, chart: str(v.chart, 200000),
       } : null).filter(Boolean);
     return { song_id: id, title: str(r.title, 200).trim(), master: str(r.master, 200000), source: r.source === 'text' ? 'text' : null, media, versions, updated: str(r.updated, 40) };
   }

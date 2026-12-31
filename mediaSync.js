@@ -186,5 +186,26 @@
 
   const videoPage = (v) => (v.provider === 'youtube' ? 'https://www.youtube.com/watch?v=' + v.id : 'https://vimeo.com/' + v.id + (v.hash ? '/' + v.hash : ''));
 
-  root.MediaSync = { fromTempo, fromLength, fromDownbeats, fromSegments, setStart, forVersion, sectionAt, videoFrom, videoSrc, videoPage };
+  /** The master chart was edited: each start goes with its section's music, not with an id that now means another one. */
+  function carry(times, was, now) {
+    const a = root.Arrangement.formOf(was);
+    const b = root.Arrangement.formOf(now);
+    const kind = (s) => s.id.replace(/\d+$/, '');
+    const like = (x, y) => x.sum === y.sum && kind(x) === kind(y);
+    // longest run of unchanged sections, in order
+    const n = a.map(() => b.map(() => 0).concat(0)).concat([b.map(() => 0).concat(0)]);
+    for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) n[i][j] = like(a[i], b[j]) ? n[i + 1][j + 1] + 1 : Math.max(n[i + 1][j], n[i][j + 1]);
+    const out = {};
+    const used = new Set();
+    for (let i = 0, j = 0; i < a.length && j < b.length;) {
+      if (like(a[i], b[j])) { if (times[a[i].id]) out[b[j].id] = times[a[i].id]; used.add(a[i].id); used.add('>' + b[j].id); i++; j++; }
+      else if (n[i + 1][j] >= n[i][j + 1]) i++;
+      else j++;
+    }
+    // an edited section keeps its time when its id still names it
+    if (a.map((s) => s.id).join() === b.map((s) => s.id).join()) b.forEach((s) => { if (!used.has(s.id) && !used.has('>' + s.id) && times[s.id]) out[s.id] = times[s.id]; });
+    return out;
+  }
+
+  root.MediaSync = { carry, fromTempo, fromLength, fromDownbeats, fromSegments, setStart, forVersion, sectionAt, videoFrom, videoSrc, videoPage };
 })(typeof window !== 'undefined' ? window : globalThis);

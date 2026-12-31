@@ -189,3 +189,17 @@ test('a MIDI file in seconds: tempo and meter changes, parts by name, drums left
     ]
   );
 });
+
+test('the master is edited: starts go with the music, not with the id', () => {
+  const two = '- Verse\n| C | F |\n- Verse\n| Am | G |\n- Chorus\n| F | G |';
+  const at = (n) => ({ start_sec: n, end_sec: n + 4 });
+  const times = { V1: at(0), V2: at(4), CH1: at(8) };
+  const go = (t) => plain(M.carry(times, R.read(two), R.read(t)));
+  assert.deepEqual(go(two.replace('- Verse\n| C | F |\n', '')), { V1: at(4), CH1: at(8) });
+  assert.deepEqual(
+    go(two.replace('| C | F |', '| C | Dm |')),
+    times,
+    'an edited chord moves nothing'
+  );
+  assert.deepEqual(go('- Intro\n| C |\n' + two), times, 'a new section has no time yet');
+});

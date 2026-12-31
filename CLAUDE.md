@@ -3102,4 +3102,4 @@ From the owner's design fix list (checklist: `bandmaverickpro.com/docs/DESIGN-FI
   the iOS "playback" session (Play-Along uses it too, so it no longer depends on the silent switch).
 - Checked in Chromium at 390 / 820 / 1366 px: commands, badges, a synthetic take whose sections were found within 0.6 s, jump, loop, undo, link, print, MIDI
   mute / solo / loop. **Not checked:** a real iPhone / iPad, a video actually playing, Ask Claude against the real service.
-- Tests: `roadMap`, `arrangement`, `arrangeCommands`, `mediaSync`, `roadMapStore`, plus guards in `uiShell` and `audioCapture`. Gate: `npm test` (1,275).
+- Tests: `roadMap`, `arrangement`, `arrangeCommands`, `mediaSync`, `roadMapStore`, plus guards in `uiShell` and `audioCapture`. Gate: `npm test` (1,278).

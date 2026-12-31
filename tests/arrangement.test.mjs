@@ -341,3 +341,23 @@ test('undo and redo; a new change ends what could be redone', () => {
   assert.equal(h.undo(), 1);
   assert.equal(h.undo(), 1);
 });
+
+test('ids that now mean other music are a conflict, not a cue on the wrong verse', () => {
+  const two = '- Verse\n| C | F |\n- Verse\n| Am | G |\n- Chorus\n| F | G |';
+  const m = R.read(two);
+  const v = A.makeVersion(
+    m,
+    A.ops.insert_cue(m, { section_id: 'V1', bar_offset: 1, text: 'stop' }).song,
+    { id: 'v' }
+  );
+  assert.equal(A.resolveVersion(m, v).conflict, null);
+  const gone = two.replace('- Verse\n| C | F |\n', '');
+  const slid = gone.replace('- Chorus', '- Verse\n| Dm | G |\n- Chorus');
+  for (const t of [gone, slid]) {
+    const r = A.resolveVersion(R.read(t), v);
+    assert.match(r.conflict, /master chart has changed/);
+    assert.equal(r.song.roadmap[0].bars[0].chords, 'C', 'the saved version, whole');
+  }
+  const edited = A.resolveVersion(R.read(two.replace('| C | F |', '| C | Dm |')), v);
+  assert.equal(edited.conflict, null, 'an edited chord still reaches the version');
+});

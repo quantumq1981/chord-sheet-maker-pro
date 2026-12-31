@@ -1,6 +1,6 @@
 /* =========================================================
    musicXmlForm.js — the form of a MusicXML score: sections, repeats, endings, D.C. / D.S., Fine, Coda, meter and
-   tempo changes (window.MusicXmlForm). Pure apart from the DOM it is given; tests/musicXmlForm.test.mjs.
+   tempo changes (window.MusicXmlForm). Pure apart from the DOM it is given; tests/roadMap.test.mjs.
 
      readForm(xmlDocument) → [{ section, left, right, plays, ending, meter, bpm, signs[] }] per measure, or null
      writeChart(meta, bars, form, barsPerRow) → CSMPN
@@ -101,7 +101,46 @@
     return worth ? form : null;
   }
 
-  function writeChart(meta, bars, form, barsPerRow) {
+  /** A chart's ending holds one number. A repeat with an ending for several passes ("1, 2.") is written out as it
+      is played; signs stay on the last pass, the one played after a D.S. or D.C. */
+  function unrollEndings(bars, form) {
+    let meter = '';
+    let bpm = 0;
+    const full = form.map((m) => Object.assign({}, m, { meter: (meter = m.meter || meter), bpm: (bpm = m.bpm || bpm) }));
+    const numbers = (m) => (m.ending.match(/\d+/g) || []).map(Number);
+    const out = { bars: [], form: [] };
+    let i = 0;
+    while (i < full.length) {
+      // this repeat: up to the next one, or the end of its last ending
+      let end = i;
+      for (let closed = false; end + 1 < full.length; end++) {
+        closed = closed || full[end].right === 'repeat-end';
+        if (full[end + 1].left === 'repeat-start' || ((closed || numbers(full[end]).length) && !numbers(full[end + 1]).length)) break;
+      }
+      const group = full.slice(i, end + 1);
+      const passes = Math.max(...group.map((m) => Math.max(m.plays, ...numbers(m))));
+      const written = group.some((m) => numbers(m).length > 1);
+      for (let pass = written ? 1 : passes; pass <= passes; pass++) {
+        const seen = out.form.length;
+        group.forEach((m, k) => {
+          const nums = numbers(m);
+          if (written && nums.length && !nums.includes(pass)) return;
+          const again = written && pass > 1;
+          const signs = !written ? m.signs : m.signs.filter((s) => !/^PLAY \d/.test(s) && (pass === passes || (nums.length && Math.max(...nums) === pass)));
+          out.bars.push(bars[i + k]);
+          out.form.push(Object.assign({}, m, { signs, section: again && !nums.length ? '' : m.section }, written ? { left: '', right: '', ending: '', plays: 0 } : null));
+        });
+        if (out.form.length === seen) break;
+      }
+      i = end + 1;
+    }
+    return out;
+  }
+
+  function writeChart(meta, givenBars, givenForm, barsPerRow) {
+    let bars = givenBars;
+    let form = givenForm;
+    if (form.some((m) => /\d\D+\d/.test(m.ending || ''))) ({ bars, form } = unrollEndings(bars, form));
     const out = [];
     const put = (k, v) => v && out.push(k + ': ' + v);
     put('Title', meta.title);

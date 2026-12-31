@@ -39,7 +39,7 @@ The chart text stays the one source. A version is turned back into a chart, so e
 ## Rules
 - **Say what the chart says.** What it doesn't say is `null` and listed under "things to check". A guessed bar count is MEDIUM or LOW.
 - **The master is never changed here.** The first change makes a version. A version is saved as a patch **and** as a full copy: if the
-  master chart changes later, the patch is applied to the new one; if it no longer fits, the saved copy is shown with a notice.
+  master chart changes later, the patch is applied to the new one; if it no longer fits, or a section's id now means other music, the saved copy is shown with a notice. Section times follow the music.
 - **A change is made completely or not at all**, and an unreadable request changes nothing and says which words it couldn't read.
 - **Section times belong to the master.** Every section remembers which master bars it came from (`origin`), and a version's times are worked out
   from that. A shortened verse loops only the bars that are left; a duplicated chorus plays the same chorus; an added section has no time.
@@ -50,7 +50,7 @@ The chart text stays the one source. A version is turned back into a chart, so e
 
 | Case | What happens |
 |---|---|
-| Repeats, 1st / 2nd endings | counted as played; a repeat over several sections is written out |
+| Repeats, 1st / 2nd endings | counted as played; a repeat over several sections, or with one ending for several passes ("1, 2."), is written out |
 | D.S. al Coda, D.C. al Fine | written out in played order; repeats aren't taken again after the jump. A jump whose sign is missing is reported and ignored |
 | Half-time, double-time | a cue. Tempo, bars and running time stay: the same bars pass, the drummer plays them differently |
 | No section names | phrases that repeat become A, A (2), B …, marked LOW; too little to compare stays one section |

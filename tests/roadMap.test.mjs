@@ -252,6 +252,38 @@ test('MusicXML: rehearsal marks, repeats, endings, D.S. al Coda, meter and tempo
   ]);
 });
 
+test('MusicXML: an ending for several passes is played on each of them', () => {
+  const end = (n, type) => `<ending number="${n}" type="${type}"/>`;
+  const chart = (...m) =>
+    ctx.MusicXmlForm.writeChart(
+      { title: 'T', time: '4/4' },
+      ['C', 'D', 'E', 'F', 'G'].slice(0, m.length),
+      ctx.MusicXmlForm.readForm(score(...m)),
+      4
+    );
+  const body = [
+    measure(1, 'C', mark('Verse') + bar('<repeat direction="forward"/>', 'left')),
+    measure(
+      2,
+      'D',
+      bar(end('1, 2', 'start'), 'left'),
+      bar(end('1, 2', 'stop') + '<repeat direction="backward"/>')
+    ),
+    measure(3, 'E', bar(end('3', 'start'), 'left'), bar(end('3', 'stop'))),
+  ];
+  const played = (t) => plain(R.read(t).roadmap.map((s) => s.bars.map((b) => b.chords).join(' ')));
+  assert.deepEqual(played(chart(...body)), ['C D C D C E']);
+  // what follows the repeat, and a second plain repeat, are left as they are
+  const more = chart(
+    ...body,
+    measure(4, 'F', mark('Chorus') + bar('<repeat direction="forward"/>', 'left')),
+    measure(5, 'G', bar('<repeat direction="backward"/>'))
+  );
+  assert.deepEqual(played(more), ['C D C D C E', 'F G']);
+  assert.equal(R.read(more).roadmap[1].bar_count, 4);
+  assert.match(more, /\|: F \| G :\|/);
+});
+
 test('MusicXML: a score with no form of its own is left to the plain import', () => {
   assert.equal(ctx.MusicXmlForm.readForm(score(measure(1, 'C'), measure(2, 'D'))), null);
 });

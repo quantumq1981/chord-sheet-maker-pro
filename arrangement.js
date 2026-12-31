@@ -502,19 +502,35 @@
   // ── Versions ──────────────────────────────────────────────────────────────
 
   /** What a version keeps: the patch, and its own chart for the day the patch no longer fits. */
+  /** Each section's id and a short sum of its chords and first words: enough to see that an id has moved to other music. */
+  function formOf(master) {
+    return master.roadmap.map((s) => {
+      let h = 5381;
+      for (const c of chordList(s) + '|' + (s.lyrics_incipit || '')) h = (h * 33 + c.codePointAt(0)) >>> 0;
+      return { id: s.section_id, sum: h.toString(36) };
+    });
+  }
+
+  /** Ids count sections by kind, so taking out the first Verse makes the second one V1. True when that may have happened. */
+  function idsMoved(was, now) {
+    if (was.map((s) => s.id).join() !== now.map((s) => s.id).join()) return true;
+    return now.some((s, i) => s.sum !== was[i].sum && was.some((x) => x.id !== s.id && x.sum === s.sum));
+  }
+
   function makeVersion(master, song, info) {
     return {
       song_id: info.id, parent_song_id: info.parent_id, is_master: false,
       gig_label: String(info.label || '').trim().slice(0, 80) || 'Gig version',
       client_event_id: info.client_event_id || null, last_modified: info.now,
-      patch: diff(master, song), chart: RM().write(song),
+      patch: diff(master, song), master_form: formOf(master), chart: RM().write(song),
     };
   }
 
   /** The version as a song. `conflict` = the master has changed so much that the patch can't be placed: the
       chart saved with the version is shown, so what the band agreed for the gig is never lost. */
   function resolveVersion(master, version) {
-    const r = applyPatch(master, version.patch);
+    const moved = version.patch.length && version.master_form && idsMoved(version.master_form, formOf(master));
+    const r = moved ? { error: 'sections moved' } : applyPatch(master, version.patch);
     if (!r.error) return { song: RM().recount(r.doc), conflict: null };
     const song = RM().read(version.chart);
     const byName = {};
@@ -591,5 +607,5 @@
     return { badges, removed, form_modified: !same && (form || removed.length > 0), key_moved: step, tempo_changed: master.metadata.tempo_bpm !== song.metadata.tempo_bpm };
   }
 
-  root.Arrangement = { ops, run, diff, applyPatch, equal, history, makeVersion, resolveVersion, compare, unrolled, sliceOrigin };
+  root.Arrangement = { ops, run, diff, applyPatch, equal, history, makeVersion, resolveVersion, formOf, compare, unrolled, sliceOrigin };
 })(typeof window !== 'undefined' ? window : globalThis);

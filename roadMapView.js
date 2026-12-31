@@ -64,9 +64,22 @@
 
   // ── Opening ───────────────────────────────────────────────────────────────
 
+  /** Leave the song that is open: its player, removed files, and a version nobody named or changed. */
+  function leave() {
+    stopPlayer();
+    (S.drops || []).forEach((fn) => fn());
+    const v = S.version;
+    if (v && !v.patch.length && v.gig_label.startsWith(NEW)) {
+      S.record.versions = S.record.versions.filter((x) => x !== v);
+      persist();
+    }
+    S = null;
+  }
+
   function start(record, versionId, shared) {
     const master = RM.read(record.master, { source: record.source });
     if (!master.roadmap.length) return false;
+    if (S) leave(); // a link opened while another song is playing here
     S = { record, master, version: null, hist: A.history(master), shared: !!shared, player: null, loop: null, at: '', edit: false, timing: false, stop: null };
     const dialog = $('roadMapDialog');
     if (!dialog.open) dialog.showModal();
@@ -91,6 +104,11 @@
     const known = ST.forTitle(songs, title);
     const record = known || { song_id: ST.newId(), title, master: text, source: host.fromText() ? 'text' : null, media: [], versions: [], updated: null };
     const changed = known && known.master !== text;
+    if (changed && record.media.length) {
+      const was = RM.read(record.master, { source: record.source });
+      const now = RM.read(text, { source: record.source });
+      record.media.forEach((m) => (m.times = MS.carry(m.times, was, now)));
+    }
     record.master = text;
     if (!start(record)) { host.toast({ text: 'This chart has no bars yet.' }); return; }
     if (changed) persist();
@@ -665,16 +683,7 @@
     const on = (id, type, fn) => $(id).addEventListener(type, fn);
     on('rmClose', 'click', () => dialog.close());
     dialog.addEventListener('close', () => {
-      if (!S) return;
-      stopPlayer();
-      (S.drops || []).forEach((fn) => fn());
-      // a version nobody named and nothing changed in is not worth keeping
-      const v = S.version;
-      if (v && !v.patch.length && v.gig_label.startsWith(NEW)) {
-        S.record.versions = S.record.versions.filter((x) => x !== v);
-        persist();
-      }
-      S = null;
+      if (S) leave();
     });
     on('rmVersion', 'change', (e) => { pick(e.target.value || null); say(''); });
     on('rmName', 'change', (e) => {
