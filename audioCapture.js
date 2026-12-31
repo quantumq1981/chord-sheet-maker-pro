@@ -448,10 +448,31 @@
     var offset = 0; // where in the buffer that source started
     var playing = false;
     var handlers = { ended: null };
+    var loop = null; // { a, b } in seconds: play() starts inside it and never leaves it
+    var session = null; // the iOS audio session type to give back
 
     function currentTime() {
       if (!playing) return offset;
-      return Math.min(buffer.duration, offset + (ctx.currentTime - startedAt));
+      var t = offset + (ctx.currentTime - startedAt);
+      if (loop && t >= loop.b) return loop.a + ((t - loop.a) % (loop.b - loop.a));
+      return Math.min(buffer.duration, t);
+    }
+
+    // Safari's default session is muted by the ring/silent switch (see audioPlayback.js).
+    function holdSession(on) {
+      try {
+        var as = typeof navigator !== 'undefined' && navigator.audioSession;
+        if (!as) return;
+        if (on && as.type !== 'playback') {
+          session = as.type;
+          as.type = 'playback';
+        } else if (!on && session != null) {
+          as.type = session;
+          session = null;
+        }
+      } catch (_e) {
+        /* best effort */
+      }
     }
 
     function stopSource() {
@@ -478,14 +499,23 @@
           /* play() below will surface anything fatal */
         }
       }
+      if (playing) return; // a second tap while the context was waking up
       if (offset >= buffer.duration) offset = 0; // replay after reaching the end
+      if (loop && (offset < loop.a || offset >= loop.b)) offset = loop.a;
+      holdSession(true);
       src = ctx.createBufferSource();
       src.buffer = buffer;
+      if (loop) {
+        src.loop = true;
+        src.loopStart = loop.a;
+        src.loopEnd = loop.b;
+      }
       src.connect(ctx.destination);
       src.onended = function () {
         playing = false;
         offset = buffer.duration;
         src = null;
+        holdSession(false);
         if (handlers.ended) handlers.ended();
       };
       src.start(0, offset);
@@ -498,9 +528,29 @@
       offset = currentTime();
       playing = false;
       stopSource();
+      holdSession(false);
+    }
+
+    /** Go to `sec`, playing on if it was playing. */
+    async function seek(sec) {
+      var on = playing;
+      if (on) pause();
+      offset = Math.max(0, Math.min(buffer.duration, sec || 0));
+      if (on) await play();
+    }
+
+    /** Loop a..b (sample-exact, by the source node itself), or null for the whole recording. */
+    async function setLoop(a, b) {
+      var on = playing;
+      if (on) pause();
+      loop = a != null && b > a ? { a: Math.max(0, a), b: Math.min(buffer.duration, b) } : null;
+      if (loop && !(loop.b - loop.a >= 0.05)) loop = null;
+      if (on) await play();
     }
 
     return {
+      seek: seek,
+      setLoop: setLoop,
       durationSec: buffer.duration,
       isPlaying: function () {
         return playing;
@@ -514,6 +564,7 @@
       close: function () {
         playing = false;
         stopSource();
+        holdSession(false);
         buffer = null;
         try {
           if (ctx.close) ctx.close();

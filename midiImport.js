@@ -86,6 +86,8 @@
     var tempoBpm = null;
     var timeSig = null;
     var keySig = null;
+    var tempos = []; // every tempo and meter change, for playing the file and finding its bar lines
+    var meters = [];
 
     for (var t = 0; t < ntracks; t++) {
       // find MTrk
@@ -132,8 +134,10 @@
               (bytes[dataStart] << 16) |
               (bytes[dataStart + 1] << 8) |
               bytes[dataStart + 2];
+            if (usq > 0) tempos.push({ tick: absTick, bpm: 60000000 / usq });
             if (tempoBpm == null && usq > 0) tempoBpm = Math.round(60000000 / usq);
           } else if (metaType === 0x58 && len >= 2) {
+            meters.push({ tick: absTick, num: bytes[dataStart] || 4, den: Math.pow(2, bytes[dataStart + 1]) });
             if (timeSig == null) {
               timeSig = { num: bytes[dataStart], den: Math.pow(2, bytes[dataStart + 1]) };
             }
@@ -184,6 +188,8 @@
       keySig: keySig,
       notes: notes,
       tracks: tracks,
+      tempos: tempos,
+      meters: meters,
     };
   }
 
