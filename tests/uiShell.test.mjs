@@ -161,6 +161,7 @@ const TOOL_GROUPS = [
     [
       ['btnPerfLyrics', 'Perform Lyrics'],
       ['btnRefAudio', 'Play-Along'],
+      ['btnRoadMap', 'Road Map'],
       ['btnTuner', 'Tuner'],
       ['btnAbcEditor', 'Tune Trainer'],
     ],
@@ -524,7 +525,7 @@ test('the mini player and the switch never print', () => {
   assert.ok(print.includes('#miniPlayer'), 'the id outranks the print revert rule');
   assert.ok(
     html.includes(
-      '#btnPrintFloat, #shareSheet, #toolsSheet, .viewSwitch, .miniPlayer, .songChips, #toastHost { display:none !important; }'
+      '#btnPrintFloat, #shareSheet, #toolsSheet, #roadMapDialog, .viewSwitch, .miniPlayer, .songChips, #toastHost { display:none !important; }'
     )
   );
 });
@@ -1109,4 +1110,41 @@ test('song-detail chips: the text sits in the middle of the chip, not on its top
   const css = readFileSync(new URL('../ui.css', import.meta.url), 'utf8');
   const chip = css.match(/\n\.songChip \{([^}]*)\}/)[1];
   assert.match(chip, /align-items: center/);
+});
+
+// ── Road Map (docs/ROAD-MAP.md) ──────────────────────────────────────────────
+
+test('Road Map: its scripts ship, in an order that works, and its controls exist', () => {
+  const files = [
+    'roadMap.js',
+    'musicXmlForm.js',
+    'arrangement.js',
+    'arrangeCommands.js',
+    'mediaSync.js',
+    'roadMapStore.js',
+    'roadMapSheet.js',
+    'roadMapPlayers.js',
+    'roadMapView.js',
+  ];
+  const inline = html.indexOf('window.RoadMapView.init(');
+  files.forEach((f) => {
+    ships(f);
+    const at = html.indexOf(`<script src="${f}"></script>`);
+    assert.ok(at > 0 && at < inline, f + ' loads before the page uses it');
+  });
+  const ids = new Set([...html.matchAll(/\bid="(rm\w+)"/g)].map((m) => m[1]));
+  for (const [, id] of read('roadMapView.js').matchAll(/\$\('(rm\w+)'\)/g)) {
+    assert.ok(ids.has(id) || read('roadMapView.js').includes(`id: '${id}'`), '#' + id + ' exists');
+  }
+});
+
+test('Road Map: videos run in a frame, never as a script here; Claude is the only other host', () => {
+  const csp = html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
+  const part = (name) => csp.split('; ').find((x) => x.startsWith(name + ' '));
+  assert.equal(
+    part('frame-src'),
+    "frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com"
+  );
+  assert.doesNotMatch(part('script-src'), /youtube|vimeo|anthropic/);
+  assert.match(part('connect-src'), /https:\/\/api\.anthropic\.com/);
 });

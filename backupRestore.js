@@ -26,6 +26,7 @@
     'csmpn_stage', // last workflow stage (index.html)
     'csmpn_draft', // current editor draft (_SOURCE_DRAFT_KEY)
     'csmpn_perfLyrics_v1', // Performance Lyrics last paste + timing settings (performanceLyrics.js)
+    'csmp_roadmaps_v1', // Road Maps: versions, videos, section times (roadMapStore.js); the recordings themselves stay on the device
   ];
 
   function pad2(n) {

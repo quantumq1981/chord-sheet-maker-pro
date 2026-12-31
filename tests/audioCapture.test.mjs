@@ -383,6 +383,33 @@ test('the playhead never runs past the end of the recording', () => {
     });
 });
 
+test('seek and loop: a new source starts at the right place and loops by itself', () => {
+  const fake = fakeAudio({ duration: 60 });
+  return loadWith(fake.win)
+    .createFilePlayer(new ArrayBuffer(8))
+    .then(async (p) => {
+      await p.play();
+      await p.seek(20);
+      assert.equal(p.isPlaying(), true, 'seeking while playing plays on');
+      assert.ok(fake.log.includes('start@20'));
+
+      await p.setLoop(30, 34);
+      const src = fake.sources.at(-1);
+      assert.deepEqual([src.loop, src.loopStart, src.loopEnd], [true, 30, 34]);
+      assert.ok(fake.log.includes('start@30'), 'outside the loop: it starts at its beginning');
+      fake.advance(9);
+      assert.equal(p.currentTime(), 31, 'the playhead goes round with it');
+
+      await p.setLoop(null);
+      assert.equal(p.currentTime(), 31, 'leaving the loop keeps the place');
+      assert.notEqual(fake.sources.at(-1).loop, true);
+      p.pause();
+      await p.seek(999);
+      assert.equal(p.currentTime(), 60);
+      assert.equal(p.isPlaying(), false);
+    });
+});
+
 test('close releases the context — Safari caps how many a page may hold', () => {
   const fake = fakeAudio();
   return loadWith(fake.win)
