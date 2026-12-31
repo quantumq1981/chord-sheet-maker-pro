@@ -3103,3 +3103,12 @@ From the owner's design fix list (checklist: `bandmaverickpro.com/docs/DESIGN-FI
 - Checked in Chromium at 390 / 820 / 1366 px: commands, badges, a synthetic take whose sections were found within 0.6 s, jump, loop, undo, link, print, MIDI
   mute / solo / loop. **Not checked:** a real iPhone / iPad, a video actually playing, Ask Claude against the real service.
 - Tests: `roadMap`, `arrangement`, `arrangeCommands`, `mediaSync`, `roadMapStore`, plus guards in `uiShell` and `audioCapture`. Gate: `npm test` (1,278).
+
+## Road Map ⇄ Band Maverick Pro's arrangement notes (2026-12-31, contract 1.3.0)
+
+Read `docs/ROAD-MAP.md` → "With Band Maverick Pro's arrangement notes" and chord-sheet-maker `docs/HANDOFF-CONTRACT.md` → "Live stores".
+- **One writer per store, read live.** Band Maverick Pro writes the notes, this app writes the form (`csmp_forms_v1`, `RoadMapStore.publish` on every
+  save). Never copy notes into a record and never write a hub store. A new place that saves or deletes a Road Map must publish / unpublish.
+- `vendor/band-notes.js` is the third generated file, after the contract and the inbox. Fix a wrong reading in chord-sheet-maker, regenerate, copy to every app.
+- A chart envelope with `view: 'roadmap'` opens Road Map instead of the chart (`RoadMapView.openSong`).
+- Tests: `tests/roadMapNotes.test.mjs`. Gate: `npm test` (1,286).

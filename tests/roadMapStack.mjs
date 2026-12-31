@@ -27,6 +27,8 @@ export function loadRoadMap(extra = {}) {
   ctx.window = ctx;
   vm.createContext(ctx);
   for (const f of [
+    'vendor/family-contract.js',
+    'vendor/band-notes.js',
     'utils.js',
     'chordGrammar.js',
     'chordTheory.js',

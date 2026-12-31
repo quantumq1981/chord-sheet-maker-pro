@@ -348,8 +348,9 @@
   const baseName = (label) => String(label || '').toLowerCase().replace(/[\d().:]+/g, '').trim();
 
   /** A label with words but no chords plays the changes of the last section of its kind; failing that, two
-      bars a sung line, marked LOW. */
-  function fillEmpty(sections, review) {
+      bars a sung line, marked LOW. `named` = the chart is only a form somebody named: a section without bars is one
+      whose length nobody wrote. */
+  function fillEmpty(sections, review, named) {
     sections.forEach((s, i) => {
       if (s.bars.length) return;
       const like = sections.slice(0, i).reverse().find((o) => o.bars.length && !o.guessed && baseName(o.label) === baseName(s.label));
@@ -362,6 +363,11 @@
         s.bars = Array.from({ length: s.lyrics.length * 2 }, () => ({ chords: 'N.C.', left: 'single', right: 'single', ending: null, meter: null }));
         s.confidence = 'LOW';
         review.push({ field: 'bar_count', message: (s.label || 'The words') + ': bars guessed from ' + s.lyrics.length + ' sung lines.' });
+      } else if (named && s.label) {
+        s.guessed = true;
+        s.bars = Array.from({ length: 8 }, () => ({ chords: 'N.C.', left: 'single', right: 'single', ending: null, meter: null }));
+        s.confidence = 'LOW';
+        review.push({ field: 'bar_count', message: s.label + ': nobody wrote how long it is. 8 bars is a guess.' });
       }
     });
     return sections.filter((s) => s.bars.length);
@@ -533,13 +539,15 @@
 
   /**
    * Chart text → song (the schema in docs/ROAD-MAP.md).
-   * opts.source 'text' = the chart was made from chords over lyrics, where one chord is only assumed to be one bar.
+   * opts.source 'text' = the chart was made from chords over lyrics, where one chord is only assumed to be one bar;
+   * 'notes' / 'typed' = only the form, from the band's notes or typed here (vendor/band-notes.js formChart): a
+   * section whose chords nobody wrote is `unwritten`, which is not the same as "no chord".
    */
   function read(text, opts) {
     const o = opts || {};
     const got = readLines(text);
     const review = [];
-    let sections = fillEmpty(got.sections, review);
+    let sections = fillEmpty(got.sections, review, o.source === 'notes' || o.source === 'typed');
     const unnamed = sections.length === 1 && (!sections[0].label || /^main$/i.test(sections[0].label));
     if (unnamed) {
       sections = letterPhrases(sections[0]);
@@ -585,6 +593,7 @@
           chord_progression_summary: '', dynamic_level: dynamicOf(s, names[i].type),
           arrangement_cues: s.cues.map((c) => Object.assign({ bar_offset: c.bar_offset, cue_type: cueType(c.text), instruction: c.text },
             c.ending ? { is_ending: true } : null)),
+          ...((o.source === 'notes' || o.source === 'typed') && s.bars.every((b) => NO_CHORD.test(b.chords)) ? { unwritten: true } : null),
           lyrics_incipit: incipit(s.lyrics), lyrics: s.lyrics, bars: s.bars, tab: s.tab, extra: s.extra, dots: s.dots,
         };
         return out;

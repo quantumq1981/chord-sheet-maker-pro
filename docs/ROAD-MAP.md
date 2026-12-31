@@ -46,6 +46,25 @@ The chart text stays the one source. A version is turned back into a chart, so e
 - `bar_count` counts bars as played (a repeat counts twice); a cue's `bar_offset` is 1 for the first bar.
 - New change = an entry in `Arrangement.ops` + a sentence in `arrangeCommands.js` + the schema there. `tests/arrangement.test.mjs` fails until the new one is covered there.
 
+## With Band Maverick Pro's arrangement notes
+
+A song opened from Band Maverick Pro has two halves: the band's **notes** (prose, by topic, kept there) and its **form** (kept here). Each half has
+one writer; the other app reads it live. Nothing is copied, so nothing can go out of date or needs merging.
+
+| Browser store | Written by | Read by |
+|---|---|---|
+| `setlist_band_songs_v3_<band>` (`arrangement`, key, BPM, style) | Band Maverick Pro only | Road Map, through `FamilyContract.readHubSong` |
+| `csmp_forms_v1` (sections, bars, cues, time, every version) | Road Map only (`RoadMapStore.publish`, on each save) | Band Maverick Pro, through `FamilyContract.readSongForms` |
+
+- `vendor/band-notes.js` (made in chord-sheet-maker, the same file in both apps) reads the prose: which section each idea belongs to, and the form
+  itself where the notes spell it out ("Intro: 4 bars / Verse: 12-bar blues …"). **An idea it can't place is listed under "Whole song", never dropped.**
+- `RoadMapView.openSong` finds the song's Road Map by its hub reference; with none it starts one from the attached chart, else from the form in the
+  notes, else it asks for the form in one line ("Intro 4, Verse 16, Chorus 8 x2"). A chart started that way has bars and no chords.
+- **A difference is shown, never settled:** "The notes say 119 BPM; the song is set to 112." The song's own details win until someone changes them.
+- `gig` on the hand-off names a new version after the gig and shows the songs before and after.
+- A link for the band carries the notes as they are at that moment, and no reference to the sender's library.
+- Limit: the two apps share a browser's storage. On an iPhone's Home Screen each installed app has its own, so there the halves don't meet.
+
 ## Edge cases
 
 | Case | What happens |

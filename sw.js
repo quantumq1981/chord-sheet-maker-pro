@@ -59,6 +59,7 @@ var PRECACHE = [
   './handoffParts.js',
   './vendor/family-contract.js',
   './vendor/family-inbox.js',
+  './vendor/band-notes.js',
   './hubSong.js',
   './chartPdf.js',
   './songDetails.js',
