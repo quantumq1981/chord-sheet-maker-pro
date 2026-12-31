@@ -2931,6 +2931,56 @@ async function importUGProPDF(file) {
     }
   }
 
+  // An engraved score (an Ultimate Guitar "Pro" PDF): read from its staves, bar lines and printed
+  // chord symbols by the family's engine. It answers null for anything else — a plain-text chord
+  // sheet, a tab with no chord names — and the readers below take over.
+  if (window.RecognitionBridge && window.RecognitionBridge.importScorePdf) {
+    try {
+      statusEl.textContent = 'Reading the score…';
+      const pages = [];
+      for (let sp = 1; sp <= pdf.numPages; sp++) {
+        const page = await pdf.getPage(sp);
+        const textContent = await page.getTextContent();
+        const operatorList = await page.getOperatorList();
+        // The fonts are known once the page's operators are read: their names tell music glyphs from text.
+        const fontNames = {};
+        for (const it of textContent.items) {
+          if (!it.fontName || it.fontName in fontNames) continue;
+          try {
+            fontNames[it.fontName] = (page.commonObjs.get(it.fontName) || {}).name || '';
+          } catch (fontErr) {
+            fontNames[it.fontName] = '';
+          }
+        }
+        pages.push({ textContent, operatorList, fontNames, viewport: page.getViewport({ scale: 1 }) });
+      }
+      const chart = await window.RecognitionBridge.importScorePdf(pages, pdfjsLib.OPS, {
+        title: (file.name || '').replace(/\.[A-Za-z0-9]{1,6}$/, ''),
+      });
+      if (chart) {
+        const { bars } = chart.summary;
+        const warnings = [];
+        if (chart.unread.length)
+          warnings.push(`Printed above the staff but not read as a chord: ${chart.unread.slice(0, 8).join(', ')}.`);
+        if (chart.silentBars)
+          warnings.push(
+            `${chart.silentBars} of ${bars} bars have no chord printed over them. They show % (the chord before goes on), or N.C. before the first chord.`
+          );
+        attachImportDiagnostics({
+          miner: 'Score PDF',
+          sourceFlavor: 'pdf-score',
+          confidence: chart.unread.length ? 'medium' : 'high',
+          pagesProcessed: pdf.numPages,
+          warnings,
+        });
+        statusEl.textContent = `PDF import: ${bars} bars and ${chart.chords} chords from ${pdf.numPages} page(s).`;
+        return chart.csmpn;
+      }
+    } catch (scoreErr) {
+      /* not readable as a score — fall through to the text readers */
+    }
+  }
+
   // A tab PDF (alphaTab / Guitar Pro export) prints notation and TAB but NO
   // chord symbols — the harmony only exists as fret numbers. Both importers
   // below look for chord text, so they can only ever fail on one. The engine's
@@ -2983,6 +3033,7 @@ async function importUGProPDF(file) {
                 'not always the chord the band plays — worth a pass before you gig it.'
             );
           }
+          statusEl.textContent = `PDF import: ${tab.summary.bars} bars read from the tab’s fret numbers.`;
           return tab.csmpn;
         }
       }

@@ -6,10 +6,12 @@
  * Also summarises: font names, unique str values, y-bands.
  */
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 
 // pdfjs-dist legacy (no canvas needed for text extraction)
-const pdfjsLib = await import('../node_modules/pdfjs-dist/legacy/build/pdf.mjs');
+// (the version the app loads, see cdnLibs.js)
+const pdfjsLib = createRequire(import.meta.url)('pdfjs-dist/legacy/build/pdf.js');
 
 const pdfFile = process.argv[2];
 const maxPages = Number(process.argv[3] || 2);
