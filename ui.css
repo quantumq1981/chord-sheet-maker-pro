@@ -1396,6 +1396,69 @@ textarea.rmField {
   background: var(--paper);
 }
 
+/* The band's notes: words, not signs, so they read as text under the cues. */
+.rmNotes {
+  margin: 8px 0 0;
+  padding: 0 0 0 18px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.rmNotes li {
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+}
+
+.rmWhole {
+  margin-bottom: 8px;
+  padding: 0 12px 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.rmWhole summary {
+  min-height: var(--ui-touch);
+  line-height: var(--ui-touch);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.rmStart {
+  display: none;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.rmStart p {
+  margin: 0 0 12px;
+  max-width: 60ch;
+}
+
+.rmStart h3 {
+  margin: 12px 0 0;
+  font-size: 16px;
+}
+
+.rmStart .rmWhole {
+  margin-top: 16px;
+}
+
+/* No form yet: only the question is on the page. */
+.rmBlank .rmStart {
+  display: block;
+}
+
+.rmBlank .rmBody,
+.rmBlank .rmFacts,
+.rmBlank .rmWarn,
+.rmBlank .rmHead .rmRow:not(.rmBar),
+.rmBlank .rmVideo,
+.rmBlank .rmDock {
+  display: none;
+}
+
 .rmTools {
   display: flex;
   flex-wrap: wrap;

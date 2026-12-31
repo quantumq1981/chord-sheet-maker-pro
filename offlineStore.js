@@ -52,6 +52,7 @@
     'csmpn_draft',
     'csmpn_perfLyrics_v1',
     'csmp_roadmaps_v1',
+    'csmp_forms_v1',
   ];
 
   function mirroredKeys() {

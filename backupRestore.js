@@ -27,6 +27,7 @@
     'csmpn_draft', // current editor draft (_SOURCE_DRAFT_KEY)
     'csmpn_perfLyrics_v1', // Performance Lyrics last paste + timing settings (performanceLyrics.js)
     'csmp_roadmaps_v1', // Road Maps: versions, videos, section times (roadMapStore.js); the recordings themselves stay on the device
+    'csmp_forms_v1', // the forms Band Maverick Pro reads (FORMS_KEY in vendor/family-contract.js)
   ];
 
   function pad2(n) {

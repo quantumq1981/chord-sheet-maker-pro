@@ -2,19 +2,24 @@
    roadMapView.js — the Road Map on screen (window.RoadMapView). Browser glue only: every rule it applies is
    in roadMap.js, arrangement.js, arrangeCommands.js, mediaSync.js, roadMapStore.js and roadMapSheet.js.
 
-     init(host) — host = { chart(), title(), fromText(), openChart(text, title), toast(spec), download(blob, name) }
+     init(host) — host = { chart(), title(), hub(), fromText(), openChart(text, title, hub), toast(spec), download(blob, name) }
      open()     — the Road Map of the chart that is open
+     openSong(o) — the Road Map of a Band Maverick Pro song, with or without a chart of it
+     sync()     — the open chart is this song's form now (Save to Band Maverick Pro)
      openLink(hash) — a road map somebody shared
 
    Changing the master starts a new version by itself, and a version saves itself after every change:
    there is no way to overwrite the band's chart from here, and nothing to forget to save.
+
+   A song's notes belong to Band Maverick Pro. They are read where they live each time the screen is drawn
+   (vendor/band-notes.js puts them on their sections) and never kept here; the form goes the other way (ST.publish).
 ========================================================= */
 (function (root) {
   'use strict';
 
   const doc = root.document;
   const $ = (id) => doc.getElementById(id);
-  const RM = root.RoadMap, A = root.Arrangement, AC = root.ArrangeCommands, MS = root.MediaSync, ST = root.RoadMapStore, SH = root.RoadMapSheet, PL = root.RoadMapPlayers;
+  const RM = root.RoadMap, A = root.Arrangement, AC = root.ArrangeCommands, MS = root.MediaSync, ST = root.RoadMapStore, SH = root.RoadMapSheet, PL = root.RoadMapPlayers, FC = root.FamilyContract, BN = root.BandNotes;
   const TYPE_NAME = { LIVE_AUDIO: 'Live recording', STUDIO_REFERENCE: 'Studio reference', MIDI_ARRANGEMENT: 'MIDI', PLAY_ALONG_VIDEO: 'Video' };
   const TIMING = { auto: 'Section times found by listening.', estimate: 'Section times are estimated.', midi: 'Section times from the file’s bar lines.', hand: 'Section times set by you.' };
   const NEW = 'New version';
@@ -49,17 +54,28 @@
 
   const song = () => S.hist.song;
 
+  const keep = (record) => ST.save(root.localStorage, ST.put(ST.load(root.localStorage), record)) && ST.publish(root.localStorage, record);
+
   function persist() {
     if (S.shared) return;
     S.record.updated = new Date().toISOString();
-    const ok = ST.save(root.localStorage, ST.put(ST.load(root.localStorage), S.record));
-    if (!ok) say('This browser didn’t keep the change: its storage is full or off. Share the link or the file to keep it.');
+    if (!keep(S.record)) say('This browser didn’t keep the change: its storage is full or off. Share the link or the file to keep it.');
   }
 
   function refresh() {
     S.diff = A.compare(S.master, song());
     S.media = S.record.media.find((m) => m.is_default) || null;
     S.times = S.media ? MS.forVersion(S.media.times, S.master, song()) : {};
+    S.band = bandOf(S.record);
+    S.notes = S.band && BN.placeNotes(S.band.read.ideas, song().roadmap.map((s) => ({ name: s.display_name, type: s.section_type })));
+  }
+
+  /** The song as Band Maverick Pro has it now: { card, read }. A shared link carries its own; null when there is neither. */
+  function bandOf(record) {
+    let card = null;
+    try { card = record.hub ? FC.readHubSong(root.localStorage.getItem(FC.hubSongsKey(record.hub.bandId)), record.hub.songId) : null; } catch (_) { /* storage off */ }
+    card = card || record.band || null;
+    return card ? { card, read: BN.readNotes(card.notes, { key: card.key }) } : null;
   }
 
   // ── Opening ───────────────────────────────────────────────────────────────
@@ -76,12 +92,14 @@
     S = null;
   }
 
-  function start(record, versionId, shared) {
+  function start(record, versionId, shared, gig) {
     const master = RM.read(record.master, { source: record.source });
     if (!master.roadmap.length) return false;
     if (S) leave(); // a link opened while another song is playing here
-    S = { record, master, version: null, hist: A.history(master), shared: !!shared, player: null, loop: null, at: '', edit: false, timing: false, stop: null };
+    S = { record, master, version: null, hist: A.history(master), shared: !!shared, gig: gig || null, player: null, loop: null, at: '', edit: false, timing: false, stop: null };
     const dialog = $('roadMapDialog');
+    dialog.classList.remove('rmBlank');
+    $('rmStart').replaceChildren();
     if (!dialog.open) dialog.showModal();
     say('');
     pick(versionId || null);
@@ -89,7 +107,26 @@
     return true;
   }
 
-  function open() {
+  /** The record of a chart: the song's own when it has one. Its recordings' section times follow the music. */
+  function recordOf(text, title, hub) {
+    const songs = ST.load(root.localStorage);
+    const known = hub ? ST.forSong(songs, hub, title) : ST.forTitle(songs, title);
+    const record = known || { song_id: ST.newId(), title, master: text, source: host.fromText() ? 'text' : null, hub: null, media: [], versions: [], updated: null };
+    const changed = !known || record.master !== text || (hub && !record.hub);
+    if (known && record.master !== text) {
+      if (record.media.length) {
+        const was = RM.read(record.master, { source: record.source });
+        const now = RM.read(text, { source: record.source });
+        record.media.forEach((m) => (m.times = MS.carry(m.times, was, now)));
+      }
+      if (record.source !== 'text') record.source = null; // it was a form in words; now it is a chart
+      record.master = text;
+    }
+    if (hub) Object.assign(record, { hub, title });
+    return { record, changed };
+  }
+
+  function open(gig) {
     const text = host.chart();
     if (!String(text || '').trim()) { host.toast({ text: 'Open or write a chart first.' }); return; }
     const songs = ST.load(root.localStorage);
@@ -101,17 +138,94 @@
       if (RM.write(RM.read(text)).replace(/^Title:.*\n/m, '') !== asSaved) say('The open chart has changes of its own. This is the version as it was saved here.');
       return;
     }
-    const known = ST.forTitle(songs, title);
-    const record = known || { song_id: ST.newId(), title, master: text, source: host.fromText() ? 'text' : null, media: [], versions: [], updated: null };
-    const changed = known && known.master !== text;
-    if (changed && record.media.length) {
-      const was = RM.read(record.master, { source: record.source });
-      const now = RM.read(text, { source: record.source });
-      record.media.forEach((m) => (m.times = MS.carry(m.times, was, now)));
+    const { record, changed } = recordOf(text, title, host.hub());
+    if (!start(record, null, false, gig && gig.set ? gig : null)) { host.toast({ text: 'This chart has no bars yet.' }); return; }
+    if (record.hub ? changed : changed && record.updated) persist();
+  }
+
+  /** Save to Band Maverick Pro sends the chart; its form goes too, so the two never tell different stories. */
+  function sync() {
+    const text = host.chart();
+    const title = host.title();
+    const hub = host.hub();
+    if (!hub || !title || ST.versionOf(ST.load(root.localStorage), title)) return;
+    const { record } = recordOf(text, title, hub);
+    if (!ST.songForm(record)) return;
+    record.updated = new Date().toISOString();
+    keep(record);
+  }
+
+  /** What the notes say the form is, as a chart; '' when they don't. The key and tempo are the song's own. */
+  function fromNotes(o, form) {
+    const f = form || (bandOf({ hub: o.hub }) || { read: {} }).read.form;
+    return f ? BN.formChart({ title: o.title, artist: o.artist, key: o.key, bpm: o.bpm, style: o.style }, f) : '';
+  }
+
+  /**
+   * o = { hub, title, artist, key, bpm, style, gig }: a song opened from Band Maverick Pro that has no chart to send, or has a
+   * Road Map here already. The open chart is left alone. False when a chart sent along should be used instead.
+   */
+  function openSong(o, hasChart) {
+    const record = ST.forSong(ST.load(root.localStorage), o.hub, o.title);
+    if (!record && hasChart) return false;
+    if (!record) { startForm(o); return true; }
+    const untouched = record.source === 'notes' && !record.versions.length && !record.media.length;
+    const now = untouched ? fromNotes(o) : '';
+    if (now) record.master = now; // nothing was built on it yet, so it follows the notes
+    Object.assign(record, { hub: o.hub, title: o.title });
+    const version = o.gig && record.versions.some((v) => v.song_id === o.gig.version) ? o.gig.version : null;
+    if (!start(record, version, false, o.gig)) return false;
+    persist();
+    if (hasChart && o.chart && RM.write(RM.read(o.chart)) !== RM.write(S.master))
+      say('The chart attached to this song in Band Maverick Pro is a different one.', { label: 'Use that one', fn: () => { $('roadMapDialog').close(); host.openChart(o.chart, o.title, o.hub); open(o.gig); } });
+    return true;
+  }
+
+  /** No chart yet: the form out of the notes, or the one somebody types. */
+  function startForm(o) {
+    const band = bandOf({ hub: o.hub });
+    const form = band && band.read.form;
+    const make = (chart, source) => {
+      const record = { song_id: ST.newId(), title: o.title, master: chart, source, hub: o.hub, media: [], versions: [], updated: null };
+      if (start(record, null, false, o.gig)) persist();
+    };
+    if (form) {
+      make(fromNotes(o, form), 'notes');
+      say('This form comes from the band’s notes' + (form.of ? ', which only give it for “' + form.of + '”' : '') + '.' +
+        (form.sections.some((s) => s.guess && s.chords) ? ' The chords are the usual ones for it, not written anywhere.' : ''), { label: 'Type another', fn: () => askForm(o, make) });
+      return;
     }
-    record.master = text;
-    if (!start(record)) { host.toast({ text: 'This chart has no bars yet.' }); return; }
-    if (changed) persist();
+    askForm(o, make);
+  }
+
+  function askForm(o, make) {
+    if (S) {
+      // the form from the notes was only an offer: typing one takes its place
+      const old = S.record;
+      leave();
+      ST.save(root.localStorage, ST.load(root.localStorage).filter((r) => r.song_id !== old.song_id));
+      ST.unpublish(root.localStorage, old);
+    }
+    const dialog = $('roadMapDialog');
+    const input = el('input', { type: 'text', class: 'rmField rmGrow', id: 'rmForm', maxlength: '600', enterkeyhint: 'go', autocomplete: 'off', placeholder: 'Intro 4, Verse 16, Chorus 8 x2, Solo 16, Outro 4', 'aria-label': 'The form: each section and its bars' });
+    const go = (e) => {
+      e.preventDefault();
+      const form = BN.readForm(input.value);
+      if (!form) { input.setCustomValidity('Name the sections in order, with their bars: Verse 16, Chorus 8.'); input.reportValidity(); return; }
+      make(fromNotes(o, form), 'typed');
+    };
+    input.addEventListener('input', () => input.setCustomValidity(''));
+    const band = bandOf({ hub: o.hub });
+    const ideas = band ? band.read.ideas : [];
+    dialog.classList.add('rmBlank');
+    $('rmTitle').textContent = o.title;
+    $('rmStatus').replaceChildren();
+    $('rmStart').replaceChildren(
+      el('p', {}, 'This song has no chart, and its notes don’t spell out the form. Type it once: the notes go on their sections, and Band Maverick Pro shows it.'),
+      el('form', { class: 'rmRow', on: { submit: go } }, input, el('button', { class: 'rmBtn rmMain', type: 'submit' }, 'Make the Road Map')),
+      ideas.length ? el('div', { class: 'rmWhole' }, el('h3', {}, 'The band’s notes'), noteList(ideas)) : '');
+    if (!dialog.open) dialog.showModal();
+    input.focus();
   }
 
   async function openLink(hash) {
@@ -126,7 +240,7 @@
     if (mine && mine.song_id !== S.record.song_id) S.record.title += ' (shared)';
     S.shared = false;
     persist();
-    host.openChart(S.record.master, S.record.title);
+    host.openChart(S.record.master, S.record.title, null);
     render();
     say('Kept. The chart is open under Chart: Save it in Library to keep it with your songs.');
   }
@@ -149,8 +263,9 @@
     if (result.song === song()) { say((result.notes || [result.note]).join(' ')); return true; }
     const fresh = !S.version;
     if (fresh) {
-      let label = NEW;
-      for (let i = 2; S.record.versions.some((v) => v.gig_label === label); i++) label = NEW + ' ' + i;
+      const stem = (S.gig && S.gig.label) || NEW;
+      let label = stem;
+      for (let i = 2; S.record.versions.some((v) => v.gig_label === label); i++) label = stem + ' ' + i;
       S.version = { song_id: ST.newId(), gig_label: label };
     }
     S.hist.push(result.song);
@@ -477,7 +592,7 @@
   function print() {
     const w = root.open('', '_blank');
     if (!w) { say('The print page was blocked. Allow pop-ups for this site and try again.'); return; }
-    w.document.write(SH.toHtml(song(), { label: label(), diff: S.diff, button: true }));
+    w.document.write(SH.toHtml(song(), { label: label(), diff: S.diff, notes: S.notes, button: true }));
     w.document.close();
     w.focus();
     setTimeout(() => { try { w.print(); } catch (_) { /* its own button prints */ } }, 250);
@@ -493,13 +608,13 @@
   }
 
   async function shareLink() {
-    const url = await ST.encodeLink(S.record, root.location.origin + root.location.pathname, S.version && S.version.song_id);
+    const url = await ST.encodeLink(S.record, root.location.origin + root.location.pathname, S.version && S.version.song_id, S.band && { key: S.band.card.key, notes: S.band.card.notes });
     const local = S.record.media.filter((m) => m.type !== 'PLAY_ALONG_VIDEO').length;
     const note = (local ? ' Recordings and MIDI files stay on this device; videos travel with the link.' : '') + (url.length > 8000 ? ' It is a long link: some message apps may cut it.' : '');
     if (root.navigator.share && root.matchMedia('(pointer: coarse)').matches) {
       try { await root.navigator.share({ title: fullTitle(), url }); say('Sent.' + note); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
-    copy(url, 'Link copied: the chart' + (S.version ? ' and this version' : ', its versions') + ' and section times are inside it.' + note);
+    copy(url, 'Link copied: the chart' + (S.version ? ' and this version' : ', its versions') + ' and section times are inside it' + (S.notes && S.band.read.ideas.length ? ', with the band’s notes.' : '.') + note);
   }
 
   function exportJson() {
@@ -510,9 +625,11 @@
 
   function openInChart() {
     const s = song();
-    const text = S.version ? RM.write(Object.assign({}, s, { metadata: Object.assign({}, s.metadata, { title: fullTitle() }) })) : S.record.master;
+    const text = S.version ? RM.write(Object.assign({}, s, { metadata: Object.assign({}, s.metadata, { title: fullTitle() }) })) : /notes|typed/.test(S.record.source) ? RM.write(S.master) : S.record.master;
+    const title = fullTitle();
+    const hub = S.record.hub;
     $('roadMapDialog').close();
-    host.openChart(text, fullTitle());
+    host.openChart(text, title, hub);
   }
 
   // ── Drawing ───────────────────────────────────────────────────────────────
@@ -529,6 +646,8 @@
     $('rmTitle').textContent = S.record.title;
     $('rmFacts').textContent = [m.key && 'Key ' + m.key, m.tempo_bpm ? m.tempo_bpm + ' BPM' : 'No tempo', m.time_signature,
       m.estimated_duration_sec ? 'about ' + RM.clock(m.estimated_duration_sec) : null, m.ending_type && 'Ending: ' + m.ending_type.toLowerCase()].filter(Boolean).join(' · ');
+    const g = S.gig;
+    $('rmGig').textContent = !g ? '' : [[g.set && 'Set ' + g.set, g.position && 'song ' + g.position].filter(Boolean).join(', '), g.previous && 'after ' + g.previous, g.next && 'then ' + g.next].filter(Boolean).join(' · ');
     const pickV = $('rmVersion');
     pickV.replaceChildren(el('option', { value: '' }, 'Master chart'), ...S.record.versions.map((v) => el('option', { value: v.song_id }, v.gig_label)));
     pickV.value = S.version ? S.version.song_id : '';
@@ -551,6 +670,8 @@
     if (S.media && d.form_modified) lines.push('The recording follows the master form. This version doesn’t: watch the marked sections.');
     if (S.media && d.key_moved) lines.push('The recording is in ' + (S.master.metadata.key || 'the master’s key') + '; this version is in ' + (m.key || 'another key') + '.');
     if (S.media && d.tempo_changed) lines.push('The recording keeps its own tempo.');
+    // the song's own key and tempo are Band Maverick Pro's to change: say so, change nothing
+    if (S.band && S.record.hub) BN.disagreements(S.band.card, S.band.read, { key: S.master.metadata.key, bpm: S.master.metadata.tempo_bpm }).forEach((x) => lines.push(x.text));
     warn.hidden = !lines.length;
     warn.replaceChildren(...lines.map((t) => el('p', {}, t)));
     // what the chart didn't say belongs to the master, not to one gig
@@ -593,15 +714,26 @@
       badge ? el('span', { class: 'rmBadge' }, badge) : null,
       s.dynamic_level ? el('span', { class: 'rmDyn' }, s.dynamic_level.toLowerCase()) : null,
       s.lyrics_incipit ? el('p', { class: 'rmWords' }, '“' + s.lyrics_incipit + '…”') : null,
-      grid, cues.length ? el('div', { class: 'rmCues' }, ...cues) : null, tools);
+      grid, cues.length ? el('div', { class: 'rmCues' }, ...cues) : null, S.notes && S.notes.sections[i].length ? noteList(S.notes.sections[i], s.display_name) : null, tools);
+  }
+
+  const noteList = (ideas, on) => el('ul', { class: 'rmNotes' }, ...ideas.map((n) => el('li', {}, BN.ideaText(n, on))));
+
+  /** The notes that aren't about one section. Closed on a phone when they would push the song off the screen. */
+  function wholeNotes() {
+    const list = S.notes ? S.notes.whole : [];
+    if (!list.length) return [];
+    const long = list.length > 4 && root.matchMedia('(max-width: 999px)').matches;
+    return [el('li', { class: 'rmWhole' }, el('details', { open: S.openNotes == null ? !long : S.openNotes, on: { toggle: (e) => { if (S) S.openNotes = e.target.open; } } },
+      el('summary', {}, 'Whole song: ' + list.length + (list.length === 1 ? ' note' : ' notes')), noteList(list)))];
   }
 
   function renderList() {
     const box = $('rmList');
     // the button that was tapped is redrawn: keep the keyboard where it was
-    const held = doc.activeElement && box.contains(doc.activeElement) ? doc.activeElement : null;
+    const held = doc.activeElement && box.contains(doc.activeElement) && doc.activeElement.closest('.rmSection') ? doc.activeElement : null;
     const key = held && [held.closest('.rmSection').dataset.id, held.getAttribute('aria-label') || held.textContent];
-    box.replaceChildren(...song().roadmap.map(sectionRow));
+    box.replaceChildren(...wholeNotes(), ...song().roadmap.map(sectionRow));
     if (key) {
       const row = box.querySelector('[data-id="' + key[0] + '"]');
       const again = row && Array.from(row.querySelectorAll('button')).find((b) => (b.getAttribute('aria-label') || b.textContent) === key[1] && !b.disabled);
@@ -710,10 +842,15 @@
     on('rmPrint', 'click', print);
     on('rmLink', 'click', shareLink);
     on('rmJson', 'click', exportJson);
-    on('rmText', 'click', () => copy(SH.toMarkdown(song(), { label: label(), diff: S.diff }), 'Road map copied as text.'));
+    on('rmText', 'click', () => copy(SH.toMarkdown(song(), { label: label(), diff: S.diff, notes: S.notes }), 'Road map copied as text.'));
     on('rmOpenChart', 'click', openInChart);
     on('rmFile', 'change', (e) => { const f = e.target.files && e.target.files[0]; if (f) addFile(f); });
+    // the notes were edited in Band Maverick Pro, in another tab
+    root.addEventListener('storage', (e) => {
+      if (S && S.record.hub && e.key === FC.hubSongsKey(S.record.hub.bandId)) { refresh(); renderHead(); renderList(); }
+    });
     dialog.addEventListener('keydown', (e) => {
+      if (!S) return;
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
       const cmd = (e.metaKey || e.ctrlKey) && !e.altKey;
       const k = e.key.toLowerCase();
@@ -729,5 +866,5 @@
     });
   }
 
-  root.RoadMapView = { init, open, openLink };
+  root.RoadMapView = { init, open, openSong, openLink, sync };
 })(window);

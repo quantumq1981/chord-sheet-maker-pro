@@ -1,5 +1,5 @@
 /*
- * familyContract.test.mjs — vendor/family-contract.js and vendor/family-inbox.js are byte-for-byte copies of the files
+ * familyContract.test.mjs — family-contract.js, family-inbox.js and band-notes.js in vendor/ are byte-for-byte copies of the files
  * chord-sheet-maker generates (node scripts/build-family-contract.mjs there). Never edit them here.
  */
 import test from 'node:test';
@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-const FILES = ['vendor/family-contract.js', 'vendor/family-inbox.js'];
+const FILES = ['vendor/family-contract.js', 'vendor/family-inbox.js', 'vendor/band-notes.js'];
 
 test('the vendored files are unedited and of one version', () => {
   const versions = FILES.map((f) => {
@@ -32,7 +32,7 @@ test('the page loads them in order, before the scripts that use them', () => {
     at.every((n, i) => n > 0 && (!i || n > at[i - 1])),
     at.join()
   );
-  assert.ok(at[3] < html.indexOf("getElementById('btnSaveToHub')"));
+  assert.ok(at[4] < html.indexOf("getElementById('btnSaveToHub')"));
 });
 
 test('this app is where the contract says it is', () => {

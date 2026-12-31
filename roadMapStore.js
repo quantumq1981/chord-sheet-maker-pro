@@ -3,11 +3,12 @@
    The rules are pure and unit-tested in tests/roadMapStore.test.mjs; openFiles() is the only browser part.
 
      localStorage 'csmp_roadmaps_v1' = { v: 1, songs: [record] }     in Backup, with the songs and setlists
-       record = { song_id, title, master (chart text), source, media: [asset], versions: [version], updated }
+       record = { song_id, title, master (chart text), source, hub, media: [asset], versions: [version], updated }
        asset  = { media_id, type, label, url, file?, is_default, times }
+     localStorage 'csmp_forms_v1'   = each Band Maverick Pro song's form, in short: that app reads it (FORMS_KEY in the contract)
      IndexedDB 'csmp-media'          = the recordings themselves, by media_id    on this device only
 
-   A record belongs to a chart by its title, as the library's do. A version is a chart of its own with the
+   A record belongs to the Band Maverick Pro song in `hub`, else to a chart by its title, as the library's do. A version is a chart of its own with the
    gig in its title ("Song (Smith Wedding)"), so opening, saving or printing one never lands on the master.
 ========================================================= */
 (function (root) {
@@ -57,7 +58,10 @@
         client_event_id: str(v.client_event_id, 80) || null, last_modified: str(v.last_modified, 40), patch: v.patch.slice(0, 2000),
         master_form: Array.isArray(v.master_form) ? v.master_form.slice(0, 500).map((s) => ({ id: str(s && s.id, 8), sum: str(s && s.sum, 12) })) : null, chart: str(v.chart, 200000),
       } : null).filter(Boolean);
-    return { song_id: id, title: str(r.title, 200).trim(), master: str(r.master, 200000), source: r.source === 'text' ? 'text' : null, media, versions, updated: str(r.updated, 40) };
+    return { song_id: id, title: str(r.title, 200).trim(), master: str(r.master, 200000), source: ['text', 'notes', 'typed'].includes(r.source) ? r.source : null,
+      hub: root.FamilyContract.readHubRef(r.hub), media, versions, updated: str(r.updated, 40),
+      // a shared link brings the notes with it; at home they are read where they live
+      ...(r.band && typeof r.band === 'object' ? { band: { key: str(r.band.key, 16), notes: root.FamilyContract.readNoteFields(r.band.notes) } } : null) };
   }
 
   function load(storage) {
@@ -81,6 +85,10 @@
 
   const forTitle = (songs, title) => songs.find((r) => same(r.title, title)) || null;
 
+  /** The song's own record. One without a song may be taken by title; another song's never is. */
+  const forSong = (songs, hub, title) => songs.find((r) => r.hub && r.hub.bandId === hub.bandId && r.hub.songId === hub.songId) ||
+    songs.find((r) => !r.hub && same(r.title, title)) || null;
+
   /** Which record's version the open chart is: a version opened in Chart isn't a new master. */
   function versionOf(songs, title) {
     for (const r of songs) {
@@ -96,6 +104,48 @@
     const i = songs.findIndex((r) => r.song_id === record.song_id);
     return i < 0 ? songs.concat([record]) : songs.map((r, k) => (k === i ? record : r));
   }
+
+  // ── What Band Maverick Pro shows ──────────────────────────────────────────
+
+  function formView(song, diff) {
+    const m = song.metadata;
+    const sure = song.roadmap.every((s) => s.bar_count_confidence === 'HIGH');
+    return {
+      sections: song.roadmap.map((s) => ({
+        id: s.section_id, name: s.display_name, type: s.section_type || undefined, bars: s.bar_count, guess: s.bar_count_confidence !== 'HIGH' || undefined,
+        chords: s.bars.some((b) => !root.RoadMap.NO_CHORD.test(b.chords)) ? s.chord_progression_summary : undefined,
+        cues: s.arrangement_cues.map((c) => (c.bar_offset ? { bar: c.bar_offset, text: c.instruction } : { text: c.instruction })),
+        badge: (diff && diff.badges[s.section_id]) || undefined,
+      })),
+      key: m.key || undefined, bpm: m.tempo_bpm || undefined, time: m.time_signature || undefined,
+      seconds: (sure && m.estimated_duration_sec) || undefined, countOff: m.count_off_notes || undefined, ending: m.ending_type || undefined,
+    };
+  }
+
+  /** A record as the contract's SongForm: the master's form and each version's. Null for a chart with no bars. */
+  function songForm(record) {
+    const master = root.RoadMap.read(record.master, { source: record.source });
+    if (!master.roadmap.length) return null;
+    const versions = record.versions.filter((v) => v.patch.length).map((v) => {
+      const song = root.Arrangement.resolveVersion(master, v).song;
+      return Object.assign({ id: v.song_id, label: v.gig_label }, formView(song, root.Arrangement.compare(master, song)));
+    });
+    return Object.assign({ title: record.title, updated: record.updated || '' }, formView(master), { versions });
+  }
+
+  /** Puts the record's form where Band Maverick Pro reads it. false when the browser won't keep it. */
+  function publish(storage, record, gone) {
+    if (!record.hub) return true;
+    const FC = root.FamilyContract;
+    try {
+      storage.setItem(FC.FORMS_KEY, FC.putSongForm(storage.getItem(FC.FORMS_KEY), record.hub, gone ? null : songForm(record)));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  const unpublish = (storage, record) => publish(storage, record, true);
 
   // ── The song object: what Export writes ───────────────────────────────────
 
@@ -151,10 +201,11 @@
     return new Uint8Array(await out.arrayBuffer());
   }
 
-  async function encodeLink(record, base, versionId) {
+  /** `band` = the song's key and notes as they are now: they go with the link, the reference to the sender's library doesn't. */
+  async function encodeLink(record, base, versionId, band) {
     const media = record.media.filter((m) => m.type === 'PLAY_ALONG_VIDEO');
     const versions = versionId ? record.versions.filter((v) => v.song_id === versionId) : record.versions;
-    const bytes = new root.TextEncoder().encode(JSON.stringify({ v: 1, show: versionId || null, record: Object.assign({}, record, { media, versions }) }));
+    const bytes = new root.TextEncoder().encode(JSON.stringify({ v: 1, show: versionId || null, record: Object.assign({}, record, { media, versions, hub: null }, band ? { band } : null) }));
     const zip = typeof root.CompressionStream === 'function';
     const data = zip ? await pipe(bytes, new root.CompressionStream('deflate-raw')) : bytes;
     return base + '#roadmap=' + (zip ? 'z' : 'p') + b64(data);
@@ -200,5 +251,5 @@
     };
   }
 
-  root.RoadMapStore = { KEY, TYPES, newId, cleanRecord, load, save, forTitle, versionOf, versionTitle, put, songObject, encodeLink, decodeLink, openFiles };
+  root.RoadMapStore = { KEY, TYPES, newId, cleanRecord, load, save, forTitle, forSong, songForm, publish, unpublish, versionOf, versionTitle, put, songObject, encodeLink, decodeLink, openFiles };
 })(typeof window !== 'undefined' ? window : globalThis);

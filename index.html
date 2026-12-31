@@ -3412,6 +3412,7 @@ Tempo: 130
       <button class="shareClose" type="button" id="rmClose" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <p class="rmFacts" id="rmFacts"></p>
+    <p class="rmFacts" id="rmGig"></p>
     <div class="rmRow">
       <select class="rmField" id="rmVersion" aria-label="Version"></select>
       <input class="rmField" id="rmName" type="text" maxlength="80" aria-label="Name of this version" autocomplete="off" hidden>
@@ -3421,6 +3422,7 @@ Tempo: 130
     </div>
     <div class="rmWarn" id="rmWarn" role="note" hidden></div>
   </div>
+  <div class="rmStart" id="rmStart"></div>
   <div class="rmBody">
     <ol class="rmList" id="rmList" aria-label="Sections, in the order they are played"></ol>
     <div class="rmSide">
@@ -3520,6 +3522,7 @@ Tempo: 130
 <script src="handoffParts.js"></script>
 <script src="vendor/family-contract.js"></script>
 <script src="vendor/family-inbox.js"></script>
+<script src="vendor/band-notes.js"></script>
 <script src="hubSong.js"></script>
 <script src="chartPdf.js"></script>
 <!-- Toasts with Undo (toast.js, UI redesign Phase 6): the family's only way to
@@ -6406,11 +6409,10 @@ document.getElementById('btnPerfLyrics').addEventListener('click', () => {
 
 // ── Road Map (roadMapView.js, docs/ROAD-MAP.md) ─────────────────────────────
 (function(){
-  function openChart(text, title){
+  function openChart(text, title, hub){
     const before = sourceEl.value, tieBefore = hubTie, anchorBefore = keyAnchor;
     if (text === before) { applyStage('prepare'); return; }
-    // A gig's version still belongs to the song it was made from (Save to Band Maverick Pro).
-    const hub = window.HubSong.hubFor(hubTie, songDetails().title);
+    // A gig's version still belongs to the song it was made from (Save to Band Maverick Pro): `hub`.
     sourceEl.value = text;
     setHubTie(hub ? window.HubSong.tie(hub, title) : null);
     sourceEl.dispatchEvent(new Event('input', { bubbles: true }));
@@ -6428,13 +6430,14 @@ document.getElementById('btnPerfLyrics').addEventListener('click', () => {
   window.RoadMapView.init({
     chart: function(){ return sourceEl.value; },
     title: function(){ return songDetails().title; },
+    hub: function(){ return window.HubSong.hubFor(hubTie, songDetails().title); },
     // Bars of a chart made from chords over words are an assumption (one chord, one bar): the map says so.
     fromText: function(){ return /ChordPro|UG|Text|OnSong|Lyrics|OpenSong/i.test(importDiagnostics.miner || ''); },
     openChart: openChart,
     toast: showToast,
     download: downloadBlob,
   });
-  document.getElementById('btnRoadMap').addEventListener('click', window.RoadMapView.open);
+  document.getElementById('btnRoadMap').addEventListener('click', function(){ window.RoadMapView.open(); });
   if (window.location.hash.indexOf('#roadmap=') === 0){
     const hash = window.location.hash;
     history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -6571,6 +6574,7 @@ document.getElementById('btnSaveToHub').addEventListener('click', async () => {
       { source: 'chord-sheet-maker-pro', hub: window.HubSong.hubFor(hubTie, details.title) }
     );
     if (!sent.ok){ setStatus(sent.reason, 'error'); return; }
+    window.RoadMapView.sync();
     if (!sent.hubOpen){ saveSourceDraft(); window.location.assign(sent.url); return; }
     setStatus('Saved. Your open Band Maverick Pro tab is asking where it goes.');
     showToast({ text: 'Saved. Switch to your Band Maverick Pro tab to add it to the song.' });
@@ -7239,6 +7243,17 @@ setStatus('Ready.');
     if (!got.ok) { setStatus(got.reason, 'error'); return; }
     var env = got.value;
     var f = env.formats;
+    // "Road Map" on a song in Band Maverick Pro. The one kept here wins, and the open chart is left alone unless a chart came along.
+    var wantsMap = env.view === 'roadmap' && env.hub;
+    var hasChart = !!f.chordpro || !!f.musicxml || (!!f.csmpn && window.RoadMap.read(f.csmpn).roadmap.length > 0);
+    if (wantsMap) {
+      applyStage('perform');
+      var sung = window.FamilyContract.readHubSong(localStorage.getItem(window.FamilyContract.hubSongsKey(env.hub.bandId)), env.hub.songId) || {};
+      if (window.RoadMapView.openSong({ hub: env.hub, title: sung.title || env.title || 'Untitled', artist: sung.artist, key: sung.key, bpm: sung.bpm || undefined, style: sung.style, gig: env.gig, chart: f.csmpn }, hasChart)) {
+        history.replaceState(null, '', window.location.pathname);
+        return;
+      }
+    }
     var previousTie = hubTie;
     // What was open before, for the arrival toast's Undo (FAMILY-DESIGN §4).
     var previousChart = sourceEl.value;
@@ -7294,6 +7309,7 @@ setStatus('Ready.');
       // A chart text without a title takes the song's: it is how the chart is saved and recognised.
       if (!songDetails().title && env.title) loadCsmpn(window.SongDetails.setSongDetail(sourceEl.value, 'title', env.title));
       setHubTie(window.HubSong.arrived(hubTie, env.hub, songDetails().title));
+      if (wantsMap) window.RoadMapView.open(env.gig);
     }
 
     if (loaded && typeof setStatus === 'function') {
