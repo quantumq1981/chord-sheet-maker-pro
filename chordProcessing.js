@@ -1013,14 +1013,3 @@ function renderBarline(type){
   }
   return `<div class="${cls}"></div>`;
 }
-
-function renderEndingSegments(segments){
-  return segments.map((segment) => {
-    const startCol = 2 + segment.start * 2;
-    const endCol = 2 + segment.end * 2 + 1;
-    return `
-      <div class="endingBracket" style="grid-column:${startCol} / ${endCol};">
-        <span class="endingLabel">${escapeHtml(segment.label)}.</span>
-      </div>`;
-  }).join('');
-}

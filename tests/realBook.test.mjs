@@ -315,20 +315,17 @@ test('chord root accidental gets its own span; text content is unchanged', () =>
 test('an ending bracket stops at the last real bar of a padded row', () => {
   const r = load();
   const html = r.renderDoc(r.parseCSMPN('- A\n|: C F 1. G C :|\n2. Dm G7 |]\n'));
-  // Row 2 has 2 real bars + 2 padding: columns 2..5 (bars 0..1), not 2..9.
-  assert.match(html, /grid-column:2 \/ 5;/);
-  assert.ok(!/grid-column:2 \/ 9;/.test(html));
+  // Row 1: ending 1 over bars 3-4. Row 2: ending 2 over its 2 real bars, not the 2 padding ones.
+  assert.equal((html.match(/class="endingBracket/g) || []).length, 4);
+  assert.ok(!/isPad"[^>]*><div class="endingBracket/.test(html));
 });
 
-test('rows with an ending bracket are marked so bars and bracket get separate grid rows', () => {
+test('rows with an ending bracket are marked so the bracket gets room above the bars', () => {
   const r = load();
   const html = r.renderDoc(r.parseCSMPN('- A\n|: C F 1. G C :|\n2. Dm G7 |]\nC F G C\n'));
   assert.equal((html.match(/class="barlineRow hasEnding"/g) || []).length, 2);
   assert.equal((html.match(/class="barlineRow"/g) || []).length, 1);
   const css = read('index.html');
-  assert.match(
-    css,
-    /\.barlineRow\.hasEnding > \.barline,\s*\.barlineRow\.hasEnding > \.measure\{\s*grid-row:2;/
-  );
+  assert.match(css, /\.barlineRow\.hasEnding > \.barGroup\{ padding-top:14px; \}/);
   assert.match(css, /\.barline\.single::after\{\s*display:none;/);
 });

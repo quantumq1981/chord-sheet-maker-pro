@@ -3084,4 +3084,17 @@ From the owner's design fix list (checklist: `bandmaverickpro.com/docs/DESIGN-FI
 - **`tests/scorePdf.test.mjs`** imports the 15 real PDFs in `src/` with pdf.js 2.16.105, the version the app loads (`pdfjs-dist` is pinned to it;
   change it with `cdnLibs.js`). A new PDF in `src/` must be listed there.
 - A wrong reading is fixed in Tab-Translator-Pro's `engine.tsx`, then re-vendored; never in `recognitionEngine.mjs`.
-- Open: busy rows (two or more long chords a bar) are cut off at the right edge on a phone; this import shows more of them.
+- Busy rows used to be cut off on a phone; next section.
+
+## Dense rows break 2 + 2 instead of running off the page (2026-12-31)
+
+On a 390 px phone 83 rows of the test charts ran past the right edge ("Room 335": 33 of 46). Fitting them by shrinking would have taken type up to 45 % smaller.
+- **`.barlineRow` is a wrapping flex line of `.barGroup`s** (`groupRowBars`, renderer.js: two bars each; a bar with 5+ chords stands alone and its chords may
+  wrap). CSS decides the break, so phone, tablet, print and PDF each break only what doesn't fit; no script measures anything.
+- **Flex, not grid:** a grid with `fr` tracks reports a wider min-content than its bars need. Side room in `.measure` is `::before` / `::after`, not padding, for the
+  same reason (padding counts towards the flex basis). Rows that fitted keep their places to 1–3 px, except where a dense bar takes more than its share.
+- Each group opens with a barline laid 14 px left, over the last one; after any barline that isn't single it is hidden. All-padding groups take no room.
+- Ending brackets are drawn bar by bar (`renderBarEnding`), so they carry over a break.
+- From 980 px the row stays on one line and a dense chart widens its own column, as before. In print such charts used to run past the paper; they break now.
+- Open: a section name can still be stranded at the bottom of a PDF page ("Ain't Got Nothin'", Solo chorus 2; older than this change, see `blockStarts` in chartPdf.js).
+- Checked in Chromium at 320 (two rows miss by 1 %, they still scroll) to 1366 px, print and the PDF layout. **Not checked in iOS Safari.**
