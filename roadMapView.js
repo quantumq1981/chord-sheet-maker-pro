@@ -177,7 +177,7 @@
     if (!start(record, version, false, o.gig)) return false;
     persist();
     if (hasChart && o.chart && RM.write(RM.read(o.chart)) !== RM.write(S.master))
-      say('The chart attached to this song in Band Maverick Pro is a different one.', { label: 'Use that one', fn: () => { $('roadMapDialog').close(); host.openChart(o.chart, o.title, o.hub); open(o.gig); } });
+      say('The chart attached to this song in Band Maverick Pro is a different one.', { label: 'Use that one', fn: () => { host.openChart(o.chart, o.title, o.hub); open(o.gig); } });
     return true;
   }
 
