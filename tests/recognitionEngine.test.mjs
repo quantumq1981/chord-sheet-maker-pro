@@ -29,6 +29,7 @@ import * as engine from '../recognitionEngine.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const bytes = (...p) => new Uint8Array(readFileSync(join(root, ...p)));
+const gp = (name) => bytes('tests', 'fixtures', 'gp', name);
 
 /** Chord symbols per bar, de-duplicated — one entry per bar, repeats collapsed. */
 const barSymbols = (score, from, to) =>
@@ -56,7 +57,7 @@ function loadCsmpnParser() {
 // ── Ground truth: Guitar Pro 3/4 binary ──────────────────────────────────────
 
 test('GP3: Blue Sky rhythm track reproduces the verse E A A E E A A E', () => {
-  const score = engine.parseGP345(bytes('the-allman-brothers-band-blue_sky.gp3'), true, 2);
+  const score = engine.parseGP345(gp('the-allman-brothers-band-blue_sky.gp3'), true, 2);
   assert.equal(score.source, 'gp');
   assert.equal(score.tempo, 100);
   assert.equal(score.tuning, 'Standard');
@@ -66,13 +67,13 @@ test('GP3: Blue Sky rhythm track reproduces the verse E A A E E A A E', () => {
 test('GP3: Kid Charlemagne bars 27-28 resolve to C7 (the bars PDF geometry mis-reads)', () => {
   // Documented failure case: the PDF importer anchors this sparse system one string
   // off and reports Fm7. Reading the actual file is what gets it right.
-  const score = engine.parseGP345(bytes('steely-dan-kid_charlemegne.gp3'), true, 0);
+  const score = engine.parseGP345(gp('steely-dan-kid_charlemegne.gp3'), true, 0);
   assert.equal(score.parts[0].name, 'Rhythm Guitar');
   assert.deepEqual(barSymbols(score, 26, 28), ['C7', 'C7']);
 });
 
 test('GP4: Peg rhythm guitar reads the opening jazz changes', () => {
-  const score = engine.parseGP345(bytes('Steely Dan - Peg.gp4'), true, 3);
+  const score = engine.parseGP345(gp('Steely Dan - Peg.gp4'), true, 3);
   assert.equal(score.parts[3].name, 'Rhythm guitar');
   assert.equal(barSymbols(score, 0, 5).join(' | '), 'Gmaj7 | F#7 | Fmaj7 | E7 | Ebmaj7');
 });
@@ -80,7 +81,7 @@ test('GP4: Peg rhythm guitar reads the opening jazz changes', () => {
 test('GP: every fret reconstructs its MIDI through the track tuning', () => {
   // Cross-check that string/fret and pitch agree — catches byte-misalignment, which
   // is the failure mode that matters in a hand-rolled binary reader.
-  const score = engine.parseGP345(bytes('the-allman-brothers-band-blue_sky.gp3'), true, 2);
+  const score = engine.parseGP345(gp('the-allman-brothers-band-blue_sky.gp3'), true, 2);
   const openE = [40, 45, 50, 55, 59, 64]; // standard tuning, low E first
   let checked = 0;
   for (const bar of score.bars) {
@@ -131,7 +132,7 @@ test('parseGuitarProOrXML routes by magic bytes, not by file extension', async (
     ['Steely Dan - Peg.gp4', 117],
   ];
   for (const [file, expectedBars] of cases) {
-    const score = await engine.parseGuitarProOrXML(bytes(file), true);
+    const score = await engine.parseGuitarProOrXML(gp(file), true);
     assert.equal(score.source, 'gp', `${file} routed to the Guitar Pro reader`);
     assert.equal(score.bars.length, expectedBars, `${file} bar count`);
   }
@@ -141,7 +142,7 @@ test('parseGuitarProOrXML routes by magic bytes, not by file extension', async (
 
 test('scoreToCSMPN output parses through this repo’s parseCSMPN with zero warnings', () => {
   const { parseCSMPN } = loadCsmpnParser();
-  const score = engine.parseGP345(bytes('Steely Dan - Peg.gp4'), true, 3);
+  const score = engine.parseGP345(gp('Steely Dan - Peg.gp4'), true, 3);
   const csmpn = engine.scoreToCSMPN(score, { title: 'Peg', tempo: score.tempo, useSharp: true });
 
   const doc = parseCSMPN(csmpn);
@@ -154,7 +155,7 @@ test('scoreToCSMPN output parses through this repo’s parseCSMPN with zero warn
 
 test('CSMPN handoff carries the chart harmony into parsed bar structures', () => {
   const { parseCSMPN, parseBarStructures } = loadCsmpnParser();
-  const score = engine.parseGP345(bytes('Steely Dan - Peg.gp4'), true, 3);
+  const score = engine.parseGP345(gp('Steely Dan - Peg.gp4'), true, 3);
   const csmpn = engine.scoreToCSMPN(score, { title: 'Peg', tempo: score.tempo, useSharp: true });
 
   const doc = parseCSMPN(csmpn);
@@ -184,7 +185,7 @@ test('Tuning:/Capo: headers are consumed as metadata, never parsed as a bar', ()
 });
 
 test('CSMPN handoff uses the family enharmonic spelling (no A#/Db/D#/Gb/G#)', () => {
-  const score = engine.parseGP345(bytes('Steely Dan - Peg.gp4'), true, 3);
+  const score = engine.parseGP345(gp('Steely Dan - Peg.gp4'), true, 3);
   const csmpn = engine.scoreToCSMPN(score, { title: 'Peg', useSharp: true });
   for (const banned of ['A#', 'Db', 'D#', 'Gb', 'G#']) {
     assert.ok(!csmpn.includes(banned), `CSMPN must not spell ${banned}`);
