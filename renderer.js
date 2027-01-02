@@ -1186,7 +1186,7 @@ function _hybridBuildModel(sourceText) {
         lastRow: i + bpr >= sec.bars.length,
         hasTab: rowBars.some((b) => b.tabEvents?.length > 0),
         hasPM: rowBars.some((b) => b.pm?.bar || b.pm?.spans?.length > 0),
-        hasCue: rowBars.some((b) => b.cueText),
+        hasCue: rowBars.some((b) => b.cueText || b.annotation),
         hasTuplet: rowBars.some((b) => b.events?.some((e) => e.tuplet > 0)),
         hasEnding: rowBars.some((b) => hrEndingNumber(b.endingLabel)),
         secCue: firstRow ? sec.cueText : '',
@@ -1381,8 +1381,9 @@ function _hybridBuildModel(sourceText) {
             s += hrL(blX, staffY, blX, blBot, fg, 1);
           }
 
-          if (bar.cueText)
-            s += `<text x="${barLeft + barW / 2}" y="${blBot + HR_CUE_H - 2}" font-size="9" font-style="italic" fill="${fg}" text-anchor="middle" font-family='${_hrFont()}'>${escapeHtml(bar.cueText)}</text>`;
+          const said = [bar.annotation, bar.cueText].filter(Boolean).join(' · ');
+          if (said)
+            s += `<text x="${barLeft + barW / 2}" y="${blBot + HR_CUE_H - 2}" font-size="9" font-style="italic" fill="${fg}" text-anchor="middle" font-family='${_hrFont()}'>${escapeHtml(said)}</text>`;
         });
 
         // Navigation text (D.C. al Fine, Coda, …) at the bottom-right of the section's last row
@@ -1773,8 +1774,9 @@ function hrBuildHybridMusicXml(hybrid) {
       }
       if (bi === 0 && sec.cueText)
         directionsXml += `\n      <direction placement="above"><direction-type><words font-style="italic">${escapeHtml(sec.cueText)}</words></direction-type></direction>`;
-      if (bar.cueText)
-        directionsXml += `\n      <direction placement="below"><direction-type><words font-style="italic" font-size="9">${escapeHtml(bar.cueText)}</words></direction-type></direction>`;
+      const said = [bar.annotation, bar.cueText].filter(Boolean).join(' · ');
+      if (said)
+        directionsXml += `\n      <direction placement="below"><direction-type><words font-style="italic" font-size="9">${escapeHtml(said)}</words></direction-type></direction>`;
 
       let harmonyXml = '';
       let notesXml = '';

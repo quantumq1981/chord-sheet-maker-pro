@@ -10,11 +10,13 @@
   base URI. 'unsafe-inline'/'unsafe-eval' are required because index.html ships
   inline <script>/<style> blocks, inline event handlers, and CDN libs that use
   eval — and GitHub Pages (static hosting) cannot mint per-request nonces.
-  Allowed origins are the only four the app actually contacts:
+  Allowed origins are the only ones the app actually contacts:
     cdn.jsdelivr.net      (the libraries in cdnLibs.js, AlphaTab + its SMuFL font)
     fonts.googleapis.com / fonts.gstatic.com / fonts.cdnfonts.com (web fonts)
+    youtube-nocookie.com / player.vimeo.com (a video in the Road Map: a frame, never a script)
+    api.anthropic.com     (Road Map → Ask Claude, only when tapped, with the player's own key)
 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.cdnfonts.com; font-src 'self' data: https://fonts.gstatic.com https://fonts.cdnfonts.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.cdnfonts.com; font-src 'self' data: https://fonts.gstatic.com https://fonts.cdnfonts.com https://cdn.jsdelivr.net; img-src 'self' data: blob: https:; connect-src 'self' data: blob: https://cdn.jsdelivr.net https://api.anthropic.com; frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; object-src 'none'; base-uri 'self'" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>ChordSheet CSMPN Builder v1.10.0</title>
 
@@ -1263,7 +1265,7 @@ body.exporting .sectionBlock{
 body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --accent:#ad4000; --accent2:#26221c; --border:#d3c9b3; --stamp-tint:#ffdcc4; --paper:#ffffff; --paper-ink:#111111; --chord-ink:#20201c; --section-bg:#f0f0f0; --on-accent:#0b0b0f; --danger:#cc0000; }
 @media print{
     body{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --accent:#ad4000; --accent2:#26221c; --border:#d3c9b3; --stamp-tint:#ffdcc4; --paper:#ffffff; --paper-ink:#111111; --chord-ink:#20201c; --section-bg:#f0f0f0; --on-accent:#0b0b0f; --danger:#cc0000; background:#fff; color-scheme:light; }
-    .topbar, .card.editorCard, .tips, .status, .btnrow, .toolbar, .settingsPanel, .diagnosticsPanel, #feature-modal, .toolsWrap, #btnPrintFloat, #shareSheet, #toolsSheet, .viewSwitch, .miniPlayer, .songChips, #toastHost { display:none !important; }
+    .topbar, .card.editorCard, .tips, .status, .btnrow, .toolbar, .settingsPanel, .diagnosticsPanel, #feature-modal, .toolsWrap, #btnPrintFloat, #shareSheet, #toolsSheet, #roadMapDialog, .viewSwitch, .miniPlayer, .songChips, #toastHost { display:none !important; }
     .app{ max-width:none; padding:0; }
     .previewWrap{ border:0; padding:0; }
     .sheet{ border-radius:0; padding:24px 36px; box-shadow:none; }
@@ -2292,6 +2294,7 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
         <div class="toolbar-group" data-stage-item="perform">
           <button class="secondary" id="btnPerfLyrics" data-icon="mic" title="Perform Lyrics — auto-scrolling stage lyric sheet. Load the current chart's lyrics, or paste a lyric page (chords/AZLyrics/Genius); auto-detects sections + BPM/duration timing">Perform Lyrics</button>
           <button class="outline" type="button" data-tool-shortcut="btnRefAudio" data-icon="listen" title="Play a recording; the chart's chords light up in time">Play-Along</button>
+          <button class="outline" type="button" data-tool-shortcut="btnRoadMap" data-icon="target" title="The song's form on one page: versions for a gig, and a recording that jumps and loops by section">Road Map</button>
           <button class="outline" type="button" data-tool-shortcut="btnBrassSection" data-icon="perform" title="Transposed parts for horns and saxes">Brass Section</button>
         </div>
 
@@ -2334,6 +2337,7 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
         <button class="outline" id="btnBrassSection">Brass Section</button>
         <button class="outline" id="btnTuner">Tuner</button>
         <button class="outline" id="btnRefAudio">Play-Along</button>
+        <button class="outline" id="btnRoadMap">Road Map</button>
         <button class="outline" id="btnSetlist">Setlist<span class="setlist-badge" id="setlistBadge" style="display:none">0</span></button>
         <input id="fileInputRefAudio" type="file" style="display:none" />
       </div>
@@ -2381,9 +2385,9 @@ body.exporting{ --bg:#e8e4d8; --card:#ffffff; --ink:#20201c; --muted:#6c6656; --
             <ol>
               <li><strong>Open — get a chart in:</strong> tap <strong>Import</strong>, or type chords in the chart text (on a phone: <strong>Edit</strong>) to load a <em>Guitar Pro</em>, <em>MusicXML</em>, <em>PDF</em>, <em>ChordPro</em>, or <em>Ultimate&nbsp;Guitar</em> file.</li>
               <li><strong>Chart — shape it:</strong> <strong>Key</strong> above the chart moves it to another key (so do <strong>−1 / +1</strong>; ↺ goes back to the key it is written in — <strong>Chart settings → Written in</strong> only renames the key), <strong>▶ Play</strong> lets you hear it, <strong>Chart settings</strong> sets bars-per-row, fonts, chord spellings and the Real Book look.</li>
-              <li><strong>Perform — get it out:</strong> <strong>Share</strong> opens one sheet: print or save as PDF, a PDF file, an image, the text, a setlist, MusicXML, fake book and ChordPro. <strong>Perform Lyrics</strong> is here too.</li>
+              <li><strong>Perform — get it out:</strong> <strong>Share</strong> opens one sheet: print or save as PDF, a PDF file, an image, the text, a setlist, MusicXML, fake book and ChordPro. <strong>Road Map</strong> shows the song’s form on one page: type a change (“cut Verse 2 to 8 bars, end cold”) and it makes a version for that gig, and with a recording added a tap on a section plays it from there. <strong>Perform Lyrics</strong> is here too.</li>
               <li><strong>Library — keep it:</strong> <strong>Save</strong> adds the chart to your songs; tap a song in the list to open it. <strong>Setlists</strong> holds Stage Sheets and Backup &amp; Restore.</li>
-              <li><strong>Tools</strong> (top right, or Ctrl/⌘&nbsp;K) has everything else, grouped by job: <em>Practice</em> (Perform Lyrics, Play-Along, Tuner, Tune Trainer), <em>Notation editors</em> (ChordSlashML, ABC, Tab View), <em>Arrange &amp; convert</em> (Brass Section, Real Book layout, Scaffold rhythm, Tab Translator Pro) and <em>Last import</em> (Import Details).</li>
+              <li><strong>Tools</strong> (top right, or Ctrl/⌘&nbsp;K) has everything else, grouped by job: <em>Practice</em> (Perform Lyrics, Play-Along, Road Map, Tuner, Tune Trainer), <em>Notation editors</em> (ChordSlashML, ABC, Tab View), <em>Arrange &amp; convert</em> (Brass Section, Real Book layout, Scaffold rhythm, Tab Translator Pro) and <em>Last import</em> (Import Details).</li>
             </ol>
           </details>
 
@@ -3374,6 +3378,7 @@ Tempo: 130
       <h3 id="toolsPractice">Practice</h3>
       <button class="shareRow" type="button" data-tool="btnPerfLyrics" data-keywords="lyrics words teleprompter scroll"><span class="shareRowName">Perform Lyrics</span><span class="shareRowHint">An auto-scrolling lyric sheet for the stage.</span></button>
       <button class="shareRow" type="button" data-tool="btnRefAudio" data-keywords="audio mp3 recording follow along"><span class="shareRowName">Play-Along</span><span class="shareRowHint">Play a recording; the chart’s chords light up in time.</span></button>
+      <button class="shareRow" type="button" data-tool="btnRoadMap" data-keywords="road map form arrangement sections version gig client wedding cut extend cue loop rehearse youtube"><span class="shareRowName">Road Map</span><span class="shareRowHint">The song’s form on one page: a version for one gig, and a recording that loops by section.</span></button>
       <button class="shareRow" type="button" data-tool="btnTuner" data-keywords="tune pitch microphone"><span class="shareRowName">Tuner</span><span class="shareRowHint">Live pitch from the microphone.</span></button>
       <button class="shareRow" type="button" data-tool="btnAbcEditor" data-panel="abcPanel" data-focus="abcTrainer" data-keywords="practice tempo slow loop abc"><span class="shareRowName">Tune Trainer</span><span class="shareRowHint">Loop a tune slow to fast (in the ABC editor).</span></button>
     </section>
@@ -3407,6 +3412,62 @@ Tempo: 130
     </section>
     <p class="toolsEmpty" id="toolsEmpty" hidden>No tool matches.</p>
   </div>
+</dialog>
+
+<!-- Road Map (docs/ROAD-MAP.md): the song's form in played order, versions for one gig, and a recording that
+     follows it. Drawn by roadMapView.js; the rules are in roadMap.js, arrangement.js and their neighbours. -->
+<dialog class="roadMap" id="roadMapDialog" aria-labelledby="rmTitle">
+  <div class="rmHead">
+    <div class="rmRow rmBar">
+      <h2 id="rmTitle">Road Map</h2>
+      <button class="shareClose" type="button" id="rmClose" aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <p class="rmFacts" id="rmFacts"></p>
+    <p class="rmFacts" id="rmGig"></p>
+    <div class="rmRow">
+      <select class="rmField" id="rmVersion" aria-label="Version"></select>
+      <input class="rmField" id="rmName" type="text" maxlength="80" aria-label="Name of this version" autocomplete="off" hidden>
+      <button class="rmBtn" type="button" id="rmEdit" aria-pressed="false">Edit</button>
+      <button class="rmBtn rmIcon" type="button" id="rmUndo" data-icon="undo" aria-label="Undo" title="Undo"></button>
+      <button class="rmBtn rmIcon" type="button" id="rmRedo" data-icon="redo" aria-label="Redo" title="Redo"></button>
+    </div>
+    <div class="rmWarn" id="rmWarn" role="note" hidden></div>
+  </div>
+  <div class="rmStart" id="rmStart"></div>
+  <div class="rmBody">
+    <ol class="rmList" id="rmList" aria-label="Sections, in the order they are played"></ol>
+    <div class="rmSide">
+      <form class="rmRow" id="rmAsk">
+        <input class="rmField rmGrow" id="rmCommand" type="text" maxlength="600" enterkeyhint="go" autocomplete="off" placeholder="Cut Verse 2 to 8 bars, end cold" aria-label="Type a change to the arrangement">
+        <button class="rmBtn" type="submit">Change</button>
+      </form>
+      <div class="rmRow" id="rmMacros" hidden>
+        <button class="rmBtn" type="button" id="rmDown" aria-label="Down a semitone">Key −1</button>
+        <button class="rmBtn" type="button" id="rmUp" aria-label="Up a semitone">Key +1</button>
+        <button class="rmBtn" type="button" id="rmAddCue" aria-keyshortcuts="Control+K Meta+K">Add cue</button>
+        <button class="rmBtn" type="button" id="rmDelete">Delete version</button>
+        <label class="rmGrow">Count-off<input class="rmField" id="rmCountOff" type="text" maxlength="120" placeholder="Two bars of hats" autocomplete="off"></label>
+      </div>
+      <details class="rmReview" id="rmReview"></details>
+      <details class="rmMore">
+        <summary>Print and share</summary>
+        <div class="rmRow">
+          <button class="rmBtn" type="button" id="rmPrint">Print one page</button>
+          <button class="rmBtn" type="button" id="rmLink">Link for the band</button>
+          <button class="rmBtn" type="button" id="rmOpenChart">Open in Chart</button>
+          <button class="rmBtn" type="button" id="rmText">Copy as text</button>
+          <button class="rmBtn" type="button" id="rmJson">Road map file (.json)</button>
+        </div>
+      </details>
+    </div>
+  </div>
+  <div class="rmFoot">
+    <p class="rmStatus" id="rmStatus" role="status" aria-live="polite"></p>
+    <div class="rmVideo" id="rmVideo"></div>
+    <div class="rmDock" id="rmDock" role="group" aria-label="Recording"></div>
+    <input type="file" id="rmFile" hidden>
+  </div>
+  <dialog class="shareSheet rmCueBox" id="rmCueBox" aria-label="Add a cue"></dialog>
 </dialog>
 
 <!-- Mini player (Chart place, screens under 1000px): key and play within thumb
@@ -3455,6 +3516,7 @@ Tempo: 130
 <script src="brassTranspose.js"></script>
 <script src="renderer.js"></script>
 <script src="importPipeline.js"></script>
+<script src="musicXmlForm.js"></script>
 <script src="backupRestore.js"></script>
 <!-- After backupRestore.js: offlineStore reads BACKUP_KEYS from it, so the list
      of what gets mirrored to IndexedDB cannot drift from what gets backed up. -->
@@ -3471,6 +3533,7 @@ Tempo: 130
 <script src="handoffParts.js"></script>
 <script src="vendor/family-contract.js"></script>
 <script src="vendor/family-inbox.js"></script>
+<script src="vendor/band-notes.js"></script>
 <script src="hubSong.js"></script>
 <script src="chartPdf.js"></script>
 <!-- Toasts with Undo (toast.js, UI redesign Phase 6): the family's only way to
@@ -3481,6 +3544,14 @@ Tempo: 130
 <script src="libraryList.js"></script>
 <script src="toast.js"></script>
 <script src="chordSheet.js"></script>
+<script src="roadMap.js"></script>
+<script src="arrangement.js"></script>
+<script src="arrangeCommands.js"></script>
+<script src="mediaSync.js"></script>
+<script src="roadMapStore.js"></script>
+<script src="roadMapSheet.js"></script>
+<script src="roadMapPlayers.js"></script>
+<script src="roadMapView.js"></script>
 <script>
 /* =========================================================
    Core constants / helpers
@@ -6347,6 +6418,51 @@ document.getElementById('btnPerfLyrics').addEventListener('click', () => {
   });
 })();
 
+// ── Road Map (roadMapView.js, docs/ROAD-MAP.md) ─────────────────────────────
+(function(){
+  function openChart(text, title, hub){
+    const before = sourceEl.value, tieBefore = hubTie, anchorBefore = keyAnchor;
+    if (text === before) { applyStage('prepare'); return; }
+    // A gig's version still belongs to the song it was made from (Save to Band Maverick Pro): `hub`.
+    sourceEl.value = text;
+    setHubTie(hub ? window.HubSong.tie(hub, title) : null);
+    sourceEl.dispatchEvent(new Event('input', { bubbles: true }));
+    updatePreview();
+    applyStage('prepare');
+    window.scrollTo(0, 0);
+    showToast({ text: 'Opened ' + title, action: { label: 'Undo', fn: function(){
+      if (sourceEl.value !== text) { showToast({ text: 'The chart changed since — nothing was undone.' }); return; }
+      keyAnchor = anchorBefore;
+      sourceEl.value = before;
+      setHubTie(tieBefore);
+      sourceEl.dispatchEvent(new Event('input', { bubbles: true }));
+    } } });
+  }
+  window.RoadMapView.init({
+    chart: function(){ return sourceEl.value; },
+    title: function(){ return songDetails().title; },
+    hub: function(){ return window.HubSong.hubFor(hubTie, songDetails().title); },
+    // Bars of a chart made from chords over words are an assumption (one chord, one bar): the map says so.
+    fromText: function(){ return /ChordPro|UG|Text|OnSong|Lyrics|OpenSong/i.test(importDiagnostics.miner || ''); },
+    openChart: openChart,
+    toast: showToast,
+    download: downloadBlob,
+  });
+  document.getElementById('btnRoadMap').addEventListener('click', function(){ window.RoadMapView.open(); });
+  if (window.location.hash.indexOf('#roadmap=') === 0){
+    const hash = window.location.hash;
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    window.RoadMapView.openLink(hash);
+  }
+  // The link opened in a tab where the app already runs only changes the hash.
+  window.addEventListener('hashchange', function(){
+    const hash = window.location.hash;
+    if (hash.indexOf('#roadmap=') !== 0) return;
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    window.RoadMapView.openLink(hash);
+  });
+})();
+
 // Stage theme + About (Tools → App, UI redesign Phase 6). The theme is a
 // CSS-variable swap (theme.js); the chart re-applies its colours so a sheet
 // colour left at its default follows the theme.
@@ -6469,6 +6585,7 @@ document.getElementById('btnSaveToHub').addEventListener('click', async () => {
       { source: 'chord-sheet-maker-pro', hub: window.HubSong.hubFor(hubTie, details.title) }
     );
     if (!sent.ok){ setStatus(sent.reason, 'error'); return; }
+    window.RoadMapView.sync();
     if (!sent.hubOpen){ saveSourceDraft(); window.location.assign(sent.url); return; }
     setStatus('Saved. Your open Band Maverick Pro tab is asking where it goes.');
     showToast({ text: 'Saved. Switch to your Band Maverick Pro tab to add it to the song.' });
@@ -7137,6 +7254,17 @@ setStatus('Ready.');
     if (!got.ok) { setStatus(got.reason, 'error'); return; }
     var env = got.value;
     var f = env.formats;
+    // "Road Map" on a song in Band Maverick Pro. The one kept here wins, and the open chart is left alone unless a chart came along.
+    var wantsMap = env.view === 'roadmap' && env.hub;
+    var hasChart = !!f.chordpro || !!f.musicxml || (!!f.csmpn && window.RoadMap.read(f.csmpn).roadmap.length > 0);
+    if (wantsMap) {
+      applyStage('perform');
+      var sung = window.FamilyContract.readHubSong(localStorage.getItem(window.FamilyContract.hubSongsKey(env.hub.bandId)), env.hub.songId) || {};
+      if (window.RoadMapView.openSong({ hub: env.hub, title: sung.title || env.title || 'Untitled', artist: sung.artist, key: sung.key, bpm: sung.bpm || undefined, style: sung.style, gig: env.gig, chart: f.csmpn }, hasChart)) {
+        history.replaceState(null, '', window.location.pathname);
+        return;
+      }
+    }
     var previousTie = hubTie;
     // What was open before, for the arrival toast's Undo (FAMILY-DESIGN §4).
     var previousChart = sourceEl.value;
@@ -7192,6 +7320,7 @@ setStatus('Ready.');
       // A chart text without a title takes the song's: it is how the chart is saved and recognised.
       if (!songDetails().title && env.title) loadCsmpn(window.SongDetails.setSongDetail(sourceEl.value, 'title', env.title));
       setHubTie(window.HubSong.arrived(hubTie, env.hub, songDetails().title));
+      if (wantsMap) window.RoadMapView.open(env.gig);
     }
 
     if (loaded && typeof setStatus === 'function') {

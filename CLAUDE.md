@@ -104,6 +104,7 @@ The family is **recognize → write → finish** (was "normalize" until 2026-12-
 | `theme.js` | Desk / Stage theme (`window.Theme`): stored choice, `applyTheme` (`<html data-theme>`), `sheetColor` (a default sheet colour follows the theme) |
 | `icons.js` | The family icon set (`window.Icons`): path data, `svg(name)`, `decorate()` for `[data-icon]` |
 | `songDetails.js` | Song details (Title/Composer/Key/Time/Tempo/Style) read from + written to the chart text's header lines (`window.SongDetails`, pure) — the chips above the chart |
+| `roadMap*.js`, `arrangement.js`, `arrangeCommands.js`, `mediaSync.js`, `musicXmlForm.js` | Road Map (Perform): the song's form, versions for a gig, recordings by section. `docs/ROAD-MAP.md` |
 | `importPipeline.js` | All format importers: `SongModel`, `extractHeaderFromText`, `importUGText`, `importChordPro`, `importMusicXML`, `importIRealPro`, `importUGProPDF`, etc. |
 | `chordSlashMLRenderer.js` | Browser IIFE bundle: ChordSlashML parser + SVG renderer + LilyPond + MusicXML + CSMPN transpiler; exposes `window.csml` |
 | `scripts/assemble.mjs` | Builds `dist/` from the one list in `sw.js`; checks every script parses |
@@ -3097,4 +3098,30 @@ On a 390 px phone 83 rows of the test charts ran past the right edge ("Room 335"
 - Ending brackets are drawn bar by bar (`renderBarEnding`), so they carry over a break.
 - From 980 px the row stays on one line and a dense chart widens its own column, as before. In print such charts used to run past the paper; they break now.
 - Open: a section name can still be stranded at the bottom of a PDF page ("Ain't Got Nothin'", Solo chorus 2; older than this change, see `blockStarts` in chartPdf.js).
-- Checked in Chromium at 320 (two rows miss by 1 %, they still scroll) to 1366 px, print and the PDF layout. **Not checked in iOS Safari.**
+- Checked in Chromium at 320 (two rows miss by 1 %, they still scroll) to 1366 px, print and the PDF layout, and in Safari on a simulated iPhone (iOS 26.2).
+
+## Road Map: the song's form, versions for a gig, recordings by section (2026-12-31)
+
+**Read `docs/ROAD-MAP.md` first** (data flow, rules, edge cases, limits, what differs from the owner's brief). Perform → **Road Map**.
+- **The chart text stays the one source.** `RoadMap.read` makes the song object, `RoadMap.write` a chart again; reading back must change nothing (tested).
+- **A version is an RFC 6902 patch over the master** plus a full copy for when the master changes under it. Kept in `csmp_roadmaps_v1` (in the backup);
+  recordings in IndexedDB `csmp-media` (**not** in the backup, not in the link).
+- **Every change is one function in `Arrangement.ops`**: buttons, typed sentences and Claude all go through it. Claude (key and model shared with Chord Sheet
+  Maker's Ask, `csm:ai:v1`) returns commands, never a chart, and is only asked on a tap. No lyrics are sent.
+- **Section times belong to the master**; a version's come from each section's `origin`. Don't store times on a version.
+- Videos are frames driven by `postMessage`. Never load YouTube's or Vimeo's script.
+- **Fixed on the way:** MusicXML import kept no sections, repeats or endings (everything became "Main"); a `"note"` on a bar was drawn inside the chord name
+  in Slash-Rhythm View, and a `%` with a note played silence; `§C` / `oC` didn't move when transposing; `createFilePlayer` gained `seek`, `setLoop` and
+  the iOS "playback" session (Play-Along uses it too, so it no longer depends on the silent switch).
+- Checked in Chromium at 390 / 820 / 1366 px: commands, badges, a synthetic take whose sections were found within 0.6 s, jump, loop, undo, link, print, MIDI
+  mute / solo / loop. **Not checked:** a real iPhone / iPad, a video actually playing, Ask Claude against the real service.
+- Tests: `roadMap`, `arrangement`, `arrangeCommands`, `mediaSync`, `roadMapStore`, plus guards in `uiShell` and `audioCapture`. Gate: `npm test` (1,278).
+
+## Road Map ⇄ Band Maverick Pro's arrangement notes (2026-12-31, contract 1.3.0)
+
+Read `docs/ROAD-MAP.md` → "With Band Maverick Pro's arrangement notes" and chord-sheet-maker `docs/HANDOFF-CONTRACT.md` → "Live stores".
+- **One writer per store, read live.** Band Maverick Pro writes the notes, this app writes the form (`csmp_forms_v1`, `RoadMapStore.publish` on every
+  save). Never copy notes into a record and never write a hub store. A new place that saves or deletes a Road Map must publish / unpublish.
+- `vendor/band-notes.js` is the third generated file, after the contract and the inbox. Fix a wrong reading in chord-sheet-maker, regenerate, copy to every app.
+- A chart envelope with `view: 'roadmap'` opens Road Map instead of the chart (`RoadMapView.openSong`).
+- Tests: `tests/roadMapNotes.test.mjs`. Gate: `npm test` (1,286).

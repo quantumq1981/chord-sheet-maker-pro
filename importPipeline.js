@@ -25,6 +25,10 @@ class SongModel {
       Number.isFinite(barsPerRowRaw) && barsPerRowRaw > 0 ? Math.floor(barsPerRowRaw) : 4;
     const out = [];
 
+    // A score's own form (sections, repeats, endings, D.S.): musicXmlForm.js
+    if (this.form && this.sections.length === 1)
+      return window.MusicXmlForm.writeChart(this.meta, this.sections[0].bars, this.form, barsPerRow);
+
     if (this.meta.title) out.push(`Title: ${this.meta.title}`);
     if (this.meta.composer) out.push(`Composer: ${this.meta.composer}`);
     if (this.meta.style) out.push(`Style: ${this.meta.style}`);
@@ -2516,6 +2520,7 @@ function importMusicXML(xmlText) {
     }
 
     song.sections.push({ label: '- Main', bars });
+    song.form = (typeof window !== 'undefined' && window.MusicXmlForm?.readForm(xml)) || null;
     setStatus(`Imported MusicXML: ${measures.length} measure(s).`);
     return song;
   } catch (err) {
@@ -3648,10 +3653,15 @@ function buildDocSectionMap(text, _doc) {
     if (Array.isArray(bars) && bars.length) {
       for (const b of bars) {
         if (b.timeSig) meter = b.timeSig;
+        // A "note" on a bar is not part of its chord: left in the token, the drawn chord read
+        // C"HARDSTOP", and a noted % played silence.
+        const said = [];
+        const token = (b.token || '').replace(/"([^"]*)"/g, (_, t) => (said.push(t.trim()), ' '));
         current.bars.push({
           timeSig: meter,
           meterChange: !!b.timeSig,
-          chordToken: b.token || '',
+          chordToken: token.trim(),
+          annotation: said.filter(Boolean).join(' · '),
           endingLabel: b.endingLabel || null,
           leftBar: b.leftBar || 'single',
           rightBar: b.rightBar || 'single',
@@ -3871,6 +3881,7 @@ function parseHybridChartFromCSMPN(text) {
           // Preserve structural fields from the source bar (events replace only the
           // rhythm content, not the chord text / repeat barlines / volta endings).
           section.bars[barIndex].chordToken = prevBar.chordToken || '';
+          section.bars[barIndex].annotation = prevBar.annotation || '';
           section.bars[barIndex].endingLabel = prevBar.endingLabel || null;
           section.bars[barIndex].leftBar = prevBar.leftBar || 'single';
           section.bars[barIndex].rightBar = prevBar.rightBar || 'single';

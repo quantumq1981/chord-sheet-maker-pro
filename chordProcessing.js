@@ -195,6 +195,10 @@ function transposeChordToken(tok, semis, pref){
     return `[${tr}]`;
   }
 
+  // chordsheet.com signs before a chord: §C (Segno), oC / OC (Coda) — the chord after them moves
+  const sign = tok.match(/^([§$oO])(?=[A-G])(.+)$/);
+  if (sign) return sign[1] + transposeChordToken(sign[2], semis, pref);
+
   // handle repeats: keep punctuation
   const mRepeat = tok.match(/^(\()?(.*?)(\))?(x\d+)?$/);
   if (!mRepeat) return tok;
