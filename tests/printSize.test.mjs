@@ -23,7 +23,7 @@ test('print CSS scales the sheet, except while Fit on one page runs', () => {
 test('a row of bars is inline-level in print, so WebKit never splits it', () => {
   assert.match(
     html,
-    /\.barlineRow\{ break-inside:avoid; page-break-inside:avoid; display:inline-grid !important;/
+    /\.barlineRow\{ break-inside:avoid; page-break-inside:avoid; display:inline-flex !important;/
   );
 });
 

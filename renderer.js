@@ -189,33 +189,72 @@ function barGridWeight(bar) {
   return Math.max(1, Math.min(parts, 4));
 }
 
+const BARLINE_PX = 14;
+
+/* More chords than a phone line can hold: the bar's own chords may wrap. */
+const CROWDED_BAR_CHORDS = 5;
+function isCrowdedBar(bar) {
+  const raw = ((bar && typeof bar === 'object' ? bar.token : bar) || '').trim();
+  return raw.split(/[_\s]+/).filter(Boolean).length >= CROWDED_BAR_CHORDS;
+}
+
 /*
- * Grid columns for one row: a barline, then each bar, then a closing barline.
- *
- * `min-content` is the load-bearing part. Bar content is `white-space:nowrap`,
- * so with the old `minmax(0, 1fr)` floor a track could be sized narrower than
- * the chords it holds and they simply overflowed into the next bar. A
- * min-content floor makes that impossible; `.barlineRow` already scrolls
- * (overflow-x:auto), so an over-full row scrolls rather than overprinting.
+ * The places a row may break when it doesn't fit: groups of two bars, so a
+ * 4-bar phrase becomes 2 + 2. A crowded bar stands alone, and padding never
+ * shares a group's fate with real bars it isn't paired with.
+ * Returns [{ start, bars, crowded, pad }] covering the row in order.
  */
-const _gridTemplateCache = {};
-function buildGridTemplate(bars) {
-  // Accepts the row's bars (per-row weighting) or a plain count, which yields
-  // the uniform template the export path used before weighting existed.
-  const weights =
-    typeof bars === 'number'
-      ? new Array(Math.max(0, bars | 0)).fill(1)
-      : (Array.isArray(bars) ? bars : []).map(barGridWeight);
-  const key = weights.join(',');
-  if (_gridTemplateCache[key]) return _gridTemplateCache[key];
-  const cols = ['14px'];
-  for (let i = 0; i < weights.length; i++) {
-    cols.push(`minmax(min-content, ${weights[i]}fr)`);
-    cols.push('14px');
+function groupRowBars(row) {
+  const groups = [];
+  let last = null;
+  row.forEach((bar, idx) => {
+    const crowded = isCrowdedBar(bar);
+    if (!last || crowded || last.crowded || last.bars.length === 2) {
+      last = { start: idx, bars: [], crowded, pad: true };
+      groups.push(last);
+    }
+    last.bars.push(bar);
+    if (!bar.pad) last.pad = false;
+  });
+  return groups;
+}
+
+/*
+ * Flex sizing for one group (.barGroup in index.html). Every group opens with
+ * a barline laid over the closing one of the group before it, so a group that
+ * drops to the next line still starts with a barline.
+ *
+ * The basis is the group's barlines and it grows by its bars' weights, so on a
+ * row that fits, the bars get the widths they'd get sharing one line. An
+ * all-padding group takes no room (it must never cause a break); the real
+ * groups are then capped at their share, so barlines line up with other rows.
+ */
+function groupFlexStyle(group, row, hasPadGroup) {
+  const sum = (bars) => bars.reduce((acc, bar) => acc + barGridWeight(bar), 0);
+  const w = sum(group.bars);
+  if (group.pad) return `flex:${w} 1 ${BARLINE_PX}px`;
+  if (group.crowded) return `flex:${w} 1 max-content`;
+  const own = (group.bars.length + 1) * BARLINE_PX;
+  let css = `flex:${w} 1 ${own}px`;
+  if (hasPadGroup) {
+    const share = +(w / sum(row)).toFixed(4);
+    css += `;max-width:calc(${own}px + (100% - ${row.length * BARLINE_PX}px) * ${share})`;
   }
-  const result = cols.join(' ');
-  _gridTemplateCache[key] = result;
-  return result;
+  return css;
+}
+
+/*
+ * Ending brackets are drawn bar by bar, so a bracket survives a row breaking
+ * under it: the first bar carries the label, and every bar but the last runs
+ * its line on over the barline that follows.
+ */
+function renderBarEnding(segments, idx) {
+  const seg = segments.find((s) => s.start <= idx && idx <= s.end);
+  if (!seg) return '';
+  const cls = `endingBracket${idx > seg.start ? ' continued' : ''}${idx < seg.end ? ' continues' : ''}`;
+  const label =
+    idx === seg.start ? `<span class="endingLabel">${escapeHtml(seg.label)}.</span>` : '';
+  return `<div class="${cls}">${label}</div>`;
 }
 
 function renderBars(tokens, indent, diagrams) {
@@ -269,18 +308,28 @@ function renderBars(tokens, indent, diagrams) {
       }
       _rbPendingTimeSig = null;
     }
-    // A row with an ending bracket keeps its full bar grid on phones too (it
-    // scrolls instead of wrapping): see .barlineRow.hasEnding in index.html.
+    // The row is a wrapping flex line of small bar grids: one line where it
+    // fits, broken between groups where it doesn't (.barlineRow, index.html).
     const rowCls = segments.length ? 'barlineRow hasEnding' : 'barlineRow';
-    html += `<div class="${rowCls}" style="grid-template-columns:${buildGridTemplate(row)}">`;
-    html += renderBarline(row[0]?.leftBar || 'single');
-
-    row.forEach((bar) => {
-      html += renderMeasure(bar, alignClass);
-      html += renderBarline(bar.rightBar || 'single');
-    });
-
-    html += renderEndingSegments(segments);
+    const groups = groupRowBars(row);
+    const hasPadGroup = groups.some((g) => g.pad);
+    html += `<div class="${rowCls}">`;
+    for (const group of groups) {
+      const cls = `barGroup${group.crowded ? ' isCrowded' : ''}${group.pad ? ' isPadGroup' : ''}`;
+      html += `<div class="${cls}" style="${groupFlexStyle(group, row, hasPadGroup)}">`;
+      if (group.start === 0) {
+        html += renderBarline(row[0]?.leftBar || 'single');
+      } else {
+        // Only a single line can lie on top of the one before it unnoticed.
+        const before = row[group.start - 1].rightBar || 'single';
+        html += before === 'single' ? renderBarline('single') : '<div class="barline hidden"></div>';
+      }
+      group.bars.forEach((bar, i) => {
+        html += renderMeasure(bar, alignClass, renderBarEnding(segments, group.start + i));
+        html += renderBarline(bar.rightBar || 'single');
+      });
+      html += `</div>`;
+    }
     html += `</div>`;
   }
 
@@ -288,7 +337,7 @@ function renderBars(tokens, indent, diagrams) {
   return html;
 }
 
-function renderMeasure(bar, alignClass) {
+function renderMeasure(bar, alignClass, endingHtml = '') {
   const cls = alignClass || '';
   // Accept either a bar object (with token/timeSig) or a plain string (back-compat).
   const isObj = bar && typeof bar === 'object';
@@ -298,17 +347,18 @@ function renderMeasure(bar, alignClass) {
     isObj && bar.timeSig
       ? `<span class="measureTimeSig">${renderInlineTimeSig(bar.timeSig)}</span>`
       : '';
+  const flex = `flex:${barGridWeight(bar)} 1 0px`;
   if (!raw) {
     // A row's padding cell is marked so the Play bar highlight skips it.
     const padCls = isObj && bar.pad ? ' isPad' : '';
-    return `<div class="measure${cls}${padCls}">${tsHtml}<div class="beats"><span class="beat"></span></div></div>`;
+    return `<div class="measure${cls}${padCls}" style="${flex}">${endingHtml}${tsHtml}<div class="beats"><span class="beat"></span></div></div>`;
   }
   const beats = raw
     .split('_')
     .map((s) => s.trim())
     .filter(Boolean);
   const beatHtml = (beats.length ? beats : [raw]).map((b) => renderBeatContent(b)).join('');
-  return `<div class="measure${cls}">${tsHtml}<div class="beats">${beatHtml}</div></div>`;
+  return `<div class="measure${cls}" style="${flex}">${endingHtml}${tsHtml}<div class="beats">${beatHtml}</div></div>`;
 }
 
 // Compact stacked numerator/denominator for a per-bar time signature.
