@@ -27,6 +27,7 @@ import * as engine from '../recognitionEngine.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const bytes = (...p) => new Uint8Array(readFileSync(join(root, ...p)));
+const gp = (name) => bytes('tests', 'fixtures', 'gp', name);
 
 /** Objects built inside the vm belong to another realm, so deepEqual would fail
  *  on identity alone. Round-tripping through JSON compares them by value. */
@@ -162,7 +163,7 @@ test('importSummary counts what the status line and diagnostics report', () => {
 test('a multi-track Guitar Pro file is read from a part that carries chords', async () => {
   // Blue Sky's track 0 is a melody line. Reading it would produce a chart of
   // single notes; the chooser has to land on a comping track instead.
-  const res = await bridge.importBinary(bytes('the-allman-brothers-band-blue_sky.gp3'), {
+  const res = await bridge.importBinary(gp('the-allman-brothers-band-blue_sky.gp3'), {
     filename: 'the-allman-brothers-band-blue_sky.gp3',
   });
   assert.equal(res.partIndex, 2, 'the rhythm track is the one that states the changes');
@@ -173,7 +174,7 @@ test('a multi-track Guitar Pro file is read from a part that carries chords', as
 });
 
 test('the chosen part carries the verse progression into CSMPN', () => {
-  const score = engine.parseGP345(bytes('the-allman-brothers-band-blue_sky.gp3'), true, 2);
+  const score = engine.parseGP345(gp('the-allman-brothers-band-blue_sky.gp3'), true, 2);
   const csmpn = engine.scoreToCSMPN(score, { title: 'Blue Sky', useSharp: true });
   const { parseCSMPN, parseBarStructures } = loadCsmpnParser();
   const doc = parseCSMPN(csmpn);
@@ -184,7 +185,7 @@ test('the chosen part carries the verse progression into CSMPN', () => {
 });
 
 test('an explicit partIndex overrides the chooser — this is what the picker does', async () => {
-  const res = await bridge.importBinary(bytes('Steely Dan - Peg.gp4'), {
+  const res = await bridge.importBinary(gp('Steely Dan - Peg.gp4'), {
     filename: 'Peg.gp4',
     partIndex: 3,
   });
@@ -215,9 +216,9 @@ test('a single-note part is condensed to one chord per bar, not one per note', a
 test('every bridge import parses through this repo’s CSMPN with zero warnings', async () => {
   const { parseCSMPN } = loadCsmpnParser();
   const files = [
-    ['the-allman-brothers-band-blue_sky.gp3'],
-    ['Steely Dan - Peg.gp4'],
-    ['steely-dan-kid_charlemegne.gp3'],
+    ['tests', 'fixtures', 'gp', 'the-allman-brothers-band-blue_sky.gp3'],
+    ['tests', 'fixtures', 'gp', 'Steely Dan - Peg.gp4'],
+    ['tests', 'fixtures', 'gp', 'steely-dan-kid_charlemegne.gp3'],
     ['tests', 'fixtures', 'a-major-shape-arpeggio.ptb'],
   ];
   for (const parts of files) {
@@ -331,7 +332,7 @@ test('a real multi-track import comes back playable, not half N.C.', async () =>
     ['Steely Dan - Peg.gp4', 3],
     ['steely-dan-kid_charlemegne.gp3', 0],
   ]) {
-    const res = await bridge.importBinary(bytes(file), {
+    const res = await bridge.importBinary(gp(file), {
       filename: file,
       partIndex: part,
       tab: false,

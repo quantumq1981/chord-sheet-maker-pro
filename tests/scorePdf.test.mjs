@@ -1,6 +1,6 @@
 /*
  * scorePdf.test.mjs — Ultimate Guitar "Pro" PDFs through importUGProPDF, end to end: the real
- * files in src/, the pdf.js version the app loads, the real engine. Before this reader was wired
+ * files in tests/fixtures/ug-pdfs/, the pdf.js version the app loads, the real engine. Before this reader was wired
  * in, "Haitian Divorce" came in titled "X X 7 7 X X 7 7 …" with its tuning letters as chords.
  */
 import test from 'node:test';
@@ -59,7 +59,7 @@ function importPdf(name) {
       name,
       (async () => {
         const ctx = app();
-        const buf = readFileSync(new URL(`src/${name}`, root));
+        const buf = readFileSync(new URL(`tests/fixtures/ug-pdfs/${name}`, root));
         const file = { name, arrayBuffer: async () => new Uint8Array(buf).buffer };
         const text = await ctx.importUGProPDF(file);
         return { text, ctx, body: text.slice(text.indexOf('\n\n') + 2) };
@@ -97,8 +97,10 @@ const SONGS = {
   'Van Morrison - Wild Night - Pro.pdf': ['Wild Night', 'Van Morrison', 146],
 };
 
-test('every score PDF in src/ is listed here, but for the scanned one', () => {
-  const files = readdirSync(new URL('src/', root)).filter((f) => f.endsWith('.pdf'));
+test('every score PDF in tests/fixtures/ug-pdfs/ is listed here, but for the scanned one', () => {
+  const files = readdirSync(new URL('tests/fixtures/ug-pdfs/', root)).filter((f) =>
+    f.endsWith('.pdf')
+  );
   const scan = 'Robben Ford - Aint Got Nothin But The Blues.pdf';
   assert.deepEqual(files.filter((f) => f !== scan).sort(), Object.keys(SONGS).sort());
 });

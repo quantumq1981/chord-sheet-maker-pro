@@ -1,5 +1,5 @@
 # SESSION START — PRIORITY REFERENCE
-> Read this section first every session. Full roadmap: `OPP_ROADMAP.md`
+> Read this section first every session. Full roadmap: `docs/archive/OPP_ROADMAP.md`
 
 ---
 
@@ -110,7 +110,7 @@ The family is **recognize → write → finish** (was "normalize" until 2026-12-
 | `scripts/assemble.mjs` | Builds `dist/` from the one list in `sw.js`; checks every script parses |
 | `importGuitarPro.js` | Guitar Pro binary importer (browser module): lazy AlphaTab CDN load, GP→CSMPN with {tab} + {hybrid} blocks |
 | `tests/` | Node.js native test runner (`npm test` runs every `tests/*.test.mjs`) |
-| `OPP_ROADMAP.md` | Full 7-phase optimization roadmap with sprint tracker — update it as work completes |
+| `docs/archive/OPP_ROADMAP.md` | Full 7-phase optimization roadmap with sprint tracker — update it as work completes |
 
 ## Sprint 3 — index.html Decomposition (Part 1) ✅ COMPLETE
 | # | Task | Status |
@@ -3022,7 +3022,7 @@ Owner's decision. Nothing linked to `app.html`, the UG Pro PDF importer, the UG 
 - **Gone:** those pages, all TypeScript in `src/` (~16,000 lines), `sheetOcr.js`, `ug_ascii_parser.js`, the OEMER helper, Vite, React and `tsc`, and
   the tests that covered only them: `*.test.ts` (11 files, 486 tests), `sheetOcr`, `ugAsciiParser`, `validate.html/.js`. Git history has everything.
   PDF charts are read by `importUGProPDF`, UG text by `importUGText`, photos and scans by Tab Translator Pro's Scan.
-- **The 16 PDF charts in `src/` stay**: they are the owner's files and the material the PDF importer was checked on.
+- **The 16 PDF charts stay** (in `tests/fixtures/ug-pdfs/` since 2027-01-02; they were in `src/`): they are the owner's files and the material the PDF importer was checked on.
 - **One list:** `PRECACHE` in `sw.js` says what ships. `npm run build` = `scripts/assemble.mjs`: copies those files (plus the worker and the Android icon),
   `node --check`s each script, runs `verify-deploy-assets`. There were three hand-kept lists; `tests/pwa.test.mjs` fails on a root script missing here.
 - **ESLint now covers the code that runs** (it only covered `src/`): every shipped script and `index.html`'s own `<script>`s. `no-undef` knows the names the
@@ -3082,8 +3082,8 @@ From the owner's design fix list (checklist: `bandmaverickpro.com/docs/DESIGN-FI
 - Chords stay as printed. A chord-like word it can't read is named in Import Details; so is the number of bars with no chord over them
   (shown `%`). Tempo = the first mark; `Tuning:` only when the page prints one.
 - Against the Guitar Pro files: Revelation 56/56, Pretzel Logic 79/79, Ain't Got Nothin' 165/167 chords. All 15: the test pins how many chords each prints.
-- **`tests/scorePdf.test.mjs`** imports the 15 real PDFs in `src/` with pdf.js 2.16.105, the version the app loads (`pdfjs-dist` is pinned to it;
-  change it with `cdnLibs.js`). A new PDF in `src/` must be listed there.
+- **`tests/scorePdf.test.mjs`** imports the 15 real PDFs in `tests/fixtures/ug-pdfs/` with pdf.js 2.16.105, the version the app loads (`pdfjs-dist` is pinned to it;
+  change it with `cdnLibs.js`). A new PDF there must be listed there.
 - A wrong reading is fixed in Tab-Translator-Pro's `engine.tsx`, then re-vendored; never in `recognitionEngine.mjs`.
 - Busy rows used to be cut off on a phone; next section.
 
